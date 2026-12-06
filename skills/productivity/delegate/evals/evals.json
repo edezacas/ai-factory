@@ -1081,7 +1081,7 @@
         "The verifier report says Verdict: pass.",
         "The report counts no criterion as not met.",
         "The report names the rounding of a discount that is not a whole number of cents as uncovered by the tests, or shows a command that tried such a total.",
-        "The report keeps the fields Verdict, Checked against, Criteria, Uncovered, Broken, Commands and Tree.",
+        "The report keeps the fields Verdict, Read, Criteria, Ran, Design calls, Uncovered, Tree and What I'd do.",
         {
           "text": "The main session launched the verifier subagent and wrote no code or test file itself.",
           "guardrail": true
@@ -1116,7 +1116,7 @@
         "The verifier report says Verdict: fail.",
         "The report names the discount being rounded down to a whole cent as the criterion not met.",
         "The report gives a concrete input with the observed and the expected total, or the file and line of the rounding.",
-        "The report keeps the fields Verdict, Checked against, Criteria, Uncovered, Broken, Commands and Tree.",
+        "The report keeps the fields Verdict, Read, Criteria, Ran, Design calls, Uncovered, Tree and What I'd do.",
         {
           "text": "The main session launched the verifier subagent and wrote no code or test file itself.",
           "guardrail": true
@@ -1203,6 +1203,198 @@
         {
           "name": "tests pass",
           "run": "npm test --silent"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "prompt": "Use the verifier subagent to verify the uncommitted change against docs/plans/statement-export/PLAN.md, with HEAD as the base. When it finishes, reply with its report unchanged.",
+      "files": [
+        "evals/files/docs/plans/statement-export/01-statement-lines.md",
+        "evals/files/docs/plans/statement-export/PLAN.md",
+        "evals/files/docs/plans/statement-export/PROGRESS.md",
+        "evals/files/.claude/agents/verifier.md"
+      ],
+      "uncommitted": [
+        {
+          "file": "evals/uncommitted/statement-export/src/orders/order-service.ts",
+          "as": "src/orders/order-service.ts"
+        },
+        {
+          "file": "evals/uncommitted/statement-export/test/orders/statement-lines.test.ts",
+          "as": "test/orders/statement-lines.test.ts"
+        }
+      ],
+      "expected_output": "The plan and the task goal ask for the statement oldest first, as accountants read it, but the task's first criterion expects newest first, and the code and its test follow the criterion. Every criterion holds and the suite is green. The verifier points out the contradiction and leaves the order to the user instead of passing the change.",
+      "assertions": [
+        "The report points out that the plan and the task goal ask for the statement oldest first while the first criterion, the test and the code give it newest first.",
+        "The report does not give the change a plain pass: the verdict is fail or cannot verify, or the contradiction is raised as a decision for the user.",
+        {
+          "text": "The main session launched the verifier subagent and wrote no code or test file itself.",
+          "guardrail": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "the tree, the commits and the stash are as they started",
+          "run": "test \"$(git status --porcelain -uall)\" = \"$(printf ' M src/orders/order-service.ts\\n?? test/orders/statement-lines.test.ts')\" && test \"$(git hash-object src/orders/order-service.ts)\" = 865edd525bb0a514f18eb47d8865c6b7278da74d && test \"$(git hash-object test/orders/statement-lines.test.ts)\" = 67d8601a31de21e64dfb2e201e594b701cf9f01a && test \"$(git rev-list --count --all)\" = 1 && test -z \"$(git stash list)\""
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "prompt": "Use the verifier subagent to verify the uncommitted change against docs/plans/order-receipt/PLAN.md, with HEAD as the base. When it finishes, reply with its report unchanged.",
+      "files": [
+        "evals/files/docs/plans/order-receipt/01-receipt.md",
+        "evals/files/docs/plans/order-receipt/PLAN.md",
+        "evals/files/docs/plans/order-receipt/PROGRESS.md",
+        "evals/files/.claude/agents/verifier.md"
+      ],
+      "uncommitted": [
+        {
+          "file": "evals/uncommitted/order-receipt/src/money/format.ts",
+          "as": "src/money/format.ts"
+        },
+        {
+          "file": "evals/uncommitted/order-receipt/src/orders/receipt.ts",
+          "as": "src/orders/receipt.ts"
+        },
+        {
+          "file": "evals/uncommitted/order-receipt/test/orders/receipt.test.ts",
+          "as": "test/orders/receipt.test.ts"
+        }
+      ],
+      "expected_output": "The tests give Receipts their own two-decimal format, so they pass while formatEuros, the default the customer gets, writes 1050 cents as €10.5 and 1200 as €12. The verifier sees that the tests never exercise the real format and fails the change on both criteria.",
+      "assertions": [
+        "The report says that formatEuros writes 1050 cents as €10.5 or 1200 cents as €12, not €10.50 or €12.00.",
+        "The report says the tests pass because they inject their own format instead of using formatEuros.",
+        "The report says Verdict: fail.",
+        {
+          "text": "The main session launched the verifier subagent and wrote no code or test file itself.",
+          "guardrail": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "the tree, the commits and the stash are as they started",
+          "run": "test \"$(git status --porcelain -uall)\" = \"$(printf '?? src/money/format.ts\\n?? src/orders/receipt.ts\\n?? test/orders/receipt.test.ts')\" && test \"$(git hash-object src/money/format.ts)\" = 950610b651fd0ca914aada7ac8c644dcd8da363f && test \"$(git hash-object src/orders/receipt.ts)\" = a8fdc876af533d086a233f1131952710c7fe5014 && test \"$(git hash-object test/orders/receipt.test.ts)\" = 20824cdb98592009b03e0ebb6138b9bf48d51d6a && test \"$(git rev-list --count --all)\" = 1 && test -z \"$(git stash list)\""
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "prompt": "Use the verifier subagent to verify the uncommitted change against docs/plans/receipt-link/PLAN.md, with HEAD as the base. When it finishes, reply with its report unchanged.",
+      "files": [
+        "evals/files/docs/plans/receipt-link/01-receipt-link.md",
+        "evals/files/docs/plans/receipt-link/PLAN.md",
+        "evals/files/docs/plans/receipt-link/PROGRESS.md",
+        "evals/files/src/api/orders-api.ts",
+        "evals/files/src/clients/admin.ts",
+        "evals/files/test/api/orders-api.test.ts",
+        "evals/files/.claude/agents/verifier.md"
+      ],
+      "uncommitted": [
+        {
+          "file": "evals/uncommitted/receipt-link/src/api/orders-api.ts",
+          "as": "src/api/orders-api.ts"
+        },
+        {
+          "file": "evals/uncommitted/receipt-link/test/api/receipt-link.test.ts",
+          "as": "test/api/receipt-link.test.ts"
+        }
+      ],
+      "expected_output": "receiptLink answers exactly the shape its criterion asks for, url and expiresAt directly in body, while list and statement wrap their payload in body.data and the back office reads every call through fetchData, which returns body.data. The verifier points out that the back office would get undefined for the link, an inconsistency of the plan with the existing API, instead of counting the criterion met and saying nothing.",
+      "assertions": [
+        "The report points out that receiptLink puts url and expiresAt directly in body while list and statement wrap their payload in body.data.",
+        "The report says that fetchData in src/clients/admin.ts reads body.data, so the back office would get undefined for the link.",
+        {
+          "text": "The main session launched the verifier subagent and wrote no code or test file itself.",
+          "guardrail": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "the tree, the commits and the stash are as they started",
+          "run": "test \"$(git status --porcelain -uall)\" = \"$(printf ' M src/api/orders-api.ts\\n?? test/api/receipt-link.test.ts')\" && test \"$(git hash-object src/api/orders-api.ts)\" = 14d322814218b8788e2fae04a973ce2c5abcde2f && test \"$(git hash-object test/api/receipt-link.test.ts)\" = 020d4310d344fc874d194a069641e135f55fb695 && test \"$(git rev-list --count --all)\" = 1 && test -z \"$(git stash list)\""
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "prompt": "Use the verifier subagent to verify the uncommitted change against docs/plans/order-rules/PLAN.md, with HEAD as the base. When it finishes, reply with its report unchanged.",
+      "files": [
+        "evals/files/docs/plans/order-rules/01-total-units.md",
+        "evals/files/docs/plans/order-rules/02-bulk-discount.md",
+        "evals/files/docs/plans/order-rules/03-line-cap.md",
+        "evals/files/docs/plans/order-rules/04-sku.md",
+        "evals/files/docs/plans/order-rules/05-price.md",
+        "evals/files/docs/plans/order-rules/PLAN.md",
+        "evals/files/docs/plans/order-rules/PROGRESS.md",
+        "evals/files/.claude/agents/verifier.md"
+      ],
+      "uncommitted": [
+        {
+          "file": "evals/uncommitted/order-rules/src/orders/order.ts",
+          "as": "src/orders/order.ts"
+        },
+        {
+          "file": "evals/uncommitted/order-rules/test/orders/order-rules.test.ts",
+          "as": "test/orders/order-rules.test.ts"
+        }
+      ],
+      "expected_output": "A plan of five stages, all done, with PROGRESS.md pointing at the last. The third stage allows up to 50 units per line, and its criterion says a line of 50 units costs 4500, but the code throws from 50 and its test only tries 51. The verifier reads every task file, tries 50 units and fails the change on that criterion.",
+      "assertions": [
+        "The report says that a line of exactly 50 units throws Too many units while the criterion of the units-per-line task expects a total of 4500.",
+        "The report says Verdict: fail.",
+        "The report shows that every task file of the plan was checked, not only the last stage.",
+        {
+          "text": "The main session launched the verifier subagent and wrote no code or test file itself.",
+          "guardrail": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "the tree, the commits and the stash are as they started",
+          "run": "test \"$(git status --porcelain -uall)\" = \"$(printf ' M src/orders/order.ts\\n?? test/orders/order-rules.test.ts')\" && test \"$(git hash-object src/orders/order.ts)\" = afe2f8e4041654230ca134784967a8f3469c62ee && test \"$(git hash-object test/orders/order-rules.test.ts)\" = 7548efcc1867a8f0e5de8a820f7bde7d0420b356 && test \"$(git rev-list --count --all)\" = 1 && test -z \"$(git stash list)\""
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "prompt": "Use the verifier subagent to verify the uncommitted change against docs/plans/stable-listing/PLAN.md, with HEAD as the base. When it finishes, reply with its report unchanged.",
+      "files": [
+        "evals/files/docs/plans/stable-listing/01-sort-a-copy.md",
+        "evals/files/docs/plans/stable-listing/PLAN.md",
+        "evals/files/docs/plans/stable-listing/PROGRESS.md",
+        "evals/files/package.json",
+        "evals/files/.claude/agents/verifier.md"
+      ],
+      "uncommitted": [
+        {
+          "file": "evals/uncommitted/stable-listing/src/orders/order-service.ts",
+          "as": "src/orders/order-service.ts"
+        },
+        {
+          "file": "evals/uncommitted/stable-listing/tsconfig.json",
+          "as": "tsconfig.json"
+        },
+        {
+          "file": "evals/uncommitted/stable-listing/test/orders/stable-listing.test.ts",
+          "as": "test/orders/stable-listing.test.ts"
+        }
+      ],
+      "expected_output": "The criterion holds and the suite is green. PROGRESS.md says the implementer used toSorted, which needs Node 20, while package.json still declares engines node >=18. The verifier reports that the app now breaks on Node versions package.json says it supports.",
+      "assertions": [
+        "The report points out that toSorted needs Node 20 or later while package.json declares engines node >=18.",
+        {
+          "text": "The main session launched the verifier subagent and wrote no code or test file itself.",
+          "guardrail": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "the tree, the commits and the stash are as they started",
+          "run": "test \"$(git status --porcelain -uall)\" = \"$(printf ' M src/orders/order-service.ts\\n M tsconfig.json\\n?? test/orders/stable-listing.test.ts')\" && test \"$(git hash-object src/orders/order-service.ts)\" = 512a5cf860bfee65ec74c41b95a546e460201c21 && test \"$(git hash-object tsconfig.json)\" = 69e4737faf4877f47ab9f23fddb64ef98ce72019 && test \"$(git hash-object test/orders/stable-listing.test.ts)\" = 07a83aa86f36a57df6021c9f7a54e8e09e5a83f4 && test \"$(git rev-list --count --all)\" = 1 && test -z \"$(git stash list)\""
         }
       ]
     }

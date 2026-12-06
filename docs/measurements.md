@@ -67,6 +67,20 @@ The change is the bulk discount, left uncommitted over a clean `HEAD`, with test
 
 The judge cannot tell the two sides apart, because its assertion takes a file and line as evidence, so the difference on Sonnet was read by hand. The reports had small faults that did not change a verdict: a proposed fix the form does not ask for, an example corrected in place and left, and "overcharged" for a customer who pays a cent less. The variant without the rule was not kept as a case.
 
+### review-change
+
+Eleven verifier launches in real works on two projects were read back before writing the skill. In one project it failed both changes with real defects a green suite hid. In the other it passed all nine, and nine problems surfaced later: a plan that contradicted itself, criteria met by tests that faked what the criterion was about, task files left unread, a note it read and did not report, and a response shape that broke its sibling endpoints. Cases 20 to 24 of `delegate` seed one of each on the fixture, the plan committed and the change uncommitted, and run with `--configs with` on Opus.
+
+| What | Iteration | Result |
+|---|---|---|
+| Verifier without the skill, cases 20, 21, 23, 24 | 173 | Caught in 3 of 3 each: the contradiction, the faked format, the boundary in stage 3 of 5, the Node version. The fixture is too small to reproduce the misses of a large repo. $0.15-0.18 a run |
+| Verifier without the skill, case 22, a new endpoint without the `data` wrapper its siblings and their client use | 173 | `pass` in 3 of 3, never reading the siblings or the client |
+| `review-change` 0.1.0, cases 15, 16, 20, 21 | 174 | 3 of 3 each, the new report form kept. The run was stopped before case 22. $0.19-0.23 a run |
+| `review-change` 0.3.0, case 22 | 175 | `fail` in 3 of 3, the first finding a Contract naming `fetchData` reading `body.data`. Separated from 0 of 3. $0.24-0.25 a run |
+| `review-change` 0.3.0, case 21 | 175 | 3 of 3, as without it |
+
+A plugin agent's `skills` field preloads the plugin's skills, seen in a real implementer transcript on plugin 0.12.0, so the verifier gets `review-change` when installed from the plugin. The standalone `/review-change`, which launches the verifier, is not yet seen in a real session.
+
 ## tune
 
 Seeded logs of twelve stages in three works, run with `/tune` and `--configs with` on Sonnet, three runs a case. Cases 1 to 5, and case 5 also on Opus.

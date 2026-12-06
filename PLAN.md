@@ -7,7 +7,7 @@ The design and the reasons for it are in `docs/brief.md`. This file holds where 
 - The kit installs in Claude Code as the `ai-factory` plugin, from this repo as its own marketplace.
 - The skills track is closed. Every skill but `web-performance` is measured, and the five real tasks of phase 1 are done. A skill reopens only on a failure that repeats in real work.
 - `delegate` is at 0.12.0, measured against hands-on work on small and large tasks. It runs one stage at a time, since the scripts cannot close two in parallel.
-- The verifier is built, at `agents/verifier.md`. It meets its criteria on a small change, and is not measured on a large one.
+- The verifier is built, at `agents/verifier.md`, and preloads `review-change`, which the user can also invoke alone. It meets its criteria on small changes, and is not measured on a large one.
 - `tune` is built, at `skills/productivity/tune`. It meets its criteria on seeded logs, and on its first real log it rightly proposed nothing.
 - The evals runner keeps cost per model, resumes a session with fixed replies, and checks hidden tests and seeded mutants. Its gotchas are in `AGENTS.md`.
 
