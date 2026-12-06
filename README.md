@@ -61,6 +61,7 @@ They activate on their own from what you ask. Only `delegate` waits to be invoke
 | 🧪 | [**tdd**](skills/engineering/tdd/SKILL.md) | Code adds or changes behaviour | Writes the test before the code and sees it fail. Tests come from your requirements and check what the code does, not how |
 | 📐 | [**code-design**](skills/engineering/code-design/SKILL.md) | Code adds or changes behaviour | Keeps each concern in its place without new layers, no abstraction with a single implementation, operations safe to repeat |
 | 📝 | [**write-why**](skills/productivity/write-why/SKILL.md) | The work is finished and verified | Records the decisions that are hard to reverse or surprising, and writes nothing if none qualifies |
+| 🔎 | [**review-change**](skills/engineering/review-change/SKILL.md) | You ask to review a finished change against its spec | Has the `verifier` review it from empty context, past the diff too, and gives you findings worst first, each with its case, fix and cost, for you to decide |
 | 🗂️ | [**delegate**](skills/productivity/delegate/SKILL.md) | You invoke `/ai-factory:delegate <task>` | Runs the whole task in order: clarify, plan, build in stages with subagents, check, stop for review |
 | ⚙️ | [**init-project**](skills/productivity/init-project/SKILL.md) | You set up agent files for a project | Writes `AGENTS.md` and makes `CLAUDE.md` a symbolic link to it |
 | 🅰️ | [**angular-conventions**](skills/stack/angular-conventions/SKILL.md) | You touch Angular code | Standalone components, signals, `inject()` and the new control flow |
@@ -71,7 +72,7 @@ They activate on their own from what you ask. Only `delegate` waits to be invoke
 | | Agent | Launched by | What it does |
 |---|---|---|---|
 | 🔨 | [**implementer**](agents/implementer.md) | `delegate`, once per stage | Builds one stage from its task file, in TDD, touching only the files the task lists. Runs on Sonnet and carries `tdd` and `code-design` |
-| 🔍 | [**verifier**](agents/verifier.md) | You, when you ask for a verification | Checks a finished change against its criteria from empty context, tries the cases no test covers, and changes nothing. Runs on your session's model |
+| 🔍 | [**verifier**](agents/verifier.md) | You, when you ask for a verification, or `review-change` | Checks a finished change against its criteria from empty context, tries the cases no test covers, reads who depends on what changed, and changes nothing. Carries `review-change` and runs on your session's model |
 
 ## 🧭 Two ways to work
 
@@ -129,7 +130,7 @@ Instructions that read well don't always change what an agent does, so every pie
 | `init-project`, on `/init` | `AGENTS.md` with `CLAUDE.md` linked in 0 of 9 | 9 of 9 |
 | `angular-conventions`, on review | `effect()`, `@empty` and `inject()` in 0 of 3 | 3 of 3 |
 
-The `verifier` has no "without" side, so it is tested on its own. Given a change with an error hidden under a green test suite, it failed the change in 3 of 3 runs and named the broken criterion. Given the correct change it passed it in 3 of 3, and it left the working tree untouched every time.
+The `verifier` has no "without" side, so it is tested on its own. Given a change with an error hidden under a green test suite, it failed the change in 3 of 3 runs and named the broken criterion. Given the correct change it passed it in 3 of 3, and it left the working tree untouched every time. With `review-change`, a new endpoint whose response shape broke its sibling endpoints and their client went from passed in 3 of 3 runs to failed in 3 of 3, the only seeded miss the verifier did not already catch on the small test project.
 
 Three things are measured in every run.
 
@@ -142,7 +143,7 @@ Three things are measured in every run.
 - Few runs separate clearly, so a real project may behave differently. The skills were also tried on five tasks in real projects.
 - `web-performance` has no numbers. Its work is measuring in a browser before and after each change, which these runs cannot check.
 - The `implementer` is told to stop when its task leaves a behaviour open. It stops in about 3 runs of 10 and otherwise makes a choice and reports it as open. The analysis before the plan is what catches these gaps, in 3 of 3 runs.
-- The `verifier` is measured on a small change only.
+- The `verifier` and `review-change` are measured on small changes only, and `review-change` invoked on its own, outside `delegate`, is not yet tried in a real session.
 
 Every figure, with its iteration and model, is in [docs/measurements.md](docs/measurements.md).
 
@@ -165,7 +166,7 @@ Results land in `evals/workspace/iteration-N/`. The runner's options and gotchas
 
 - **One skill, one problem.** If it needs an "and" to explain, it's two skills.
 - **Short.** The goal and the constraints, not steps a good model already knows.
-- **Discovered, not summoned.** A skill's description should get it used at the right moment, without anyone asking. `delegate` is the one exception, because it is a way of working you choose.
+- **Discovered, not summoned.** A skill's description should get it used at the right moment, without anyone asking. `delegate` is the one exception, because it is a way of working you choose. `review-change` opens only when you ask for a review.
 - **Measured, or removed.** A piece stays only if the numbers show it helps, or if its work cannot be measured here and that is said.
 
 ## 📚 Go deeper
