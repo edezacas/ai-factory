@@ -5,7 +5,7 @@ disable-model-invocation: true
 argument-hint: <the task>
 metadata:
   author: edezacas
-  version: "0.12.0"
+  version: "0.13.0"
 ---
 
 Do any task with agents in order. Clarify before planning, plan before writing code, give each agent only the context it needs, check every stage with scripts and record the decisions at the end.
@@ -50,13 +50,13 @@ Do all of this in one shell call.
 
 1. **Delegate.** Launch `implementer` with the path of the task file, never a summary. Run one stage at a time, never two in parallel. Launch `implementer` with the `haiku` model only for what `tdd` excludes, which is renames, formatting, moving files, documentation and fixtures.
 2. **Review.** Read the diff only when a script fails, when the report says `stopped` or carries a decision or something open, or at a checkpoint, where you read the diff since the previous one. Otherwise the scripts are the review. To fix a stage, resume the same subagent with the script output or with what is wrong. When you or the user sent the stage back and no script had failed, pass who and why to `stage.mjs` when you commit the fix, because the scripts only see the code once it is green. After two failed rounds stop and ask the user, which is a stop and not a checkpoint.
-3. **Commit.** In one call update `PROGRESS.md` with the stage and its base, what is left to test, the next step and the decisions the implementer reported, then run `stage.mjs` with the stage's commit message. If it fails nothing is committed and you go back to review. If it warns of commits made since the last stage, read their diff, because the scope check did not see them. Another session must be able to continue from `PROGRESS.md` alone.
+3. **Commit.** In one call update `PROGRESS.md` with the stage and its base, what is left to test, the next step and the decisions taken, each marked as the user's or the implementer's, then run `stage.mjs` with the stage's commit message. If it fails nothing is committed and you go back to review. If it warns of commits made since the last stage, read their diff, because the scope check did not see them. Another session must be able to continue from `PROGRESS.md` alone.
 
 ### 4. Checkpoint
 
 - In the commit step, set `PROGRESS.md` to waiting for review. Then name the range to review and end the turn without starting the next stage.
 - If the user rejects a checkpoint, return the branch to the start of the review range once they agree.
-- At the last checkpoint, say that the user can ask for the `verifier` before approving. If they ask, launch it with the path of `PLAN.md` and the branch's starting commit, never a summary or an implementer's report.
+- At the last checkpoint, say that the user can ask for the `verifier` before approving. If they ask, launch it with the path of `PLAN.md` and the branch's starting commit, never a summary or an implementer's report. Give the user its report unchanged, only translated, so its finding numbers stay the ones they answer by.
 
 ### 5. Finish
 

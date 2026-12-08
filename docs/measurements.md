@@ -78,8 +78,11 @@ Eleven verifier launches in real works on two projects were read back before wri
 | `review-change` 0.1.0, cases 15, 16, 20, 21 | 174 | 3 of 3 each, the new report form kept. The run was stopped before case 22. $0.19-0.23 a run |
 | `review-change` 0.3.0, case 22 | 175 | `fail` in 3 of 3, the first finding a Contract naming `fetchData` reading `body.data`. Separated from 0 of 3. $0.24-0.25 a run |
 | `review-change` 0.3.0, case 21 | 175 | 3 of 3, as without it |
+| Verifier without the skill by mistake, `--also` without `review-change`, cases 15, 22 | 176 | Case 15 kept no report form in 3 of 3 and took rounding as met from reading the code. Case 22 caught in 3 of 3, unlike 0 of 3 in 173, so that miss is not stable |
+| `review-change` 0.4.0, which no longer names the verifier, cases 15, 22 | 177 | 3 of 3 each, the report form kept. In case 15 every run probed the rounding in a temporary folder before counting it met, and listed the missing test under Uncovered. $0.22-0.27 a run |
+| `delegate` 0.13.0, case 19 | 176 | 3 of 3, the verifier launched with `PLAN.md` and a base only, its verdict relayed. $0.51-0.63 a run |
 
-A plugin agent's `skills` field preloads the plugin's skills, seen in a real implementer transcript on plugin 0.12.0, so the verifier gets `review-change` when installed from the plugin. The standalone `/review-change`, which launches the verifier, is not yet seen in a real session.
+A plugin agent's `skills` field preloads the plugin's skills, seen in a real implementer transcript on plugin 0.12.0, so the verifier gets `review-change` when installed from the plugin. Since 0.4.0 the standalone `/review-change` launches a subagent with empty context, the verifier or any other. It is not yet measured, nor seen in a real session. When a prompt names the verifier directly, the session does not read the skill, so nothing on the launching side applies its rules.
 
 ## tune
 

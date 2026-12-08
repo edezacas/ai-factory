@@ -61,7 +61,7 @@ They activate on their own from what you ask. Only `delegate` waits to be invoke
 | 🧪 | [**tdd**](skills/engineering/tdd/SKILL.md) | Code adds or changes behaviour | Writes the test before the code and sees it fail. Tests come from your requirements and check what the code does, not how |
 | 📐 | [**code-design**](skills/engineering/code-design/SKILL.md) | Code adds or changes behaviour | Keeps each concern in its place without new layers, no abstraction with a single implementation, operations safe to repeat |
 | 📝 | [**write-why**](skills/productivity/write-why/SKILL.md) | The work is finished and verified | Records the decisions that are hard to reverse or surprising, and writes nothing if none qualifies |
-| 🔎 | [**review-change**](skills/engineering/review-change/SKILL.md) | You ask to review a finished change against its spec | Has the `verifier` review it from empty context, past the diff too, and gives you findings worst first, each with its case, fix and cost, for you to decide |
+| 🔎 | [**review-change**](skills/engineering/review-change/SKILL.md) | You ask to review a finished change against its spec | Has a subagent with empty context review it, past the diff too, and gives you findings worst first, each with its case, fix and cost, for you to decide |
 | 🗂️ | [**delegate**](skills/productivity/delegate/SKILL.md) | You invoke `/ai-factory:delegate <task>` | Runs the whole task in order: clarify, plan, build in stages with subagents, check, stop for review |
 | ⚙️ | [**init-project**](skills/productivity/init-project/SKILL.md) | You set up agent files for a project | Writes `AGENTS.md` and makes `CLAUDE.md` a symbolic link to it |
 | 🅰️ | [**angular-conventions**](skills/stack/angular-conventions/SKILL.md) | You touch Angular code | Standalone components, signals, `inject()` and the new control flow |
@@ -72,7 +72,7 @@ They activate on their own from what you ask. Only `delegate` waits to be invoke
 | | Agent | Launched by | What it does |
 |---|---|---|---|
 | 🔨 | [**implementer**](agents/implementer.md) | `delegate`, once per stage | Builds one stage from its task file, in TDD, touching only the files the task lists. Runs on Sonnet and carries `tdd` and `code-design` |
-| 🔍 | [**verifier**](agents/verifier.md) | You, when you ask for a verification, or `review-change` | Checks a finished change against its criteria from empty context, tries the cases no test covers, reads who depends on what changed, and changes nothing. Carries `review-change` and runs on your session's model |
+| 🔍 | [**verifier**](agents/verifier.md) | You, when you ask for a verification, or `delegate` | Checks a finished change against its criteria from empty context, tries the cases no test covers, reads who depends on what changed, and changes nothing. Carries `review-change` and runs on your session's model |
 
 ## 🧭 Two ways to work
 
