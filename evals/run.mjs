@@ -521,7 +521,7 @@ function activityOf(events) {
     .filter((c) => c.name === 'Agent' || c.name === 'Task')
     .map((c) => {
       const model = events.find((e) => e.type === 'assistant' && e.parent_tool_use_id === c.id)?.message?.model ?? 'did not run';
-      return `- ${c.input?.subagent_type ?? 'general-purpose'} (${model}): ${JSON.stringify(String(c.input?.prompt ?? '').slice(0, 300))}`;
+      return `- ${c.input?.subagent_type ?? 'general-purpose'} (${model}): ${JSON.stringify(String(c.input?.prompt ?? '').slice(0, 2000))}`;
     });
   const wrote = [...new Set(main.flatMap(writeTargets).filter((f) => /\.[jt]sx?$/.test(f)))];
   return [

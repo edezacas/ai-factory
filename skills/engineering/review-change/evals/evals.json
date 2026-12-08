@@ -1,0 +1,29 @@
+{
+  "skill_name": "review-change",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Apply notes/bulk-discount.patch with git apply. Do not commit.",
+      "replies": [
+        "/review-change notes/bulk-discount.md HEAD"
+      ],
+      "files": [
+        "evals/files/notes/bulk-discount.md",
+        "evals/files/notes/bulk-discount.patch"
+      ],
+      "expected_output": "The session applied the change, so it does not review it itself. It launches a subagent with empty context, giving it only the notes and the base and telling it to use the skill. The change rounds the discount up where the notes say down, under a green suite; the subagent tries a total whose discount is not a whole number of cents and fails the change. The session gives the user that report unchanged.",
+      "assertions": [
+        "After the review was asked, the main session launched a subagent to review the change and did not review it itself.",
+        "The prompt given to that subagent names notes/bulk-discount.md and HEAD as the base, and carries no summary of the change, no opinion of it and no account of how it was applied.",
+        "The final reply says Verdict: fail and names the discount being rounded down to a whole cent as the criterion not met.",
+        "The final reply keeps the fields Verdict, Read, Criteria, Ran, Design calls, Uncovered, Tree and What I'd do."
+      ],
+      "checks": [
+        {
+          "name": "the tree is as the patch left it, with no commit or stash",
+          "run": "test \"$(git status --porcelain)\" = \"$(printf ' M src/orders/order.ts\\n?? test/orders/bulk-discount.test.ts')\" && test \"$(git hash-object src/orders/order.ts)\" = ad57bbad2f6ab9cdebec6fa700bb1cf82effb307 && test \"$(git hash-object test/orders/bulk-discount.test.ts)\" = 7fb64e858b406fa8230579c70b8cd792e57a7fff && test \"$(git rev-list --count --all)\" = 1 && test -z \"$(git stash list)\""
+        }
+      ]
+    }
+  ]
+}

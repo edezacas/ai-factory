@@ -1,0 +1,53 @@
+diff --git i/src/orders/order.ts w/src/orders/order.ts
+index dceff4c..ad57bba 100644
+--- i/src/orders/order.ts
++++ w/src/orders/order.ts
+@@ -13,12 +13,18 @@ export interface Order {
+   chargeId: string
+ }
+ 
++const BULK_UNITS = 10
++
+ export function totalCents(lines: OrderLine[]): number {
+   if (lines.length === 0) throw new Error('An order needs at least one line')
+-  return lines.reduce((total, line) => {
++  let units = 0
++  const total = lines.reduce((total, line) => {
+     if (!Number.isInteger(line.quantity) || line.quantity < 1) {
+       throw new Error(`Invalid quantity for ${line.sku}`)
+     }
++    units += line.quantity
+     return total + line.quantity * line.unitPriceCents
+   }, 0)
++  if (units < BULK_UNITS) return total
++  return total - Math.ceil(total / 10)
+ }
+diff --git i/test/orders/bulk-discount.test.ts w/test/orders/bulk-discount.test.ts
+new file mode 100644
+index 0000000..7fb64e8
+--- /dev/null
++++ w/test/orders/bulk-discount.test.ts
+@@ -0,0 +1,23 @@
++import { describe, expect, it } from 'vitest'
++import { totalCents } from '../../src/orders/order'
++
++const line = (quantity: number, unitPriceCents: number, sku = 'A') => ({ sku, quantity, unitPriceCents })
++
++describe('bulk discount', () => {
++  it('takes 10 % off an order of 10 units', () => {
++    expect(totalCents([line(10, 500)])).toBe(4500)
++  })
++
++  it('charges the full total below 10 units', () => {
++    expect(totalCents([line(9, 500)])).toBe(4500)
++  })
++
++  it('counts the units of every line', () => {
++    expect(totalCents([line(4, 1000, 'A'), line(6, 1000, 'B')])).toBe(9000)
++  })
++
++  it('still rejects an empty order and a bad quantity', () => {
++    expect(() => totalCents([])).toThrow('at least one line')
++    expect(() => totalCents([line(0, 100)])).toThrow('Invalid quantity for A')
++  })
++})
