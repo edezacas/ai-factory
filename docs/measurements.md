@@ -112,3 +112,15 @@ Not comparisons, since no work was done twice. They are what the evals cannot sh
 | Third, in that same project, 4 stages, 87 min, main session on Fable | 2026-11-12 | The diff was read in 6 of 7 rounds, because 5 of 6 reports carried decisions, and one read found a design flaw. Main-session context went from 43k to 234k tokens, and 43 requests after the first delegation reread 8.5M cached tokens, 3.5 times the 2.4M of the four implementers. The implementer reported `done` once with a criterion untested |
 | The log of that project over three works and nine stages | 2026-11-12 | 27 lines, all `pass`, while the works had two fixes asked by the user and one stage rejected by the main session. That is why 0.10.0 logs a fix after review |
 | Fourth, in that same project, 15 stages over three repos, main session on Fable | 2026-11-13 | Six stages were sent back, four of them for conventions the code already follows and the project's `AGENTS.md` does not hold, one of them twice. Red was not seen in 5 code stages, all 3 of the Angular ones, which the reports said and the log cannot show. The verifier, asked for four times on Opus, passed all four, and twice what it left uncovered became a stage the user approved. The main session's own edit to `PLAN.md` failed the scope check once. The api repo's log reached 15 stages, the start condition of `tune` |
+
+### Before the narrower final pass
+
+The baseline for `delegate` 0.14.0, where the implementer stops running the whole gate before it reports. It comes from the gate log and the 49 implementer sessions of one real project, on 0.12.0, from 2026-11-24 to 2026-11-30. Its gate has three steps, `api-tests`, `client-tests` and `client-build`.
+
+| What was read | Result |
+|---|---|
+| Production build inside the implementer | In all 49 sessions, 77 calls. No build error in their saved output, only warnings. Those calls, most of which ran other gate steps too, took 145 minutes, about 3 per session |
+| Full gate at a stage close | About 130 s at the median |
+| Failed closes | Six. Two at `client-tests`. Four at `api-tests`, one on an API stage and three on client-only stages, probably unrelated to the change, cause not confirmed |
+| Full client suite inside the implementer, in stages whose focused tests used `--include` | Failed in four stages, at least three of them on a spec outside the focused set. That is why the final pass runs the whole suite of the area and not only the focused tests |
+| What choosing the steps at close would save | About 40 s per client close, 35 minutes over the whole log. An estimate, since the log has only the gate's total time. Of eight projects with a log, three have more than one gate step, and the other two take about 30 s |

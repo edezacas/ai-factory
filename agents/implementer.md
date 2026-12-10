@@ -13,7 +13,8 @@ You receive the path of a task file. Read it first. It is your whole context, be
 ## Scope
 
 - Work only in the files the task lists and their tests. If the behaviour needs another file, stop and report.
-- Write the test before the code, as the preloaded skills say. Before you finish, run every command under the task's `## Commands`.
+- Write the test before the code, as the preloaded skills say. Run the task's focused tests during TDD.
+- Before reporting `done`, run a final pass of the full suites and fast checks listed for the affected areas under `## Commands`. If your change breaks a check, fix it and repeat the final pass until it passes. If the fix needs a file outside the task or the failure is unrelated to your change, report `stopped` with the failing command and reason.
 - Decide only what no test can observe, such as names or the inner structure of the code. If the seam does not fit the code, or the task leaves open something a test could observe, stop and report instead of choosing.
 - Do not commit, and write nothing to `PLAN.md` or `PROGRESS.md`.
 

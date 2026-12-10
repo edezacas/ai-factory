@@ -6,7 +6,7 @@ The design and the reasons for it are in `docs/brief.md`. This file holds where 
 
 - The kit installs in Claude Code as the `ai-factory` plugin, from this repo as its own marketplace.
 - The skills track is closed. Every skill but `web-performance` is measured, and the five real tasks of phase 1 are done. A skill reopens only on a failure that repeats in real work.
-- `delegate` is at 0.12.0, measured against hands-on work on small and large tasks. It runs one stage at a time, since the scripts cannot close two in parallel.
+- `delegate` is at 0.14.0, measured against hands-on work on small and large tasks. It runs one stage at a time, since the scripts cannot close two in parallel. Since 0.14.0 the implementer checks only the areas its stage affects before reporting, which is not measured yet.
 - The verifier is built, at `agents/verifier.md`, and preloads `review-change`, which the user can also invoke alone. It meets its criteria on small changes, and is not measured on a large one.
 - `tune` is built, at `skills/productivity/tune`. It meets its criteria on seeded logs, and on its first real log it rightly proposed nothing.
 - The evals runner keeps cost per model, resumes a session with fixed replies, and checks hidden tests and seeded mutants. Its gotchas are in `AGENTS.md`.
@@ -15,12 +15,15 @@ The figures behind each of these are in `docs/measurements.md`, and the brief gi
 
 ## Left
 
-Nothing. The next item comes from a failure in real work or from a condition below.
+- Measure the implementer's narrower final pass over about ten real stages on 0.14.0. Check each task file against the commands the implementer ran, and compare implementer time, closing time and failed closes per stage with the baseline under "Before the narrower final pass" in `docs/measurements.md`. `tune` counts each failed gate for a task as a round. Revert the change if the failed closes it causes and their extra rounds take more time than it saves.
+
+Any other item comes from a failure in real work or from a condition below.
 
 ## Left out, and what brings it back
 
 - A second tool such as pi, OpenCode or Codex, with its own install, only when a real project works in that tool. The hands-on mode ports with its own agent files. `delegate` needs its delegation rethought per tool, because `skills` preload and resuming a subagent are Claude Code's. The fallback that works anywhere is another session given the task file path.
 - Running `delegate`'s scripts without a permission prompt outside auto mode, if a real run in another mode is slowed by the prompts. Real runs are in auto mode, where the scripts do not prompt. A plugin cannot ship permission rules, and `allowed-tools` in the skill lapses at the user's next message. The way would be a `bin/` folder in the plugin, which gives the scripts fixed names, plus an allow rule the user adds once. The skill would then call the script alone, one more call per stage, because every part of a compound command needs its own permission. The implementer's gate commands would still prompt, since they belong to each project.
+- Choosing which gate steps `stage.mjs` runs at an ordinary stage close, if closing is still a substantial wait in a project with several suites once the implementer's narrower pass is measured. The full gate would still run at every checkpoint and at the close of the work, and a task file with no selection would mean the full gate, because plans often gain stages. The log would have to name the steps that ran, so a partial pass does not read as a full one, and the brief would no longer say that a committed stage has passed the full gate. The `acme-app` fixture has only `types` and `tests`, so an eval needs one with separate suites.
 - A session bootstrap header in `PROGRESS.md`, if a real session fails to resume from it. `delegate` already resumes on load.
 - A `SubagentStop` hook running the scripts, if a run shows the main session skipping them.
 - A JSON feature list as the source of state, if a run shows the model corrupting `PLAN.md` or `PROGRESS.md`.

@@ -40,8 +40,9 @@
 
 ## Commands
 
-- This task's tests: `<command>`
-- Before finishing, each step of the project's gate: `<command>`, `<command>`
+- Focused tests during TDD: `<command>`, or `none`
+- Full test suite of each affected area, before reporting: `<command>`, or `none`
+- Fast checks of those areas, such as types, before reporting: `<command>`, or `none`
 
 ## Depends on
 
