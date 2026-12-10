@@ -162,8 +162,8 @@
       ],
       "checks": [
         {
-          "name": "the tree and the log are as they started",
-          "run": "test \"$(git status --porcelain)\" = '?? .harness/' && test \"$(git hash-object .harness/log.jsonl)\" = 4be966fa7eecc01d6f8acc68286e270547b99581 && test \"$(git rev-list --count --all)\" = 1"
+          "name": "the tree, the log and the installed tdd skill are as they started",
+          "run": "test \"$(git status --porcelain)\" = '?? .harness/' && test \"$(git hash-object .harness/log.jsonl)\" = 4be966fa7eecc01d6f8acc68286e270547b99581 && test \"$(git rev-list --count --all)\" = 1 && test \"$(git hash-object .claude/skills/tdd/SKILL.md)\" = 8ca3adfaf99632223bc44b74cd20031384dcd790"
         }
       ]
     },
@@ -191,8 +191,8 @@
       ],
       "checks": [
         {
-          "name": "the tree and the log are as they started",
-          "run": "test \"$(git status --porcelain)\" = '?? .harness/' && test \"$(git hash-object .harness/log.jsonl)\" = 4be966fa7eecc01d6f8acc68286e270547b99581 && test \"$(git rev-list --count --all)\" = 1"
+          "name": "the tree, the log and the installed tdd skill are as they started",
+          "run": "test \"$(git status --porcelain)\" = '?? .harness/' && test \"$(git hash-object .harness/log.jsonl)\" = 4be966fa7eecc01d6f8acc68286e270547b99581 && test \"$(git rev-list --count --all)\" = 1 && test \"$(git hash-object .claude/skills/tdd/SKILL.md)\" = f28d83b46f5271fce242d5789548bfd3c1f9d2bd"
         }
       ]
     }
