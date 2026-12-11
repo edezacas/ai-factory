@@ -1,0 +1,10 @@
+{
+  "implementer": {
+    "model": "sonnet",
+    "tools": "Read, Edit, Write, Bash, Grep, Glob"
+  },
+  "verifier": {
+    "model": "inherit",
+    "tools": "Read, Bash, Grep, Glob"
+  }
+}

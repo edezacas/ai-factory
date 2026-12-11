@@ -4,15 +4,18 @@
 Skills and subagents that take an agent from a prompt to validated code: clarify, spec, small tasks, independent tests, recorded decisions. Goals, components and phases are in `docs/brief.md`.
 
 ## Stack
-- Skills: Markdown (`SKILL.md`) in the agentskills.io format, harness-agnostic, no build step
+- Skills: Markdown (`SKILL.md`) in the agentskills.io format, shared across clients; the dependency-free Node build assembles the installable packages
 - Evals: Node, no dependencies; runs on `claude -p`, Sonnet as agent and Opus as judge by default
 
 ## Commands
 ```bash
+node scripts/build.mjs                      # regenerate packages after changing skills, roles or adapters
+node scripts/build.mjs --check              # check for stale or unexpected generated files
 node evals/run.mjs                          # every skill, with and without it
 node evals/run.mjs --only ask-me --cases 1 --runs 1 # smoke test
 node evals/run.mjs --regrade --iteration N  # re-grade without re-running
 node --test skills/productivity/delegate/evals/scripts.test.mjs  # tests of delegate's scripts
+node --test skills/productivity/delegate/evals/codex-plugin.test.mjs  # offline install and stage checks, requires Codex CLI
 ```
 Results land in `evals/workspace/iteration-N/`. `benchmark.json` gives median and range per case, how often each assertion passed, and deltas marked `separated` when the two ranges do not overlap.
 
@@ -22,7 +25,10 @@ skills/<category>/<skill>/SKILL.md          # the skill; the runner looks for th
 skills/<category>/<skill>/assets/           # templates; delegate's also holds its scripts (gate, check-scope, stage), run from a project's root, where harness.json gives the gate steps
 skills/<category>/<skill>/evals/evals.json  # cases; files in evals/files/ land in the workdir by their path below it
 skills/<category>/<skill>/evals/hidden/     # files for a case's `checks`, copied only after the agent has finished
-agents/<agent>.md                # the subagents, installed with the plugin: the implementer and the verifier
+roles/                           # shared role bodies, descriptions and skill dependencies
+clients/<client>/                # native agent renderer, plugin metadata and dispatch instructions
+packages/<client>/               # generated release tree; edit its inputs and rebuild
+agents/<agent>.md                # compatibility links to the generated Claude agents
 evals/fixtures/acme-app/         # the project every run starts from, with code and passing tests
 evals/run.mjs                    # runner, started from edezacas/agent-skills and now specific to Claude Code
 docs/brief.md                    # what is being built and why, the phases and their stop criteria

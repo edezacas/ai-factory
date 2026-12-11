@@ -38,6 +38,29 @@ All on Opus as the main session, with Sonnet as the implementer. Costs are per r
 | `delegate` against hands-on, medium task, cases 1 and 10 | 139 | $1.01 [0.90-1.11] against $0.42 [0.37-0.44], `separated`. Mutants 12, 11 and 12 of 12 against 12 of 12 |
 | Fix asked at the checkpoint, case 14 (0.10.0) | 142 | The `review` line by the user was logged in 3 of 3 runs, at $0.49-0.53 against $0.31-0.37 for case 8 without the fix |
 
+### Codex CLI
+
+Integration observations on 2026-12-11, Codex CLI 0.177.1, plugin 0.18.0 and delegate 0.16.0. All repositories below were disposable.
+
+| Probe | Observed result |
+|---|---|
+| Marketplace and activation | The CLI installed from a local directory and from a Git ref served by a local repository, each into a clean plugin profile. The initial prototype exposed six skills. Listing the four production categories also exposed a second `tdd` from a tune fixture. After renaming the fixture inputs, a clean Git install exposed the same ten production skills as the Claude validator, each exactly once. An ordinary request created only the requested text file. Explicit invocation started the workflow. |
+| Two-area workflow | Two distinct workers loaded the implementer role, TDD and code-design. Both used the task's required test title. The parent spawned fresh conversations and its private marker was absent from the child transcripts. The API close ran API and shared checks. The client checkpoint ran API, client and shared checks and waited for review. The fixture had no UI. |
+| Scope failure and correction | In the first run the parent moved a stray file itself. We made the return-to-worker instruction explicit. In a second run with a one-time generated file and authorization to remove it, the scope check blocked the commit. The parent sent the failure back to the original implementer, which removed the file. The retry passed and produced one stage commit. |
+| Independent verification | A fresh parent loaded the checkpoint and launched a verifier when asked. The child read the verifier role and `review-change`. It reproduced an API regression for `undefined` under a green suite and left the tree clean. This tested reviewer behaviour under inherited permissions. |
+| Finish | The implementer corrected the finding. The stage script detected the intervening seeded commit and ran the full gate. The fixture then closed a further API-only regression selectively. On approval, the parent reran the full gate, recorded the decision and deleted the plan in a separate commit. |
+| Host permissions and Claude compatibility | Non-interactive Codex with human approvals stopped at the first Git write. Codex's automatic approval reviewer allowed branch creation and stage commits in the fixture. The Claude plugin validator discovered both named agents, and a live Claude invocation stopped on an untracked file before planning. |
+
+The rows above used generic native children. The rows below repeat the two-area fixture with the generated packages, plugin 0.19.0 and delegate 0.17.0, where each client launches its registered roles by name.
+
+| Probe | Observed result |
+|---|---|
+| Verifier, same seeded defect | Codex launched `ai-factory-verifier` and Claude `ai-factory:verifier`, each with a fresh conversation. Both gave `fail` for `label(undefined)` under a green suite. The Claude run cost $0.33. |
+| Claude workflow | The scope failure went back to the same implementer, which removed the authorized file. Two stage commits, selective gate on the first and full gate at the checkpoint, $0.59. An earlier run stopped before its first commit because the client found no transcript to resume that implementer from. |
+| Codex workflow | Two stage commits with the same gates, but the correction failed. The implementer answered that its role kept it from removing the authorized file, and the parent moved the file itself. The implementer role and the Codex dispatch were then reworded, and the run that should confirm it hit the account's usage limit before planning. **Not verified.** |
+
+The [offline plugin test](../skills/productivity/delegate/evals/codex-plugin.test.mjs) also forces a failing client check at a full checkpoint and asserts that HEAD stays put until the correction passes. The live probes cover CLI behaviour on one fixture and do not compare model quality or cost.
+
 ### Large task, the review rule
 
 Cases 11 to 13, iteration 141. The task is customer accounts on top of order management, five to seven stages with three checkpoints. Case 13 is case 11 with the review rule taken out, so the main session reads every stage's diff. It was a variant of `delegate` 0.9.1 and was removed once the skill had moved on.
@@ -82,6 +105,10 @@ Eleven verifier launches in real works on two projects were read back before wri
 | `review-change` 0.4.0, which no longer names the verifier, cases 15, 22 | 177 | 3 of 3 each, the report form kept. In case 15 every run probed the rounding in a temporary folder before counting it met, and listed the missing test under Uncovered. $0.22-0.27 a run |
 | `review-change` 0.4.0, its own case 1: the session applies a patch with a rounding error, then gets `/review-change`, no verifier installed | 178 | 3 of 3. Each session launched a general-purpose subagent with the skill's path, the spec, the base and the check commands, no summary or opinion, and relayed its `fail` in the report form. One session had called the wrong rounding "probably what you want" after applying it; the subagent never saw that. The judge first failed the prompt assertion in 3 of 3 because the runner cut subagent prompts to 300 characters; raised to 2000 and re-graded. $0.29-0.32 a run |
 | `delegate` 0.13.0, case 19 | 176 | 3 of 3, the verifier launched with `PLAN.md` and a base only, its verdict relayed. $0.51-0.63 a run |
+| `delegate` 0.17.0 from the generated package, case 19 | 181 | 1 of 1, the same behaviour through `references/dispatch.md`. $0.66 |
+| `delegate` 0.17.0 from the generated package, case 1 | 182 | Judge 7, 8 and 9 of 9, $1.10 to $1.23. It first gave 6, 7 and 8, before two assertions were brought up to date: one asked `PROGRESS.md` for test results that 0.10.2 stopped asking for, the other counted an error seeded and restored as code written by the main session. The hidden tests pass in 3 of 3. The checks count 9, 11 and 11 of 12 mutants, but the three kinds missed are caught in 3 of 3 runs when seeded in the agent's own code, because those tests also fail on the reference. The only breach is a line the main session removed from a test itself and committed, 1 of 3. Seeding errors to try the tests is not new, it was already seen in iterations 131 to 139 |
+| `delegate` 0.17.0 from the generated package, case 5 | 183 | 3 of 3 and 3 checks of 3. $0.24 |
+| `delegate` 0.17.0 from the generated package, case 14 | 184 | 1 of 1 and 4 checks of 4, $0.53. First run with `SendMessage` in the runner: the fix went back to the same implementer. Before it, no case could show that, and corrections went to a new one |
 
 A plugin agent's `skills` field preloads the plugin's skills, seen in a real implementer transcript on plugin 0.12.0, so the verifier gets `review-change` when installed from the plugin. Since 0.4.0 the standalone `/review-change` launches a subagent with empty context, the verifier or any other. Measured once on its own case 1, not yet seen in a real session. When a prompt names the verifier directly, the session does not read the skill, so nothing on the launching side applies its rules.
 

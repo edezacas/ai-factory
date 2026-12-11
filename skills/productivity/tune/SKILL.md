@@ -1,10 +1,9 @@
 ---
 name: tune
 description: Reads a project's `.harness/log.jsonl` and proposes the smallest change that would prevent each concrete failure seen twice, in one place. Use it when the user asks to tune the harness from its log. Do not use it to review code, to judge one stage, or when the project has no log.
-disable-model-invocation: true
 metadata:
   author: edezacas
-  version: "0.5"
+  version: "0.6.0"
 ---
 
 Turn each correction the user keeps repeating into the smallest change that would prevent it, placed where it belongs, and propose nothing the log does not support.

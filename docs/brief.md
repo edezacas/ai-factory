@@ -18,12 +18,11 @@ What is being built and why. How each piece works is in its own file, the skill,
 - Before writing a skill, run the task without it and confirm the agent fails at what the skill would fix. If it does not fail, do not write it. A finished skill reopens only on a failure that repeats in real work.
 - Skills are short `SKILL.md` files in the agentskills.io format, with the goal and the constraints and no steps the model already knows. Names stay unique, because installing makes them flat.
 - Persisted documents and artifacts are in English, and the dialogue is in the user's language.
-- The kit targets Claude Code only. Portability is a design discipline, not a deliverable: a person without Claude Code must be able to run the whole flow with the repo's files and scripts.
-- Three rules keep the base portable. State and contracts live in neutral files. Everything that must always run lives in scripts with no Claude in them. Skills speak of files and scripts, never of tool primitives. `delegate` is the exception, because it speaks of subagents, their models and resuming them, and its delegation is rethought for any other tool. The agent definitions are the only files written for one tool.
-- Everything a skill needs lives in its folder, except the agents, which live in `agents/`. A skill launches an agent by name and never by path, and `delegate` launches both.
+- Claude Code and Codex CLI distribute the same skill catalog. Both use the same project files, scripts and templates.
+- Role instructions live in `roles/`. Each client adapter builds a dispatch guide and native agent files. Claude Code registers Markdown agents and preloads skills. Codex registers TOML agents whose instructions include their required skills. Both parents launch a fresh named agent and retain its identifier for corrections. The Codex verifier inherits the parent sandbox.
 - A project holds only its own files: `harness.json` at the root, `AGENTS.md`, `docs/decisions/`, `docs/plans/<work>/` while that work is open, and `.harness/log.jsonl`, which ignores itself in git.
 - The scripts read the project's gate steps from `harness.json`, written by `delegate` during its analysis. No other skill writes it, because the file serves only `delegate`. Parsing `AGENTS.md` was rejected, since it is written for people and breaks when reworded.
-- The main session runs on the model the user has chosen, Opus or Fable, and `delegate` does not set it. Every figure here was measured with Opus as the main session, and nothing is measured with Fable. The implementer runs on Sonnet, exploration and what `tdd` excludes on Haiku, and the verifier on the session's model.
+- The main session uses the user's model. The Claude benchmarks use Opus as the main session, Sonnet for implementation and Haiku for work excluded from TDD. Codex uses the user's subagent model settings.
 - What a project learns stays in the project, in its `AGENTS.md`, local skills and policy. It moves into the kit only when it repeats in two projects, by hand, with an eval.
 - The harness does not edit itself. Scripts write a log, a skill invoked by name reads it and proposes, and the user approves.
 - Unattended execution is not a requirement. The orchestrated mode advances on its own between checkpoints, and that is enough until data says otherwise.
@@ -86,7 +85,7 @@ Rejected for good:
 
 ## Verifier
 
-Verification is outside `delegate`. `agents/verifier.md` is a subagent installed with the plugin that preloads `review-change`, which holds how to review and the report. It receives what to verify against, a task file, a plan or the user's description, and a git base, and takes the diff itself. It starts from empty context and never receives the author's report or opinion, because that is what caught failures that had slipped past in the earlier orchestrator. It has no edit, write or delegation tool. Its shell can still write, so its text keeps scratch files outside the repo. Its report is a decision report, findings worst first with their case, fix and cost, and a verdict, so the user decides what to do with each.
+Verification is also available outside `delegate`. The shared verifier role uses `review-change` for the review method and report. It receives what to verify against, a task file, a plan or the user's description, and a git base, and takes the diff itself. It starts from empty context and never receives the author's report or opinion, because that is what caught failures that had slipped past in the earlier orchestrator. The Claude verifier has no edit, write or delegation tool. Its shell can still write, so its text keeps scratch files outside the repo. Its report is a decision report, findings worst first with their case, fix and cost, and a verdict, so the user decides what to do with each.
 
 - **`review-change` is the same review invoked by the user at any time** against any spec. A session that saw the change launches a subagent with empty context, the verifier or any other, and reviews in the session only when there are no subagents, saying the review was not independent. It cannot have `disable-model-invocation`, because such a skill cannot be preloaded, so only its description keeps it from opening on its own. It was written after real works showed the verifier missing what lies outside the diff and the plan, and the one seeded case where the fixture showed that is a response shape that breaks its siblings and their client. It was caught in 3 of 3 runs with the skill and 0 of 3 without, but a later run without it caught it in 3 of 3, so the fixture does not prove the gain. A behaviour is met only when seen running, while structure can be met by reading, because the misses in real works were behaviour judged by reading.
 
@@ -116,9 +115,17 @@ Confirmed in its docs, except the last two items.
 - A subagent can launch subagents unless `Agent` is left out of its `tools`.
 - Nothing in an agent definition stops the main session from delegating to it on its own. Only the description guides that, and a deny rule on the agent would block the user's request too.
 - The hook after each delegation is `SubagentStop` in `settings.json`, matched by agent name. The parent's `stream-json` carries a subagent's tool calls and results.
-- In the plugin, skills and agents are namespaced (`/ai-factory:delegate`, `ai-factory:implementer`), a skill reaches its scripts through `${CLAUDE_SKILL_DIR}`, and users get a change only when `version` in `plugin.json` goes up.
+- In the plugin, skills and agents are namespaced (`/ai-factory:delegate`, `ai-factory:implementer`), `${CLAUDE_SKILL_DIR}` is replaced only in `SKILL.md`, not in a file it references, so `delegate` takes its folder from the base directory shown on load, and users get a change only when `version` in `plugin.json` goes up.
 - Seen in a run, not in the docs: an agent file copied during a session is not loaded in that session, and the main session falls back to a `general-purpose` agent on its own model.
 - For anything kept outside a project, a plugin's `CLAUDE_PLUGIN_DATA` folder is deleted on uninstall, and no hook runs then. In one probe under `claude -p`, a variable a plugin's `SessionStart` hook wrote to `CLAUDE_ENV_FILE` reached Bash in the main session and in a subagent.
+
+## Clients and packages
+
+- Adding a client takes its adapter in `clients/`, its distribution entry and its tests. If it needs a change in `delegate`, a role or a script, a client dependency is in the wrong place.
+- Claude's model aliases and tool names stay in its adapter, so no other client has to interpret them. Writing the agents in Claude's format and translating from it was rejected for that reason.
+- Generating a valid agent file and having the client register it are two different things. Codex finds agents in `.codex/agents/` and `~/.codex/agents/`, and a TOML inside a plugin is not known to register. So `scripts/codex.mjs` installs the plugin and copies the agents to the profile, both from the same release. A checksum in each copy tells the installer which files are its own, and it never overwrites or removes another.
+- The Codex agents carry the text of their required skills, which avoids a lookup at run time. A required skill that gains files of its own needs another way.
+- Codex agents inherit the parent's sandbox and approvals, so the package does not declare the verifier read-only. A guarantee would need a separate sandboxed session and a write seen denied.
 
 ## Phases and stop criteria
 

@@ -61,7 +61,8 @@ const budget = opt('budget', '3');
 const permissionMode = opt('permission-mode', 'dontAsk');
 const repetitions = Number(opt('runs', 3));
 const alsoInstall = opt('also', '').split(',').filter(Boolean);
-const AGENT_TOOLS = 'Bash,Edit,Read,Write,Skill,Task';
+// SendMessage lets a session return a correction to a subagent it already launched.
+const AGENT_TOOLS = 'Bash,Edit,Read,Write,Skill,Task,SendMessage';
 
 // ------------------------------------------------------------- helpers
 
@@ -297,7 +298,7 @@ function mainCostSplit(events, result) {
   return { before: sum(main.slice(0, first + 1)), after: sum(main.slice(first + 1)) };
 }
 
-// A run with replies has one result per turn. Turns and time are per turn, but a resumed
+// A run has one result per turn, and one more each time a background subagent reports. Turns and time are per turn, but a resumed
 // session reports cost and usage for the whole session so far: the last result holds them.
 function mergeResults(results) {
   if (results.length <= 1) return results[0];
@@ -424,10 +425,8 @@ function initGit(cwd) {
 // The skill without its evals, which hold the assertions. Excluded from git so it
 // stays out of what the agent commits.
 async function installSkill(skill, workdir) {
-  await cp(skill.dir, path.join(workdir, '.claude', 'skills', skill.name), {
-    recursive: true,
-    filter: (source) => path.relative(skill.dir, source).split(path.sep)[0] !== 'evals',
-  });
+  const packaged = path.join(REPO, 'packages', 'claude-code', 'skills', skill.name);
+  await cp(packaged, path.join(workdir, '.claude', 'skills', skill.name), { recursive: true });
   await writeFile(path.join(workdir, '.git', 'info', 'exclude'), '.claude/\n');
 }
 
@@ -879,22 +878,23 @@ async function gradeCase(testCase, config, response, files, dir, baseline) {
 // A case's `replies` are sent one per turn, resuming the same session, until they run
 // out, a turn fails, or the case's `until` command exits 0 in the workdir. A case with
 // long turns, such as several stages between checkpoints, sets its own `timeout_s` per turn.
+// The session is kept on disk until the end even without replies: a subagent's transcript
+// goes with it, and without one SendMessage cannot resume the subagent.
 async function converse(testCase, argv, cwd) {
   const replies = testCase.replies ?? [];
-  const keepSession = replies.length > 0;
   const turns = [];
   let sessionId = null;
   for (const input of [testCase.prompt, ...replies]) {
     const resume = sessionId ? ['--resume', sessionId] : [];
     const timeout = testCase.timeout_s ? testCase.timeout_s * 1000 : RUN_TIMEOUT_MS;
-    const turn = await claude([...argv, ...resume], { cwd, timeout, input, keepSession });
+    const turn = await claude([...argv, ...resume], { cwd, timeout, input, keepSession: true });
     turns.push(turn);
-    const result = parseEvents(turn.stdout).find((e) => e.type === 'result');
+    const result = mergeResults(parseEvents(turn.stdout).filter((e) => e.type === 'result'));
     sessionId = result?.session_id;
     if (!sessionId || turn.timedOut || result.is_error || result.subtype !== 'success') break;
     if (testCase.until && untilReached(testCase.until, cwd)) break;
   }
-  if (keepSession) await rm(projectFolder(cwd), { recursive: true, force: true });
+  await rm(projectFolder(cwd), { recursive: true, force: true });
   return turns;
 }
 
@@ -1103,6 +1103,8 @@ async function main() {
     const it = iteration ?? (await nextIteration()) - 1;
     return regradeIteration(path.join(WORKSPACE, `iteration-${it}`));
   }
+  // Runs install from packages/, so a stale one would measure an older skill than the source.
+  execFileSync(process.execPath, [path.join(REPO, 'scripts', 'build.mjs'), '--check', 'claude-code'], { stdio: 'inherit' });
   // Evals can exist before the skill, to check first that the agent fails without it.
   const skills = (await listSkills())
     .filter((skill) => existsSync(path.join(skill.dir, 'evals', 'evals.json')))

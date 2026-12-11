@@ -1,0 +1,15 @@
+{
+  "implementer": {
+    "description": "Implements one stage of a plan from its task file, in TDD, only within the files the task lists. Launched by the delegate skill with the path of the task file.",
+    "skills": [
+      "tdd",
+      "code-design"
+    ]
+  },
+  "verifier": {
+    "description": "Verifies a finished change against its criteria, starting from empty context, and reports without changing anything. Use it only when the user asks for a verification, never on your own initiative.",
+    "skills": [
+      "review-change"
+    ]
+  }
+}

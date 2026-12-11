@@ -1,14 +1,14 @@
 ---
 name: delegate
 description: An ordered way to do any coding task with agents, large or small. The main session clarifies and plans, the implementer subagent builds each stage from a task file, scripts check every stage and the work stops at agreed checkpoints. Invoked by name only, with the task as argument. Do not use it for a question.
-disable-model-invocation: true
-argument-hint: <the task>
 metadata:
   author: edezacas
-  version: "0.15.0"
+  version: "0.17.0"
 ---
 
 Do any task with agents in order: clarify, plan, build in stages, check with scripts, stop at the agreed checkpoints.
+
+Read [the dispatch instructions](references/dispatch.md) for the installed skill directory and how to launch and resume the two roles.
 
 ## Always
 
@@ -19,10 +19,10 @@ Do any task with agents in order: clarify, plan, build in stages, check with scr
 
 ## Scripts
 
-Run them from the project root. Never copy them into the project or write their path in a project file.
+Run them from the project root. In the commands below, replace `<skill-dir>` with the installed directory above. Never copy them into the project or write their path in a project file.
 
-- **Gate:** `node ${CLAUDE_SKILL_DIR}/assets/gate.mjs` runs every step of `harness.json`.
-- **Close a stage:** `node ${CLAUDE_SKILL_DIR}/assets/stage.mjs [--affected] <task file> "<message>" [<main|user> "<reason>"]` runs the gate and the scope check, and commits only if both pass.
+- **Gate:** `node "<skill-dir>/assets/gate.mjs"` runs every step of `harness.json`.
+- **Close a stage:** `node "<skill-dir>/assets/stage.mjs" [--affected] <task file> "<message>" [<main|user> "<reason>"]` runs the gate and the scope check, and commits only if both pass.
   - `--affected` skips the steps whose `paths` did not change. Use it always, except to close a stage with a checkpoint.
   - `<main|user> "<reason>"` logs who sent the stage back and why, in one English sentence. Use it when you or the user sent it back and no script had failed.
 
@@ -77,7 +77,7 @@ In one shell call, create the branch `delegate/<work>` from `HEAD`, write these 
 
 One stage at a time, never two in parallel.
 
-1. **Delegate.** Launch `implementer` with the path of the task file, never a summary. Use the `haiku` model only for renames, formatting, moving files, documentation and fixtures.
+1. **Delegate.** Launch `implementer` with the path of the task file, never a summary.
 2. **Review.** Read the diff if a script failed, or if the report says `stopped` or carries a decision or something open. Otherwise the scripts are the review.
 3. **Send back** what is wrong by resuming the same subagent, with the script's output or your reason. After two failed rounds, stop and ask the user.
 4. **Close.** If the stage has a checkpoint, follow section 4 first. In one call, update `PROGRESS.md` and run `stage.mjs`.

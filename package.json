@@ -1,0 +1,9 @@
+{
+  "name": "ai-factory",
+  "version": "0.19.0",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test skills/productivity/delegate/evals/*.test.mjs"
+  }
+}

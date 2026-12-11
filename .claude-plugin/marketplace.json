@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "ai-factory",
-      "source": "./",
+      "source": "./packages/claude-code",
       "description": "Skills and subagents that take an agent from a prompt to validated code."
     }
   ]

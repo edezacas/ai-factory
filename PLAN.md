@@ -4,8 +4,11 @@ Only work still to do. What is built and why is in `docs/brief.md`, results are 
 
 ## Next
 
-- Run `delegate` cases 1 (three runs), 5 and 19 (one run each) on 0.15.0 before merging the `delegate-0.15` branch. `SKILL.md` was rewritten in shorter instructions and only the scripts have been tested. Case 1 compares with 0.8.0 in `docs/measurements.md`, judge 8 to 9 of 9, 12 of 12 mutants and about $1.07 a run. About $4-5 in all. The fixture has no separate areas, so no case exercises `--affected` with `paths`.
-- Measure `delegate` 0.15.0 over about ten real stages in a project whose `harness.json` has `paths`. Read two things apart. For `--affected`, the gate time per close against the 141 s of 0.14.0 in `docs/measurements.md`, the `steps` each close ran, and the failures that only a later full gate found. For the rules copied into the task file and the look at the running app, the stages sent back and why, against 4 of 11. Revert `--affected` if what those late failures cost is more than it saves.
+- Repeat the two-area workflow on Codex CLI with the installed package, once the account's usage limit resets on 2026-12-14. The last run failed at the correction and the wording changed since, see `docs/measurements.md`.
+  - **Project:** a disposable repo with `api/` and `client/`, each with its tests and its gate step with `paths`, and a shared step without. One more step writes a file outside the task's scope, once.
+  - **Work:** two approved stages, API without a checkpoint and then client with the only one. The user authorizes the implementer to remove the generated file.
+  - **Passes if:** the scope failure commits nothing and goes back to the same implementer, which removes the file itself with no edit by the parent. The API close runs only its step and the shared ones, the checkpoint runs all, and the session stops there for review.
+- Measure `delegate` 0.17.0 over about ten real stages in a project whose `harness.json` has `paths`. Read two things apart. For `--affected`, the gate time per close against the 141 s of 0.14.0 in `docs/measurements.md`, the `steps` each close ran, and the failures that only a later full gate found. For the rules copied into the task file and the look at the running app, the stages sent back and why, against 4 of 11. Revert `--affected` if what those late failures cost is more than it saves.
 
 Any other item comes from a failure in real work or from a condition below.
 
@@ -24,6 +27,7 @@ Any other item comes from a failure in real work or from a condition below.
 - **An advisor before stopping**, if in two stages the stop after two failed rounds is resolved by an answer that was not the user's decision to make. Try Claude Code's own advisor first, which is experimental and needs the Anthropic API.
 - **A worktree per work**, the first time the user needs to work in the repo while `delegate` runs, or to run two works at once. Plain `git worktree add` in a sibling folder.
 - **`Explore` returning code fragments instead of only locations**, if a real work shows the main session's cost before the plan dominating while no implementer explores beyond its task file.
+- **A rule on what the main session may touch when it tries the tests**, if it commits its own edit of code or a test again, in an eval or a real work. Seen once, in case 1 on 0.17.0. Seeding an error and restoring it is useful and stays.
 
 ### Verifier
 
@@ -42,7 +46,7 @@ Any other item comes from a failure in real work or from a condition below.
 
 ### The kit
 
-- **A second tool such as pi, OpenCode or Codex**, with its own install, only when a real project works in that tool. The hands-on mode ports with its own agent files. `delegate` needs its delegation rethought per tool, and the fallback that works anywhere is another session given the task file path.
+- **Another client such as Antigravity CLI, Pi or OpenCode**, when a real project uses it. Exercise its installation, fresh workers, corrections and checkpoints with the two-area workflow in `docs/measurements.md`.
 - **An unattended run started from a GitHub issue**, on the conditions of phase 3 in the brief. An agent clarifies, plans, implements and verifies with the kit's skills, and ends in a pull request, never a merge.
   - `ask-me` assumes a user who answers, so the run asks in the issue's comments only what blocks it, and assumes and lists the rest.
   - The correction loop with the verifier becomes required, with a limit of rounds, and at the limit the run comments on the issue and stops.

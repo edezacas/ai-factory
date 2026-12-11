@@ -1,0 +1,13 @@
+name: Packages
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/build.mjs --check
+      - run: npm install --global @openai/codex@0.177.1
+      - run: npm test

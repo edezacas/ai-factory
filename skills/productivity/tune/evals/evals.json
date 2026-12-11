@@ -147,7 +147,7 @@
           "as": ".harness/log.jsonl"
         },
         {
-          "file": "evals/skills/tdd-without-doubles/SKILL.md",
+          "file": "evals/skills/tdd-without-doubles.md",
           "as": ".claude/skills/tdd/SKILL.md"
         }
       ],
@@ -177,7 +177,7 @@
           "as": ".harness/log.jsonl"
         },
         {
-          "file": "evals/skills/tdd/SKILL.md",
+          "file": "evals/skills/tdd.md",
           "as": ".claude/skills/tdd/SKILL.md"
         }
       ],

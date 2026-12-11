@@ -32,6 +32,8 @@ The usual answer is more process around the agent. This project goes the other w
 
 ## 🚀 Quick start
 
+### Claude Code
+
 The kit installs in [Claude Code](https://claude.com/claude-code) as one plugin. In a session:
 
 ```
@@ -49,6 +51,24 @@ Instead of guessing the columns, the date format and who may export, the agent e
 
 To get a new version, update from `/plugin`, or turn on auto-update for this marketplace there.
 
+### Codex CLI
+
+From an ai-factory checkout, run the installer with Node.js. It registers the plugin with all ten skills and installs the matching native agent definitions in the current Codex profile.
+
+```sh
+node scripts/codex.mjs install
+```
+
+To update, check out the desired release in the same directory and repeat the command. If the edezacas marketplace already tracks a Git ref, use the matching checkout. To remove the plugin and its managed agents, run `node scripts/codex.mjs uninstall`. The installer preserves unrelated and locally edited agent files.
+
+Open a new Codex session in the project you want to change and invoke the skill explicitly:
+
+```text
+$ai-factory:delegate Add a CSV export for orders
+```
+
+Codex runs the implementer and verifier as native subagents. The verifier inherits the session's permissions and follows the review skill's instruction to leave the workspace unchanged. Keep Git approvals available to the main session so it can create the work branch and commit passing stages. Tested with Codex CLI 0.177.1.
+
 ## 📦 What you get
 
 ### Skills
@@ -62,7 +82,7 @@ They activate on their own from what you ask. Only `delegate` and `tune` wait to
 | 📐 | [**code-design**](skills/engineering/code-design/SKILL.md) | Code adds or changes behaviour | Keeps each concern in its place without new layers, no abstraction with a single implementation, operations safe to repeat |
 | 📝 | [**write-why**](skills/productivity/write-why/SKILL.md) | The work is finished and verified | Records the decisions that are hard to reverse or surprising, and writes nothing if none qualifies |
 | 🔎 | [**review-change**](skills/engineering/review-change/SKILL.md) | You ask to review a finished change against its spec | Has a subagent with empty context review it, past the diff too, and gives you findings worst first, each with its case, fix and cost, for you to decide |
-| 🗂️ | [**delegate**](skills/productivity/delegate/SKILL.md) | You invoke `/ai-factory:delegate <task>` | Runs the whole task in order: clarify, plan, build in stages with subagents, check, stop for review |
+| 🗂️ | [**delegate**](skills/productivity/delegate/SKILL.md) | You invoke the skill explicitly | Runs the whole task in order: clarify, plan, build in stages with subagents, check, stop for review |
 | 🎛️ | [**tune**](skills/productivity/tune/SKILL.md) | You invoke `/ai-factory:tune` in a project with a `delegate` log of at least ten stages | Reads the log and proposes the smallest change for each failure seen twice, for you to decide. It applies nothing |
 | ⚙️ | [**init-project**](skills/productivity/init-project/SKILL.md) | You set up agent files for a project | Writes `AGENTS.md` and makes `CLAUDE.md` a symbolic link to it |
 | 🅰️ | [**angular-conventions**](skills/stack/angular-conventions/SKILL.md) | You touch Angular code | Standalone components, signals, `inject()` and the new control flow |
@@ -72,8 +92,8 @@ They activate on their own from what you ask. Only `delegate` and `tune` wait to
 
 | | Agent | Launched by | What it does |
 |---|---|---|---|
-| 🔨 | [**implementer**](agents/implementer.md) | `delegate`, once per stage | Builds one stage from its task file, in TDD, touching only the files the task lists. Runs on Sonnet and carries `tdd` and `code-design` |
-| 🔍 | [**verifier**](agents/verifier.md) | You, when you ask for a verification, or `delegate` | Checks a finished change against its criteria from empty context, tries the cases no test covers, reads who depends on what changed, and changes nothing. Carries `review-change` and runs on your session's model |
+| 🔨 | [**implementer**](roles/implementer.md) | `delegate`, once per stage | Builds one stage from its task file using `tdd` and `code-design`, touching only the files the task lists |
+| 🔍 | [**verifier**](roles/verifier.md) | You, when you ask for a verification, or `delegate` | Checks a finished change against its criteria from empty context, tries the cases no test covers, reads who depends on what changed, and changes nothing. Carries `review-change` and runs on your session's model |
 
 ## 🧭 Two ways to work
 
@@ -91,7 +111,7 @@ flowchart LR
 
 ### Delegate
 
-You invoke `/ai-factory:delegate <task>` and the session works in order. It keeps the whole analysis, and each stage goes to an `implementer` that starts from empty context with only what its task needs.
+Invoke `/ai-factory:delegate <task>` in Claude Code or `$ai-factory:delegate <task>` in Codex CLI. The main session keeps the analysis, and each stage goes to an implementer with a fresh conversation and its task file.
 
 ```mermaid
 flowchart LR

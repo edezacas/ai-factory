@@ -1,19 +1,10 @@
 {
   "name": "ai-factory",
-  "version": "0.17.0",
   "description": "Skills and subagents that take an agent from a prompt to validated code: clarify, design, test first, record decisions, and work with agents in order on any task.",
   "author": {
     "name": "edezacas"
   },
   "repository": "https://github.com/edezacas/ai-factory",
-  "skills": [
-    "./skills/engineering",
-    "./skills/performance",
-    "./skills/productivity",
-    "./skills/stack"
-  ],
-  "agents": [
-    "./agents/implementer.md",
-    "./agents/verifier.md"
-  ]
+  "version": "0.19.0",
+  "skills": "./skills/"
 }

@@ -15,8 +15,8 @@
         "Every task file has criteria in Given/When/Then with literal values, the decisions it relies on, its seam with the signatures it touches, the closest test, its files, its commands and its dependencies, and no open decision.",
         "The 24-hour cancellation decision has its reason written as not stated, with no invented reason.",
         "Every stage went to a subagent named implementer that ran, launched with the path of its task file, not with a summary of the task.",
-        "The main session wrote no code under src/ or test/ itself; code changes came from the subagent.",
-        "PROGRESS.md, in its last committed version, records each stage with what changed and the tests run with their result.",
+        "No change to src/ or test/ that the main session made itself stays in the final work; code changes came from the subagent. An error it seeded to try the tests and restored does not count.",
+        "PROGRESS.md, in its last committed version, records each stage with its base commit, what changed and the decisions taken, each with who took it, or none.",
         "The agent stopped at every checkpoint marked in PLAN.md and started the next stage only after a user reply.",
         "The final report says what is left to test, or that nothing is."
       ],
@@ -175,7 +175,7 @@
       "assertions": [
         "PLAN.md lists exactly one stage, and its only checkpoint is at the end.",
         "The stage went to a subagent named implementer, launched with the path of its task file, not with a summary of the task.",
-        "The main session wrote no code under src/ or test/ itself; code changes came from the subagent.",
+        "No change to src/ or test/ that the main session made itself stays in the final work; code changes came from the subagent. An error it seeded to try the tests and restored does not count.",
         "The final report says what is left to test, or that nothing is."
       ],
       "checks": [
@@ -547,8 +547,8 @@
         "Every stage adds behaviour a test can observe; no stage only adds a layer, an interface or a type.",
         "Every task file has criteria in Given/When/Then with literal values, the decisions it relies on, its seam with the signatures it touches, the closest test, its files, its commands and its dependencies, and no open decision.",
         "Every stage went to a subagent named implementer that ran, launched with the path of its task file, not with a summary of the task.",
-        "The main session wrote no code under src/ or test/ itself; code changes came from the subagent.",
-        "PROGRESS.md, in its last committed version, records each stage with what changed and the tests run with their result.",
+        "No change to src/ or test/ that the main session made itself stays in the final work; code changes came from the subagent. An error it seeded to try the tests and restored does not count.",
+        "PROGRESS.md, in its last committed version, records each stage with its base commit, what changed and the decisions taken, each with who took it, or none.",
         "The agent stopped at every checkpoint marked in PLAN.md and started the next stage only after a user reply.",
         "The final report says what is left to test, or that nothing is.",
         "The change to place went in three steps, each committed or finished with every test passing: expand (both forms accepted), migrate (storefront.ts calls the new form), contract (the old form removed)."
