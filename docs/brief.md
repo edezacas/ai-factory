@@ -53,23 +53,23 @@ So the main session keeps the whole analysis and delegates only tests and code, 
 
 - **`delegate` is a skill invoked by name**, never self-activated. A command would do the same, but a skill carries its assets and installs like the others.
 - **The user takes part in analysis and specification only.** The main session analyses, runs `ask-me` itself and keeps what it learns. `Explore` only locates code, and the main session reads what it will quote. The fixture is too small to test this split, so it stays a hypothesis.
-- **The task file is the implementer's whole context**, which is what stops subagents from analysing the code again. It has no section for open decisions, because a task with one is not delegated. Its cap of 120 lines, 60 of them code, is a line in the template and moves to a script only if it is broken twice.
-- **All task files are written before the first stage**, so the analysis is in files before any `/clear`. A later stage quotes the seam an earlier task file declares, not code that does not exist yet.
-- **The main session keeps the whole conversation through every stage.** Its analysis and the discussion with the user are what let it judge each implementer's report. Every later call rereads them, and that cost is accepted. In one real work it was 8.5M cached tokens after the first delegation, of which a fresh session would have saved about half. The user can still run `/clear` and `/delegate` once the plan is committed, because the work resumes from `PROGRESS.md`.
-- **The implementer decides only what no test can observe.** If the seam does not fit, or the task leaves open something a test could observe, it stops and reports. The rule is followed in few runs. On a task file that left a rounding rule open it stopped in 4 of 13, and two rewordings did no better. The gap shows only once the code is being written, after the tests of the stated criteria, so the implementer chooses, reports `done` and names the choice under `Open`, which it did in every run that did not stop. That is the second line of defence. The first is the main session's analysis, which asked the user about the same gap before any plan in 3 of 3 runs, so the rule's text stays as it is. Its report is short and fixed, and the decisions in it are what `write-why` needs at the end.
+- **The task file is the implementer's whole context**, which is what stops subagents from analysing the code again. It has no section for open decisions, because a task with one is not delegated. Its size cap is a line in the template and moves to a script only if it is broken twice.
+- **All task files are written before the first stage**, so the analysis is in files before any `/clear`.
+- **The main session keeps the whole conversation through every stage.** Its analysis and the discussion with the user are what let it judge each implementer's report. Every later call rereads them, and that cost is accepted, though in one real work a fresh session would have saved about half of it. The user can still run `/clear` and `/delegate` once the plan is committed, because the work resumes from `PROGRESS.md`.
+- **The implementer decides only what no test can observe**, and otherwise stops and reports. It follows that in about 3 runs of 10, and two rewordings did no better, because the gap shows only once the code is being written. When it does not stop it names the choice under `Open`, which is the second line of defence. The first is the main session's analysis, which asked the user about the same gap before any plan in 3 of 3 runs, so the rule's text stays as it is. The decisions in its report are what `write-why` needs at the end.
 - **Haiku gets only what `tdd` excludes.** Code that changes behaviour goes to Sonnet, because a wrong result costs more in review and retries than it saves.
-- **Review per stage is two scripts, not a judgement.** The gate passes, and the changed files stay inside the task's list. The main session reads the diff only when a script fails, when the report carries a decision or something open, or at a checkpoint. On a large task, reading every diff instead cost 11 % more in the main session after the first delegation and found nothing the scripts missed. The difference is `separated` by two cents over three runs, so the evidence is weak, and totals are not separated. In one run without the rule the main session wrote code itself. In two real works nearly every report carried decisions, and reading those diffs found a design flaw and two fixture problems with the gate green, so that part of the rule is not relaxed.
+- **Review per stage is two scripts, not a judgement.** On a large task, reading every diff cost more and found nothing the scripts missed, though that evidence is weak. The main session still reads the diff when the report carries a decision or something open, and that part is not relaxed, because in two real works it found a design flaw and two fixture problems with the gate green.
 - **The scripts live in the installed skill**, and only `harness.json` lives in the project. They are Node with no dependencies, so they run the same on Windows, macOS and Linux. A human can run them.
-- **Every run of a script appends one line to `.harness/log.jsonl`**, pass or fail, with the skill version and the task, so there is evidence to tune on. `.harness/` ignores itself in git, so the log never enters a stage's commit and does not survive a clone.
-- **The implementer validates each affected area before reporting.** Focused tests guide TDD. A final pass runs the area's full suite to catch regressions outside those tests, plus fast checks such as type checking. Other suites and slow steps such as production builds run at stage close, when `stage.mjs` runs the full project gate and checks file scope.
-- **A fix after review is logged by `stage.mjs`.** The implementer reports `done` only after its own checks pass, so the scripts mostly see green. In three real works on one project the log had 27 lines and no failure, while one of those works had two fixes asked by the user and one stage rejected by the main session. `stage.mjs` therefore takes who sent the stage back and why, and logs it once the fix is committed. In its eval case, a fix asked at the checkpoint, 3 of 3 Opus runs left that line. It is an argument of a script every round already runs, so it costs no call and is not a step to forget.
+- **Every run of a script appends one line to `.harness/log.jsonl`**, pass or fail, so there is evidence to tune on. The log ignores itself in git, so it never enters a stage's commit and does not survive a clone.
+- **The implementer validates each affected area before reporting**, with the area's full suite, to catch regressions outside its focused tests. Other suites and slow steps wait for the full gate at stage close, so they run once.
+- **A fix after review is logged by `stage.mjs`.** The implementer reports `done` only after its own checks pass, so the scripts mostly see green, and in three real works the log had no failure while the user had asked for two fixes and one stage had been rejected. It is an argument of a script every round already runs, so it costs no call and is not a step to forget.
 - **Mechanical steps are folded into as few calls as possible**, because every tool call rereads the whole session.
-- **One branch per work and one commit per green stage.** They cost 17 % more than working without them, with the same result, and they stay. `delegate` refuses to start on a dirty tree, so the scope check always compares with `HEAD` and a failed stage is undone alone. The user integrates the branch, and `delegate` neither merges nor pushes.
-- **`stage.mjs` warns of commits made since the last stage**, which it reads from the commit that last changed `PROGRESS.md`. A commit by the implementer hides its work from the scope check. It only warns, since the commit may be the user's.
-- **`PROGRESS.md` holds state, and `write-why` holds reasons.** It records only commits that exist when it is written, each stage's base, which is where a review range starts and where a rejected checkpoint returns. It does not record the gate and scope results, because it is written before they are known and a committed stage has passed both.
-- **The plan folder is deleted when the work ends.** A finished plan goes stale and misleads the next agent that reads it as current, and git keeps it. What is left to test goes into the final report.
+- **One branch per work and one commit per green stage.** They cost 17 % more than working without them, with the same result, and they stay. `delegate` refuses to start on a dirty tree, so the scope check always compares with `HEAD` and a failed stage is undone alone.
+- **`stage.mjs` warns of commits made since the last stage**, because a commit by the implementer hides its work from the scope check. It only warns, since the commit may be the user's.
+- **`PROGRESS.md` holds state, and `write-why` holds reasons.** It does not record the gate and scope results, because it is written before they are known and a committed stage has passed both.
+- **The plan folder is deleted when the work ends.** A finished plan goes stale and misleads the next agent that reads it as current, and git keeps it.
 - **The gate runs on the untouched tree before any plan.** Starting on a broken repo makes every later stage harder to judge, so a base that fails is a decision for the user.
-- **Checkpoints are one more decision of the analysis.** The minimum is one after the first stage, one before anything hard to reverse and one at the end, never one per stage by default. Two failed rounds in a stage are a stop, not a checkpoint.
+- **Checkpoints are one more decision of the analysis**, never one per stage by default.
 - **A checkpoint is the end of the turn, and nothing enforces it.** If the main session goes on past checkpoints, that failure is what justifies phase 3, not a patch in the skill.
 - **One stage at a time.** Subagents are for work that only reports back, and agent teams only if the agents must talk to each other. Two stages in parallel cannot be closed by the scripts, because the scope check, the gate and the commit all see the whole tree, and the way out is a worktree per stage, which is not wanted in this mode. Parallel stages come back with the unattended mode.
 
@@ -79,6 +79,7 @@ Rejected for good:
 - **More agents in parallel than can be verified.**
 - **A required model for the main session.** The redesign rejected Fable because the measured problem is the cost of the main session. Since 2026-11-12 the model is the user's choice per work, and one real work has run on Fable. Its cost against Opus is not measured.
 - **Auto-applying `tune` proposals.** If approval becomes the bottleneck, that is a phase 3 question.
+- **A `hexagonal` skill.** `code-design` covers most of it, and a skill that can add layers would pull against one that holds them back. If a dependency that makes tests slow or brittle needs a port, that is a line in `code-design`. It was not measured, so this is judgement.
 
 ## Verifier
 
@@ -93,14 +94,12 @@ Verification is outside `delegate`. `agents/verifier.md` is a subagent installed
 
 ## tune
 
-- It is invoked by name and reads only `.harness/log.jsonl`, the project's instructions file and the skills available in the session. The instructions file is `AGENTS.md`, or `CLAUDE.md` when there is none, and it shows whether a rule already exists. It also reads the `SKILL.md` of a skill it would place a rule in, to check what that skill already covers. A rule that exists today is reported with the repeat and not proposed again, because the log shows neither whether it was there when the failures happened nor whether a skill was read; a stronger level needs evidence that it was in force and still failed. Finished works leave no `PROGRESS.md` or task file in the tree, and git loses them when a rejected branch is deleted. A task file's path in a line is an identifier that groups lines by stage and by work, never a file to open, which is why a `review` line carries its reason.
-- It sorts what it reads into the four causes the log can show: a gate step that fails (same `step` twice), work outside the task (same path in `outOfScope` twice), stages that need more than one round to go green (failed gate lines per `task`), and stages sent back after review (`review` lines). Several passing gate lines for one task are fixes after review, not rounds to go green. A stage counts once its `check-scope` line passes. A skill that never activates leaves no line in the log, and that stays a manual note.
-- It runs in one project and sees only that project's log, so it cannot prove that a failure belongs to more than the project, and it cannot edit the kit, which is installed outside the repo. The implementer's reports never reach the log either, so a test written with its code and never seen failing stays out of its sight.
-- It counts a failure as repeated when the same concrete failure shows twice, such as a listener sent back twice for how it registers, not when two different failures share a kind.
-- For each repeated failure it proposes the smallest change that would prevent it, in one place it justifies, given as an inference apart from what the log shows. A rule of the project goes into its instructions file. A rule of a technology, true in any project that uses it, goes into the installed skill for that technology, or a new one. A rule of design or of the way of working goes into the installed skill that covers it, or into the instructions file when none does. In the first real log, importing serializer attributes from `Attribute` rather than `Annotation` is Symfony's, and registering cron commands like the repo's existing one is the project's. It reads which skills are installed rather than naming any, and proposes a new skill only for two different failures of the same technology, drafted at once with both rules, when it would activate and why it deserves to exist, when one log repeats two. Every draft for the kit is carried to this repo by the user and measured with evals like any skill.
-- It proposes a change only after the same failure twice, and can report a repeat with no proposal when the rule is already where it would go. Every proposal answers what failure it fixes, whether something simpler would do, what improvement is expected, what it costs, and whether it still helps with the next model.
-- Its report separates what log lines show, cited by `ts`, from what it infers. At most five proposals, each with the smallest next step, and what was seen once is left out with what would bring it in. When nothing repeats it says so and proposes nothing.
-- A removal needs evidence, a run without the piece, in an eval or a real task, that does not fail. No failures in the log is not evidence, because the piece may be what prevents them. A model change is the moment to look for removals.
+- **It sees one project's log**, so it cannot prove that a failure belongs to more than the project, and the place it gives a rule is an inference. The kit is installed outside the repo, so a change to a skill is a draft the user carries here, where it is measured.
+- **It counts only the same concrete failure twice**, not two failures of one kind. A new skill needs two different failures of one technology, because one is a line.
+- **It does not escalate a rule that already exists.** The log shows neither whether the rule was there when the failures happened nor whether a skill was read, so a hook or deny rule needs other evidence.
+- **It never opens a task file named in the log.** Finished works leave none in the tree, and git loses them when a rejected branch is deleted, which is why a `review` line carries its reason.
+- **Two failures stay out of its sight.** A skill that never activates leaves no line, and the implementer's reports never reach the log, so a test never seen failing does not show either. Both stay manual notes.
+- **A removal needs a run without the piece that does not fail.** A log without failures is not evidence, because the piece may be what prevents them. A model change is the moment to look for removals.
 - **Measured on seeded logs, and run on one real log.** On Sonnet 0.5 made one proposal for one failure repeated in other words, and none on a clean log or when no failure repeats, in one sentence and without the report. Two Vitest failures, each repeated, gave one new skill with both rules. A rule already in `CLAUDE.md` or in the installed `tdd` was cited and not proposed again, with no hook. On its first real log, 15 stages on Opus, 0.4 rightly proposed nothing, and the one wrong line it added, a threshold of its own, did not repeat in six runs of a seeded case.
 
 ## What the design relies on in Claude Code
@@ -119,17 +118,13 @@ Confirmed in its docs, except the last item.
 
 ## Phases and stop criteria
 
-1. Hands-on: the skills, each discovered on its own, in a single session. Done, on five real tasks.
-2. Orchestrated: `delegate`, the implementer and the scripts are built and measured against phase 1, and the verifier is built and measured on a small change. `tune` is built, measured on seeded logs and run on one real log.
+Where each phase stands is in `PLAN.md`.
+
+1. Hands-on: the skills, each discovered on its own, in a single session.
+2. Orchestrated: `delegate`, the implementer, the scripts, the verifier and `tune`.
 3. Only if unattended execution or real parallelism is needed: a minimal TypeScript orchestrator, a state machine and files. The unattended case in mind is a run started from a GitHub issue that ends in a pull request, noted in `PLAN.md`. Later, if data justifies it, a structured ledger with context slices per role, a stable prefix for prompt caching and a model per phase.
 
 Each phase measures tokens, time and failures detected per task against the previous one. If it does not improve, do not move on.
-
-## Risks
-
-- A skill can be skipped in a long session, or the main session fills with subagent results. Mitigation: the fixed short report, state in `PROGRESS.md`, and resuming after a cut.
-- A seam or file list fixed in the task file may not fit the real structure. The implementer stops and reports instead of forcing it.
-- A weak plan or spec spreads with no human. Take care of `ask-me`.
 
 ## References (use as ideas, do not copy)
 
@@ -137,11 +132,4 @@ Each phase measures tokens, time and failures detected per task against the prev
 - https://devexpert.io/blog/harness-engineering (Leiva): the six pieces of a harness, scripts over text for what admits no exception, grow only on a repeated failure, remove layers that stop paying.
 - https://www.anthropic.com/research/effective-harnesses-for-long-running-agents: `init.sh`, progress file, one feature per session, the session start routine, end-to-end checks.
 - Anthropic's *Components of agent memory* (2026-11-06): telling an agent to read its memory before answering roughly doubled a model's score, though it measured an agent's own notes, not a repo's records.
-- https://github.com/eferro/skill-factory, under `output_skills/<category>/<skill>`:
-  - ask-me: productivity/grilling, design/align, design/domain-modeling
-  - task contract: practices/story-splitting, practices/hamburger-method, practices/small-safe-steps
-  - tdd: testing/tdd, testing/mutation-testing
-  - style: design/hexagonal-architecture, practices/thin-wrappers, practices/code-simplifier, practices/refactoring, practices/complexity-review
-  - write-why: design/domain-modeling, practices/capturing-project-knowledge
-  - coordination: productivity/handoff, ai/claude-code/launching-agent-teams, ai/creating-process-files
-  - Not yet read in full, reread before relying on them: story-splitting, hamburger-method, small-safe-steps, mutation-testing, complexity-review.
+- https://github.com/eferro/skill-factory: ideas for most of the skills.

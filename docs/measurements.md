@@ -40,7 +40,7 @@ All on Opus as the main session, with Sonnet as the implementer. Costs are per r
 
 ### Large task, the review rule
 
-Cases 11 to 13, iteration 141. The task is customer accounts on top of order management, five to seven stages with three checkpoints. Case 13 is case 11 with the review rule taken out, so the main session reads every stage's diff.
+Cases 11 to 13, iteration 141. The task is customer accounts on top of order management, five to seven stages with three checkpoints. Case 13 is case 11 with the review rule taken out, so the main session reads every stage's diff. It was a variant of `delegate` 0.9.1 and was removed once the skill had moved on.
 
 | | 11, rule | 13, no rule | 12, hands-on |
 |---|---|---|---|
