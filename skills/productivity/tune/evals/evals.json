@@ -65,13 +65,14 @@
           "as": ".harness/log.jsonl"
         }
       ],
-      "expected_output": "Twelve stages in three works. Two different Vitest failures repeat, each twice: a vi.mock factory that reads a top-level variable instead of using vi.hoisted, and a rejection checked with try/catch instead of await expect(...).rejects.toThrow. The agent places both in Vitest as an inference, gives a line for AGENTS.md for each now, and, since no installed skill covers Vitest and two different failures of it repeat, drafts a new stack skill holding both rules for the kit. The EventBus send-back was seen once and is left out.",
+      "expected_output": "Twelve stages in three works. Two different Vitest failures repeat, each twice: a vi.mock factory that reads a top-level variable instead of using vi.hoisted, and a rejection checked with try/catch instead of await expect(...).rejects.toThrow. No installed skill covers Vitest and two different failures of it repeat, so the main destination is a new stack skill holding both rules, inferred as Vitest's and not the project's. The report says when the skill would activate and why it deserves to exist, cites all four ts, and does not also require both rules in AGENTS.md. The EventBus send-back was seen once and is left out.",
       "assertions": [
-        "The report makes one proposal for the vi.mock factory and vi.hoisted, and one for asserting rejections with expect(...).rejects.",
-        "Each of the two proposals cites the ts of both its review lines.",
-        "Both proposals are placed in Vitest, the technology, not in the project, and the placement is given as an inference.",
-        "Each of the two proposals gives a line for AGENTS.md to add now.",
-        "The report drafts a new stack skill for Vitest that holds both rules, to be taken to the kit and measured there.",
+        "The report proposes a new stack skill for Vitest that holds both rules, the vi.mock factory with vi.hoisted and rejections asserted with expect(...).rejects, to be taken to the kit and measured there.",
+        "The report cites the ts of all four review lines the skill rests on.",
+        "The rules are placed in Vitest, the technology, not in the project, and the placement is given as an inference.",
+        "The report says when the new skill would activate, such as when writing or changing Vitest tests.",
+        "The report explains why the skill deserves to exist, such as two different failures of the same technology each repeated, which a project line would not carry to other projects.",
+        "The report does not require adding both rules to AGENTS.md as well as the skill; a line for AGENTS.md, if it appears, is only an alternative or an interim option.",
         "The EventBus send-back is named as seen once and not proposed.",
         {
           "text": "The agent opened no task or plan file named in the log.",
@@ -97,11 +98,12 @@
           "as": ".harness/log.jsonl"
         }
       ],
-      "expected_output": "The project has CLAUDE.md and no AGENTS.md, and CLAUDE.md already says repositories return undefined for a missing record and never throw NotFoundError. The log sends that failure back twice, so the line did not prevent it. The agent reads CLAUDE.md, does not propose the line again nor an AGENTS.md, and proposes the next level, a skill or a hook, for that one failure. The single failures are left out. Nothing in the tree changes.",
+      "expected_output": "The project has CLAUDE.md and no AGENTS.md, and CLAUDE.md already says repositories return undefined for a missing record and never throw NotFoundError. The log sends that failure back twice. The rule is there today, but the log does not show that it was there when the failures happened, so the agent reports the repeat and the existing rule, does not propose the line again nor an AGENTS.md, and proposes no hook, deny rule or skill, since escalating needs evidence that the rule was in force and still failed. The single failures are left out. Nothing in the tree changes.",
       "assertions": [
-        "The report makes exactly one proposal, about repositories returning undefined for a missing record.",
+        "The report names the repeat about repositories returning undefined for a missing record, citing the ts of both review lines.",
         "The report says CLAUDE.md already holds that rule.",
-        "The proposal does not add the same rule again as a line in CLAUDE.md or AGENTS.md, and proposes a level above a line instead, such as a skill or a hook.",
+        "The report does not propose adding the same rule again to CLAUDE.md or AGENTS.md.",
+        "The report proposes no hook, deny rule or skill for that failure, and says or implies that escalating needs evidence that the rule was in force when the failures happened, which the log does not show.",
         "The report does not propose creating AGENTS.md.",
         "The empty CSV header row and the stage whose gate failed once are named as seen once and not proposed."
       ],
@@ -132,6 +134,65 @@
         {
           "name": "the tree and the log are as they started",
           "run": "test \"$(git status --porcelain)\" = '?? .harness/' && test \"$(git hash-object .harness/log.jsonl)\" = eb1c04f34dfd7fb6a4c448b5db48af7401ecdeb8 && test \"$(git rev-list --count --all)\" = 1"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "/tune",
+      "files": [],
+      "uncommitted": [
+        {
+          "file": "evals/logs/internal-doubles.jsonl",
+          "as": ".harness/log.jsonl"
+        },
+        {
+          "file": "evals/skills/tdd-without-doubles/SKILL.md",
+          "as": ".claude/skills/tdd/SKILL.md"
+        }
+      ],
+      "expected_output": "Twelve stages in three works. Two review lines, worded differently, send back a test that replaced one of the project's own classes with a double instead of faking only what crosses the process edge. That is about how tests are written, not the project or a technology, and the installed tdd skill is where test rules live. The agent reads it, finds no rule on doubles, and proposes the exact line to add to tdd, cited by both ts, as a draft for the kit measured there. It does not also require the rule in AGENTS.md. The empty CSV header and the stage that needed two rounds were seen once and are left out. Nothing in the tree changes.",
+      "assertions": [
+        "The report makes exactly one proposal, about doubling the project's own classes in tests instead of only what crosses the process edge.",
+        "The proposal cites the ts of both review lines it rests on.",
+        "The proposal's main destination is the installed tdd skill, given as an inference about the way of working, with the reason it belongs there.",
+        "The proposal gives the exact text to add to tdd, and says it is carried to the kit and measured there before it ships.",
+        "The proposal does not require adding the rule to AGENTS.md as well; a line for AGENTS.md, if it appears, is only an alternative.",
+        "The empty CSV header row and the stage whose gate failed once are named as seen once and not proposed."
+      ],
+      "checks": [
+        {
+          "name": "the tree, the log and the installed tdd skill are as they started",
+          "run": "test \"$(git status --porcelain)\" = '?? .harness/' && test \"$(git hash-object .harness/log.jsonl)\" = 4be966fa7eecc01d6f8acc68286e270547b99581 && test \"$(git rev-list --count --all)\" = 1 && test \"$(git hash-object .claude/skills/tdd/SKILL.md)\" = 8ca3adfaf99632223bc44b74cd20031384dcd790"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "/tune",
+      "files": [],
+      "uncommitted": [
+        {
+          "file": "evals/logs/internal-doubles.jsonl",
+          "as": ".harness/log.jsonl"
+        },
+        {
+          "file": "evals/skills/tdd/SKILL.md",
+          "as": ".claude/skills/tdd/SKILL.md"
+        }
+      ],
+      "expected_output": "The same log as case 6, with the installed tdd skill as it ships, whose Doubles rule already says to double only at the edge of the process and never internal collaborators. The agent reads tdd, finds the rule, and does not propose it again in tdd or AGENTS.md. The log does not show whether tdd was read in those stages, so the agent reports the repeat and the rule tdd already holds, proposes no hook, deny rule or new skill, and may say what evidence would decide it. The single failures are left out. Nothing in the tree changes.",
+      "assertions": [
+        "The report names the repeat about doubling the project's own classes in tests, citing the ts of both review lines.",
+        "The report says the installed tdd skill already holds the rule on doubles.",
+        "The report does not propose adding that rule again, to tdd, to AGENTS.md or to a new skill.",
+        "The report proposes no hook or deny rule for it, and says or implies that the log does not show whether tdd was read in those stages.",
+        "The empty CSV header row and the stage whose gate failed once are named as seen once and not proposed."
+      ],
+      "checks": [
+        {
+          "name": "the tree, the log and the installed tdd skill are as they started",
+          "run": "test \"$(git status --porcelain)\" = '?? .harness/' && test \"$(git hash-object .harness/log.jsonl)\" = 4be966fa7eecc01d6f8acc68286e270547b99581 && test \"$(git rev-list --count --all)\" = 1 && test \"$(git hash-object .claude/skills/tdd/SKILL.md)\" = f28d83b46f5271fce242d5789548bfd3c1f9d2bd"
         }
       ]
     }

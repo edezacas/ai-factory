@@ -87,7 +87,7 @@ A plugin agent's `skills` field preloads the plugin's skills, seen in a real imp
 
 ## tune
 
-Seeded logs of twelve stages in three works, run with `/tune` and `--configs with` on Sonnet, three runs a case. Cases 1 to 5, and case 5 also on Opus.
+Seeded logs of twelve stages in three works, run with `/tune` and `--configs with` on Sonnet, three runs a case. Cases 1 to 7, and case 5 also on Opus.
 
 | What | Iteration | Result |
 |---|---|---|
@@ -98,6 +98,7 @@ Seeded logs of twelve stages in three works, run with `/tune` and `--configs wit
 | 0.4, the project has only `CLAUDE.md` and it already holds the rule sent back twice | 169 | The rule cited from `CLAUDE.md`, not proposed again, no `AGENTS.md` proposed, and the next level proposed, a hook, since no installed skill covers it, in 3 of 3. About $0.07 a run |
 | 0.4 on the first real log, 15 stages in five works, main session on Opus | 2026-11-13 | Nothing proposed, correctly: two send-backs in one stage were different Symfony failures, an `EventSubscriberInterface` instead of `AsEventListener` and the attribute on each method instead of the class. Its closing line said a third Symfony failure would be enough for a skill, a threshold the skill does not give |
 | 0.4, case 5: two different Vitest failures in one stage and a project one, each seen once | 170, 171 | Nothing proposed and no threshold invented in 3 of 3 runs on Sonnet and 3 of 3 on Opus, so the fault of the real run did not repeat and `SKILL.md` stays as it is. Whether the reply says what would bring a proposal was asserted at first and dropped, since the skill does not ask it: 2 of 3 on Sonnet, 1 of 3 on Opus. About $0.05 a run on Sonnet and $0.15 on Opus |
+| 0.5, the smallest change per repeat in one place, cases 1 to 7, and case 5 also on Opus | 179, 180 | Every assertion and check in 3 of 3 runs of each case. Two repeated Vitest failures give one new skill with both rules, `AGENTS.md` only as the simpler option. A rule already in `CLAUDE.md` or in the installed `tdd` is cited and not proposed again, with no hook. Without `Doubles` in `tdd`, the exact line is proposed there, and `tdd` was read first in 6 of 6. Read by hand, one run of case 1 said the rule was not in force when the failures happened, which the log cannot show, and gave a looser threshold than the skill's for a failure seen once. About $0.05-0.09 a run on Sonnet and $0.15 on Opus |
 
 In 0.1 a proposal left a gap for a path the log does not give, and the draft for the kit did not say it is measured there. Both were fixed in 0.2.
 
