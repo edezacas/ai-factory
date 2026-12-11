@@ -53,7 +53,7 @@ To get a new version, update from `/plugin`, or turn on auto-update for this mar
 
 ### Skills
 
-They activate on their own from what you ask. Only `delegate` waits to be invoked.
+They activate on their own from what you ask. Only `delegate` and `tune` wait to be invoked.
 
 | | Skill | Steps in when | What it does |
 |---|---|---|---|
@@ -63,6 +63,7 @@ They activate on their own from what you ask. Only `delegate` waits to be invoke
 | 📝 | [**write-why**](skills/productivity/write-why/SKILL.md) | The work is finished and verified | Records the decisions that are hard to reverse or surprising, and writes nothing if none qualifies |
 | 🔎 | [**review-change**](skills/engineering/review-change/SKILL.md) | You ask to review a finished change against its spec | Has a subagent with empty context review it, past the diff too, and gives you findings worst first, each with its case, fix and cost, for you to decide |
 | 🗂️ | [**delegate**](skills/productivity/delegate/SKILL.md) | You invoke `/ai-factory:delegate <task>` | Runs the whole task in order: clarify, plan, build in stages with subagents, check, stop for review |
+| 🎛️ | [**tune**](skills/productivity/tune/SKILL.md) | You invoke `/ai-factory:tune` in a project with a `delegate` log of at least ten stages | Reads the log and proposes the smallest change for each failure seen twice, for you to decide. It applies nothing |
 | ⚙️ | [**init-project**](skills/productivity/init-project/SKILL.md) | You set up agent files for a project | Writes `AGENTS.md` and makes `CLAUDE.md` a symbolic link to it |
 | 🅰️ | [**angular-conventions**](skills/stack/angular-conventions/SKILL.md) | You touch Angular code | Standalone components, signals, `inject()` and the new control flow |
 | ⚡ | [**web-performance**](skills/performance/web-performance/SKILL.md) | A web app feels slow | Measures before and after every optimization |
@@ -130,7 +131,7 @@ Instructions that read well don't always change what an agent does, so every pie
 | `init-project`, on `/init` | `AGENTS.md` with `CLAUDE.md` linked in 0 of 9 | 9 of 9 |
 | `angular-conventions`, on review | `effect()`, `@empty` and `inject()` in 0 of 3 | 3 of 3 |
 
-The `verifier` has no "without" side, so it is tested on its own. Given a change with an error hidden under a green test suite, it failed the change in 3 of 3 runs and named the broken criterion. Given the correct change it passed it in 3 of 3, and it left the working tree untouched every time. With `review-change`, a new endpoint whose response shape broke its sibling endpoints and their client went from passed in 3 of 3 runs to failed in 3 of 3, the only seeded miss the verifier did not already catch on the small test project.
+The `verifier` has no "without" side, so it is tested on its own. Given a change with an error hidden under a green test suite, it failed the change in 3 of 3 runs and named the broken criterion. Given the correct change it passed it in 3 of 3, and it left the working tree untouched every time. A new endpoint whose response shape broke its sibling endpoints and their client was caught in 3 of 3 runs with `review-change`. Without it the verifier missed it in 3 of 3 runs and caught it in 3 of 3 later ones, so that gain is not proven.
 
 Three things are measured in every run.
 
@@ -166,7 +167,7 @@ Results land in `evals/workspace/iteration-N/`. The runner's options and gotchas
 
 - **One skill, one problem.** If it needs an "and" to explain, it's two skills.
 - **Short.** The goal and the constraints, not steps a good model already knows.
-- **Discovered, not summoned.** A skill's description should get it used at the right moment, without anyone asking. `delegate` is the one exception, because it is a way of working you choose. `review-change` opens only when you ask for a review.
+- **Discovered, not summoned.** A skill's description should get it used at the right moment, without anyone asking. `delegate` and `tune` are the exceptions, because you choose when to work that way and when to read the log. `review-change` opens only when you ask for a review.
 - **Measured, or removed.** A piece stays only if the numbers show it helps, or if its work cannot be measured here and that is said.
 
 ## 📚 Go deeper

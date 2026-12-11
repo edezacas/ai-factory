@@ -11,7 +11,7 @@ Skills and subagents that take an agent from a prompt to validated code: clarify
 ```bash
 node evals/run.mjs                          # every skill, with and without it
 node evals/run.mjs --only ask-me --cases 1 --runs 1 # smoke test
-node evals/run.mjs --regrade --iteration 5  # re-grade without re-running
+node evals/run.mjs --regrade --iteration N  # re-grade without re-running
 node --test skills/productivity/delegate/evals/scripts.test.mjs  # tests of delegate's scripts
 ```
 Results land in `evals/workspace/iteration-N/`. `benchmark.json` gives median and range per case, how often each assertion passed, and deltas marked `separated` when the two ranges do not overlap.
@@ -27,7 +27,7 @@ evals/fixtures/acme-app/         # the project every run starts from, with code 
 evals/run.mjs                    # runner, started from edezacas/agent-skills and now specific to Claude Code
 docs/brief.md                    # what is being built and why, the phases and their stop criteria
 docs/measurements.md             # every measured result, the baseline for the next change; add a row when a measurement decides something
-PLAN.md                          # the stages of the current work on the kit, one PR each
+PLAN.md                          # where the work stands, what is left, and what was left out with what brings it back
 ```
 
 ## Conventions
@@ -45,7 +45,7 @@ PLAN.md                          # the stages of the current work on the kit, on
 - `main_cost_before_first_delegation_usd` and `main_cost_after_first_delegation_usd` split the main session's cost at the first `Agent` call, and are null without one. The stream gives only partial output tokens per message, so each message is weighed by its input and cache tokens at list-price ratios and its model's cost is shared out by those weights: an estimate that adds up to the model's cost, not a billed figure
 - A case file under `evals/files/.claude/skills/<skill>/` replaces the installed one after install, so a case can run a variant of a skill, as `delegate` case 13 does with the review rule taken out. A case's `timeout_s` sets its limit per turn, 300 s by default
 - A case's `uncommitted` files, each `{ file, as }`, are copied after the fixture commit, so the run starts with a change in the working tree over a clean `HEAD`. A case that reviews a change needs it, because every other case file is part of that commit
-- The judge reads each file up to 8,000 characters and 48,000 in all. A file that does not fit is left out, named to the judge and listed in `grading.json` as `files_left_out`, with a warning on the console. Cases run with `--model claude-opus-5-5` are judged by the same model that did the work
+- The judge reads each file the agent created or modified up to 8,000 characters and 48,000 in all. A file that does not fit is left out, named to the judge and listed in `grading.json` as `files_left_out`, with a warning on the console. Input files are cut to 2,000 characters each and 16,000 in all, with no warning on the console, so the judge cannot check a report against the end of a long one, such as the `ts` in a `tune` log. Cases run with `--model claude-opus-5-5` are judged by the same model that did the work
 - `--also` installs its skills on both sides, so a run with and a run without differ only in the skill under test. Each run keeps its input files in `baseline.json`, which `--regrade` gives back to the judge; an iteration from before 2026-11-12 has none and is re-graded without them, with a warning
 - A case's `checks` are shell commands, passed on exit 0, that need no judge; prefer them to an assertion whenever a command can decide
 - A check marked `mutant` seeds an error; it counts only in runs whose `reference` check, the tests on correct code, passed. `delegate` case 1 has no `reference` check: its agent decides details the notes leave open and tests them, so `mutants/catch.mjs` counts a mutant as caught when an agent test that passes on the reference fails on the mutant
