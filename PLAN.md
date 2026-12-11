@@ -4,9 +4,7 @@ Only work still to do. What is built and why is in `docs/brief.md`, results are 
 
 ## Next
 
-- Measure the implementer's narrower final pass over about ten real stages on `delegate` 0.14.0. Check each task file against the commands the implementer ran, and compare implementer time, closing time and failed closes per stage with the baseline under "Before the narrower final pass" in `docs/measurements.md`. `tune` counts each failed gate for a task as a round. Revert the change if the failed closes it causes and their extra rounds take more time than it saves.
-
-Any other item comes from a failure in real work or from a condition below.
+Nothing pending. The next item comes from a failure in real work or from a condition below.
 
 ## Only if its condition is met
 
