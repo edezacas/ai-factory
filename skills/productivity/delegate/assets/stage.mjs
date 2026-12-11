@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Closes a stage in one call: runs the gate and the scope check, and commits everything
 // only if both pass. On a failure it commits nothing and the scripts' output says why.
-// Usage: node stage.mjs <task file> "<commit message>" [<main|user> "<reason>"]   (from the project root)
-// The last two say the stage went back to the implementer after review, who sent it back and why.
+// Usage: node stage.mjs [--affected] <task file> "<commit message>" [<main|user> "<reason>"]   (from the project root)
+// --affected runs only the gate steps whose paths changed; without it the whole gate runs.
+// The last two arguments say the stage went back to the implementer after review, who sent it back and why.
 // The gate only sees the code once the implementer has made it green, so without them a stage
 // reworked after review looks the same in the log as one that went through at once.
 import { spawnSync, execFileSync } from 'node:child_process';
@@ -10,9 +11,11 @@ import { readFileSync, appendFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const [task, message, by, reason = ''] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const affected = args.includes('--affected');
+const [task, message, by, reason = ''] = args.filter(a => a !== '--affected');
 if (!task || !message || (by !== undefined && (!['main', 'user'].includes(by) || !reason.trim()))) {
-  console.error('usage: node stage.mjs <task file> "<commit message>" [<main|user> "<reason>"]');
+  console.error('usage: node stage.mjs [--affected] <task file> "<commit message>" [<main|user> "<reason>"]');
   process.exit(2);
 }
 
@@ -26,7 +29,8 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const last = git('log', '-1', '--format=%H', '--', join(dirname(task), 'PROGRESS.md'));
 const unchecked = last ? git('log', '--format=  %h %s', `${last}..HEAD`) : '';
 
-if (script('gate.mjs', task) !== 0) process.exit(1);
+// The gate compares with HEAD, so it would not see what those commits changed either.
+if (script('gate.mjs', task, ...(affected && !unchecked ? ['--affected'] : [])) !== 0) process.exit(1);
 if (script('check-scope.mjs', task) !== 0) process.exit(1);
 
 try {

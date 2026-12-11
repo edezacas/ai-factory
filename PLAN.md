@@ -4,14 +4,17 @@ Only work still to do. What is built and why is in `docs/brief.md`, results are 
 
 ## Next
 
-Nothing pending. The next item comes from a failure in real work or from a condition below.
+- Run `delegate` cases 1 (three runs), 5 and 19 (one run each) on 0.15.0 before merging the `delegate-0.15` branch. `SKILL.md` was rewritten in shorter instructions and only the scripts have been tested. Case 1 compares with 0.8.0 in `docs/measurements.md`, judge 8 to 9 of 9, 12 of 12 mutants and about $1.07 a run. About $4-5 in all. The fixture has no separate areas, so no case exercises `--affected` with `paths`.
+- Measure `delegate` 0.15.0 over about ten real stages in a project whose `harness.json` has `paths`. Read two things apart. For `--affected`, the gate time per close against the 141 s of 0.14.0 in `docs/measurements.md`, the `steps` each close ran, and the failures that only a later full gate found. For the rules copied into the task file and the look at the running app, the stages sent back and why, against 4 of 11. Revert `--affected` if what those late failures cost is more than it saves.
+
+Any other item comes from a failure in real work or from a condition below.
 
 ## Only if its condition is met
 
 ### delegate
 
+- **Running the gate steps in parallel**, if closing is still a substantial wait with `--affected`. They compete for the CPU, which could make tests fail at random.
 - **Scripts without a permission prompt outside auto mode**, if a real run in another mode is slowed by the prompts. A plugin cannot ship permission rules, and `allowed-tools` in the skill lapses at the user's next message. The way is a `bin/` folder in the plugin, which gives the scripts fixed names, plus an allow rule the user adds once. The skill would then call the script alone, one more call per stage, because every part of a compound command needs its own permission. The implementer's gate commands would still prompt.
-- **Choosing which gate steps `stage.mjs` runs at an ordinary close**, if closing is still a substantial wait in a project with several suites once the narrower pass is measured. The full gate still runs at every checkpoint and at the close of the work, and a task file with no selection means the full gate. The log has to name the steps that ran, the brief stops saying that a committed stage has passed the full gate, and the eval needs a fixture with separate suites.
 - **A session bootstrap header in `PROGRESS.md`**, if a real session fails to resume from it.
 - **A `SubagentStop` hook running the scripts**, if a run shows the main session skipping them.
 - **A JSON feature list as the source of state**, if a run shows the model corrupting `PLAN.md` or `PROGRESS.md`.

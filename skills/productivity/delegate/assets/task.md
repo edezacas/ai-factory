@@ -17,6 +17,7 @@
 ## Decisions
 
 - <Decision this task relies on>: <its reason, or `not stated`.>
+- <Rule of the project's guides that applies here, copied, never a pointer to the guide.>
 
 ## Seam
 

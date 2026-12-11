@@ -5,64 +5,106 @@ disable-model-invocation: true
 argument-hint: <the task>
 metadata:
   author: edezacas
-  version: "0.14.0"
+  version: "0.15.0"
 ---
 
-Do any task with agents in order. Clarify before planning, plan before writing code, give each agent only the context it needs, check every stage with scripts and record the decisions at the end.
+Do any task with agents in order: clarify, plan, build in stages, check with scripts, stop at the agreed checkpoints.
 
 ## Always
 
-- Speak to the user in their language, even after writing English files or reading English reports.
-- You write no production code. The implementer analyses nothing, so its task file is all it gets.
-- Run the scripts from the project root. Never copy them into the project or write their path into a project file.
-  - `node ${CLAUDE_SKILL_DIR}/assets/gate.mjs` runs the gate steps listed in `harness.json` at the project root, for example `{"gate": [{"name": "tests", "run": "npm test"}]}`.
-  - `node ${CLAUDE_SKILL_DIR}/assets/stage.mjs <task file> "<message>" [<main|user> "<reason>"]` runs the gate and the scope check and commits only if both pass. The last two arguments log that the stage went back to the implementer after review, who sent it back and why in one English sentence.
-- Every tool call rereads the whole session, so put in one shell call whatever can go together.
+- Speak to the user in their language, even after working with English files or reports.
+- Write no production code. The implementer writes it, and its task file is all it gets.
+- Put in one shell call whatever can go together. Every call rereads the whole session.
 - Never merge or push. The user integrates the branch.
+
+## Scripts
+
+Run them from the project root. Never copy them into the project or write their path in a project file.
+
+- **Gate:** `node ${CLAUDE_SKILL_DIR}/assets/gate.mjs` runs every step of `harness.json`.
+- **Close a stage:** `node ${CLAUDE_SKILL_DIR}/assets/stage.mjs [--affected] <task file> "<message>" [<main|user> "<reason>"]` runs the gate and the scope check, and commits only if both pass.
+  - `--affected` skips the steps whose `paths` did not change. Use it always, except to close a stage with a checkpoint.
+  - `<main|user> "<reason>"` logs who sent the stage back and why, in one English sentence. Use it when you or the user sent it back and no script had failed.
+
+`harness.json`, at the project root:
+
+```json
+{ "gate": [
+  { "name": "api-tests", "run": "cd api && npm test", "paths": ["api"] },
+  { "name": "client-tests", "run": "cd client && npm test", "paths": ["client"] }
+] }
+```
+
+Use `paths` only if the project has separate areas. A folder two areas use goes in the steps of both. A step that checks everything has none.
 
 ## On load
 
-1. If the tree is dirty, say what is uncommitted and stop.
-2. If `docs/plans/<work>/PROGRESS.md` exists, resume from it and its branch.
-3. If `harness.json` is missing, propose one from the project's test and type commands as one more decision of the analysis, and write it once the user confirms.
+1. Dirty tree: say what is uncommitted and stop.
+2. `docs/plans/<work>/PROGRESS.md` exists: resume from it, on its branch.
+3. No `harness.json`: propose one from the project's test and type commands as a decision of the analysis. Write it once the user confirms.
 
-## Flow
+## 1. Analyse
 
-### 1. Analyse
-
-- Explore and reason about the code yourself. A subagent only locates code and returns paths and line ranges, and you read what you will quote.
+- Explore and reason about the code yourself. A subagent only locates code, and you read what you will quote.
 - Name dependencies, risks and alternatives.
-- Run the gate on the untouched tree and judge it by its exit code, not its output. A base that fails is one more decision and never something to plan on.
-- Settle every open decision with `ask-me` before any plan. The checkpoints are one of them. Propose one after the first stage, one before anything hard to reverse such as data, a contract phase or a public API, and one at the end, never one per stage by default.
+- Run the gate on the untouched tree and judge it by its exit code, not its output. If it fails, ask the user what to do and never plan on top of it.
+- Settle every open decision with `ask-me` before any plan, checkpoints included. Propose one after the first stage, one before anything hard to reverse (data, a contract phase, a public API) and one at the end. Never one per stage by default.
 
-### 2. Plan and branch
+## 2. Plan
 
-Do all of this in one shell call.
+In one shell call, create the branch `delegate/<work>` from `HEAD`, write these files in `docs/plans/<work>/` and commit them, even for a single stage:
 
-- Size the work in stages. A small change is one stage with a single checkpoint at the end.
-- Write `PLAN.md` from `assets/PLAN.md` and every task file from `assets/task.md` in `docs/plans/<work>/`, even when there is only one stage.
-- Each stage is small, leaves the repo green, adds behaviour a test can observe and can be committed alone.
-- A task file holds everything the implementer needs and nothing else, within the template's limits. Copy into it the signatures and types it touches. The scope check passes only the paths its `## Files` section names in backticks, so name there every file the stage may change or create, tests included. A later stage quotes the seam an earlier task file declares, not code that does not exist yet.
-- Give the implementer focused test commands for TDD. For its final pass, list the full test suite and fast checks (such as type checks) for each area the stage affects, using the project's commands from `harness.json` where applicable. Leave other areas' suites and slow steps such as production builds to the full gate at stage close.
-- If the work touches data, write how to recover or revert it. A schema or public API change that others use is split into expand, migrate and contract.
-- Create `delegate/<work>` from `HEAD`, record the branch and its starting commit in `PROGRESS.md` from `assets/PROGRESS.md`, and commit the plan.
+- `PLAN.md`, from `assets/PLAN.md`.
+- One task file per stage, from `assets/task.md`.
+- `PROGRESS.md`, from `assets/PROGRESS.md`, with the branch and its starting commit.
 
-### 3. Each stage
+**Stages**
 
-1. **Delegate.** Launch `implementer` with the path of the task file, never a summary. Run one stage at a time, never two in parallel. Launch `implementer` with the `haiku` model only for what `tdd` excludes, which is renames, formatting, moving files, documentation and fixtures.
-2. **Review.** Read the diff only when a script fails, when the report says `stopped` or carries a decision or something open, or at a checkpoint, where you read the diff since the previous one. Otherwise the scripts are the review. To fix a stage, resume the same subagent with the script output or with what is wrong. When you or the user sent the stage back and no script had failed, pass who and why to `stage.mjs` when you commit the fix, because the scripts only see the code once it is green. After two failed rounds stop and ask the user, which is a stop and not a checkpoint.
-3. **Commit.** In one call update `PROGRESS.md` with the stage and its base, what is left to test, the next step and the decisions taken, each marked as the user's or the implementer's, then run `stage.mjs` with the stage's commit message. If it fails nothing is committed and you go back to review. If it warns of commits made since the last stage, read their diff, because the scope check did not see them. Another session must be able to continue from `PROGRESS.md` alone.
+- Each one is small, leaves the repo green, adds behaviour a test can observe and can be committed alone.
+- A small change is one stage, with its checkpoint at the end.
+- A schema or public API change that others use is split into expand, migrate and contract.
+- If the work touches data, write how to recover or revert it.
 
-### 4. Checkpoint
+**Task files**
 
-- In the commit step, set `PROGRESS.md` to waiting for review. Then name the range to review and end the turn without starting the next stage.
-- If the user rejects a checkpoint, return the branch to the start of the review range once they agree.
-- At the last checkpoint, say that the user can ask for the `verifier` before approving. If they ask, launch it with the path of `PLAN.md` and the branch's starting commit, never a summary or an implementer's report. Give the user its report unchanged, only translated, so its finding numbers stay the ones they answer by.
+- **Content:** everything the implementer needs and nothing else, within the template's limits.
+- **Seam:** copy the signatures and types it touches. For code that does not exist yet, quote the seam of the earlier task file that declares it.
+- **Project rules:** copy the ones that apply, such as how a form is laid out. Never tell it to read a guide, because it may skip it.
+- **Files:** name in backticks every file the stage may change or create, tests included. The scope check rejects any other.
+- **Commands:** focused tests for TDD, then the full suite and fast checks, such as types, of each affected area. Leave other areas and slow steps, such as production builds, to the gate.
 
-### 5. Finish
+## 3. Build each stage
 
-These steps run once the user approves the last checkpoint.
+One stage at a time, never two in parallel.
 
-1. Run `write-why` and commit its records.
-2. Delete `docs/plans/<work>/` in its own commit, because a finished plan goes stale and git keeps it.
-3. Report what is left to test, since it is no longer written anywhere.
+1. **Delegate.** Launch `implementer` with the path of the task file, never a summary. Use the `haiku` model only for renames, formatting, moving files, documentation and fixtures.
+2. **Review.** Read the diff if a script failed, or if the report says `stopped` or carries a decision or something open. Otherwise the scripts are the review.
+3. **Send back** what is wrong by resuming the same subagent, with the script's output or your reason. After two failed rounds, stop and ask the user.
+4. **Close.** If the stage has a checkpoint, follow section 4 first. In one call, update `PROGRESS.md` and run `stage.mjs`.
+   - Record the stage and its base, the decisions and whether the user or the implementer took each, what is left to test and the next step. Another session must be able to continue from this file alone.
+   - If it fails, nothing is committed: go back to review.
+   - If it warns of commits made since the last stage, read their diff. The scope check did not see them.
+
+## 4. Checkpoint
+
+Before closing the stage:
+
+- Read the diff since the previous checkpoint.
+- If the user will see a change, look at it in the running app, at desktop and mobile width, and send back what looks wrong. If you cannot run the app, say so and add it to what is left to test.
+- Set `PROGRESS.md` to waiting for review.
+
+If the full gate fails because of an earlier stage, add the files the fix needs to the current task file and fix it in this stage.
+
+Once closed, name the range to review and end the turn. Do not start the next stage.
+
+- **Rejected:** once the user agrees, return the branch to the start of the review range.
+- **Last checkpoint:** say that the user can ask for the `verifier` before approving. Launch it only if they ask, with the path of `PLAN.md` and the branch's starting commit, never a summary or an implementer's report. Give them its report unchanged, only translated, with the same finding numbers.
+
+## 5. Finish
+
+Once the user approves the last checkpoint:
+
+1. If a fix was committed with `--affected` after the last full gate, run the gate. If it fails, fix it in one more stage first.
+2. Run `write-why` and commit its records.
+3. Delete `docs/plans/<work>/` in its own commit.
+4. Report what is left to test. It is no longer written anywhere.

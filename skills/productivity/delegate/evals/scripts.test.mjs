@@ -372,3 +372,120 @@ test('stage with an unknown sender or without a reason fails with usage and runs
   assert.equal(existsSync(join(p.dir, '.harness/log.jsonl')), false);
   assert.equal(p.git('log', '--oneline').toString().trim().split('\n').length, 1);
 });
+
+const areaGate = {
+  gate: [
+    { name: 'types', run: pass },
+    { name: 'api', run: pass, paths: ['api'] },
+    { name: 'client', run: pass, paths: ['client/', 'i18n/es.yaml'] },
+  ],
+};
+const areaProject = (config = areaGate) => project({
+  'harness.json': JSON.stringify(config),
+  'docs/plans/w/01.md': '## Files\n- `api/a.php`\n- `client/b.ts`\n', 'docs/plans/w/PROGRESS.md': 'p',
+  'api/a.php': 'a', 'client/b.ts': 'b', 'i18n/es.yaml': 'x', 'package.json': '{}',
+});
+const steps = p => log(p.dir).filter(l => l.script === 'gate').map(l => l.steps);
+
+test('gate --affected runs the steps whose paths changed and those without paths, and logs which ran', () => {
+  for (const [file, ran] of [
+    ['api/a.php', ['types', 'api']],
+    ['api/new/c.php', ['types', 'api']],
+    ['client/b.ts', ['types', 'client']],
+    ['i18n/es.yaml', ['types', 'client']],
+  ]) {
+    const p = areaProject();
+    p.write(file, 'changed');
+    p.write('docs/plans/w/PROGRESS.md', 'p2');
+    const r = run('gate.mjs', p.dir, 'docs/plans/w/01.md', '--affected');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(steps(p), [ran], file);
+    assert.equal(log(p.dir)[0].task, 'docs/plans/w/01.md');
+  }
+});
+
+test('gate --affected does not take a folder for another whose name starts the same', () => {
+  const p = areaProject();
+  p.write('api/a.php', 'a2');
+  p.write('client-old/b.ts', 'b');
+  run('gate.mjs', p.dir, '--affected');
+  assert.deepEqual(steps(p), [['types', 'api', 'client']]);
+});
+
+test('gate --affected runs every step when a changed file is in no paths', () => {
+  const p = areaProject();
+  p.write('api/a.php', 'a2');
+  p.write('package.json', '{"a":1}');
+  run('gate.mjs', p.dir, '--affected');
+  assert.deepEqual(steps(p), [['types', 'api', 'client']]);
+});
+
+test('gate --affected runs every step when nothing changed', () => {
+  const p = areaProject();
+  run('gate.mjs', p.dir, '--affected');
+  assert.deepEqual(steps(p), [['types', 'api', 'client']]);
+});
+
+test('gate --affected counts both ends of a file moved between areas', () => {
+  const p = areaProject();
+  p.git('mv', 'api/a.php', 'client/a.php');
+  run('gate.mjs', p.dir, '--affected');
+  assert.deepEqual(steps(p), [['types', 'api', 'client']]);
+});
+
+test('gate without --affected runs every step', () => {
+  const p = areaProject();
+  p.write('api/a.php', 'a2');
+  run('gate.mjs', p.dir, 'docs/plans/w/01.md');
+  assert.deepEqual(steps(p), [['types', 'api', 'client']]);
+});
+
+test('a failing gate logs the steps that ran, the failing one included', () => {
+  const p = areaProject({ gate: [{ name: 'a', run: pass }, { name: 'b', run: fail }, { name: 'c', run: pass }] });
+  run('gate.mjs', p.dir);
+  assert.deepEqual(steps(p), [['a', 'b']]);
+});
+
+test('gate fails with a clear error when paths is not a list', () => {
+  const p = areaProject({ gate: [{ name: 'api', run: pass, paths: 'api' }] });
+  const r = run('gate.mjs', p.dir);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /paths/);
+  assert.equal(log(p.dir)[0].result, 'fail');
+});
+
+test('stage --affected closes the stage with only the affected steps', () => {
+  const p = areaProject();
+  p.write('api/a.php', 'a2');
+  p.write('docs/plans/w/PROGRESS.md', 'p2');
+  const r = run('stage.mjs', p.dir, '--affected', 'docs/plans/w/01.md', 'stage 1');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(p.git('log', '-1', '--format=%s').toString().trim(), 'stage 1');
+  assert.deepEqual(steps(p), [['types', 'api']]);
+});
+
+test('stage --affected still logs who sent the stage back', () => {
+  const p = areaProject();
+  p.write('api/a.php', 'a2');
+  const r = run('stage.mjs', p.dir, 'docs/plans/w/01.md', 'fix: a', 'main', 'wrong total', '--affected');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(log(p.dir).at(-1).reason, 'wrong total');
+  assert.deepEqual(steps(p), [['types', 'api']]);
+});
+
+test('stage without --affected runs every step', () => {
+  const p = areaProject();
+  p.write('api/a.php', 'a2');
+  assert.equal(run('stage.mjs', p.dir, 'docs/plans/w/01.md', 'stage 1').status, 0);
+  assert.deepEqual(steps(p), [['types', 'api', 'client']]);
+});
+
+test('stage --affected runs every step when there are commits since the last stage', () => {
+  const p = areaProject();
+  p.write('client/b.ts', 'b2');
+  p.git('commit', '-qam', 'by the implementer');
+  p.write('api/a.php', 'a2');
+  const r = run('stage.mjs', p.dir, '--affected', 'docs/plans/w/01.md', 'stage 1');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(steps(p), [['types', 'api', 'client']]);
+});
