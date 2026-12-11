@@ -176,7 +176,7 @@ Results land in `evals/workspace/iteration-N/`. The runner's options and gotchas
 |---|---|
 | [docs/brief.md](docs/brief.md) | What is built and the reason behind each decision |
 | [docs/measurements.md](docs/measurements.md) | Every measured result |
-| [PLAN.md](PLAN.md) | What is left, and what was left out and why |
+| [PLAN.md](PLAN.md) | What is left to do, and what each later idea waits for |
 | [AGENTS.md](AGENTS.md) | How the repo is laid out and how to run the evals |
 
 ## 🙏 Credits

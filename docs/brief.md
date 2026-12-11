@@ -1,6 +1,6 @@
 # Brief
 
-What is being built and why. How each piece works is in its own file, the skill, the agent or the script. What is left to build, and what was left out with the condition that brings it back, is in `PLAN.md`. The figures behind the decisions, in full, are in `docs/measurements.md`.
+What is being built and why. How each piece works is in its own file, the skill, the agent or the script. What is left to do, and the condition each later idea waits for, is in `PLAN.md`. The figures behind the decisions, in full, are in `docs/measurements.md`.
 
 ## Problems to solve
 
@@ -15,7 +15,7 @@ What is being built and why. How each piece works is in its own file, the skill,
 
 - The code and its tests are the source of truth. A document exists only to add what cannot be deduced from them.
 - Start minimal: skills, then one subagent. An orchestrator script, a ledger and optimizations come only if data justifies them.
-- Before writing a skill, run the task without it and confirm the agent fails at what the skill would fix. If it does not fail, do not write it.
+- Before writing a skill, run the task without it and confirm the agent fails at what the skill would fix. If it does not fail, do not write it. A finished skill reopens only on a failure that repeats in real work.
 - Skills are short `SKILL.md` files in the agentskills.io format, with the goal and the constraints and no steps the model already knows. Names stay unique, because installing makes them flat.
 - Persisted documents and artifacts are in English, and the dialogue is in the user's language.
 - The kit targets Claude Code only. Portability is a design discipline, not a deliverable: a person without Claude Code must be able to run the whole flow with the repo's files and scripts.
@@ -104,7 +104,7 @@ Verification is outside `delegate`. `agents/verifier.md` is a subagent installed
 
 ## What the design relies on in Claude Code
 
-Confirmed in its docs, except the last item.
+Confirmed in its docs, except the last two items.
 
 - The `skills` field in an agent definition injects the full skill at startup. Subagents read `CLAUDE.md` but do not inherit the parent's skills.
 - A skill with `disable-model-invocation` cannot be preloaded, so the implementer preloads `tdd` and `code-design`, never `delegate`.
@@ -115,13 +115,12 @@ Confirmed in its docs, except the last item.
 - The hook after each delegation is `SubagentStop` in `settings.json`, matched by agent name. The parent's `stream-json` carries a subagent's tool calls and results.
 - In the plugin, skills and agents are namespaced (`/ai-factory:delegate`, `ai-factory:implementer`), a skill reaches its scripts through `${CLAUDE_SKILL_DIR}`, and users get a change only when `version` in `plugin.json` goes up.
 - Seen in a run, not in the docs: an agent file copied during a session is not loaded in that session, and the main session falls back to a `general-purpose` agent on its own model.
+- For anything kept outside a project, a plugin's `CLAUDE_PLUGIN_DATA` folder is deleted on uninstall, and no hook runs then. In one probe under `claude -p`, a variable a plugin's `SessionStart` hook wrote to `CLAUDE_ENV_FILE` reached Bash in the main session and in a subagent.
 
 ## Phases and stop criteria
 
-Where each phase stands is in `PLAN.md`.
-
-1. Hands-on: the skills, each discovered on its own, in a single session.
-2. Orchestrated: `delegate`, the implementer, the scripts, the verifier and `tune`.
+1. Hands-on: the skills, each discovered on its own, in a single session. Built.
+2. Orchestrated: `delegate`, the implementer, the scripts, the verifier and `tune`. Built.
 3. Only if unattended execution or real parallelism is needed: a minimal TypeScript orchestrator, a state machine and files. The unattended case in mind is a run started from a GitHub issue that ends in a pull request, noted in `PLAN.md`. Later, if data justifies it, a structured ledger with context slices per role, a stable prefix for prompt caching and a model per phase.
 
 Each phase measures tokens, time and failures detected per task against the previous one. If it does not improve, do not move on.

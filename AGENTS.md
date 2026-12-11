@@ -27,7 +27,7 @@ evals/fixtures/acme-app/         # the project every run starts from, with code 
 evals/run.mjs                    # runner, started from edezacas/agent-skills and now specific to Claude Code
 docs/brief.md                    # what is being built and why, the phases and their stop criteria
 docs/measurements.md             # every measured result, the baseline for the next change; add a row when a measurement decides something
-PLAN.md                          # where the work stands, what is left, and what was left out with what brings it back
+PLAN.md                          # only what is left to do, and the condition each later idea waits for; delete an item when it is done
 ```
 
 ## Conventions
