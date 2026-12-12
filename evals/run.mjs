@@ -24,6 +24,7 @@
 //   node evals/run.mjs --only ask-me --also tdd  # another skill installed, to see them compete
 //   node evals/run.mjs --no-grade               # no judge: enough to measure activation
 
+import { codexArgs, summarizeCodex, codexActivity } from './codex.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdir, mkdtemp, cp, writeFile, readFile, readdir, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -45,20 +46,22 @@ const opt = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i === -1 ? fallback : args[i + 1];
 };
+const client = opt('client', 'claude');
+const codex = client === 'codex';
 const only = opt('only', null);
 const caseLimit = Number(opt('cases', 0)) || Infinity;
 const caseIds = opt('id', null)?.split(',').map(Number) ?? null;
 const noGrade = args.includes('--no-grade');
 const jobs = Number(opt('jobs', 3));
-const configs = opt('configs', 'with,without').split(',');
+const configs = opt('configs', codex ? 'with' : 'with,without').split(',');
 const iteration = opt('iteration', null);
 const regrade = args.includes('--regrade');
-const model = opt('model', 'claude-sonnet-5-5');
+const model = opt('model', codex ? null : 'claude-sonnet-5-5');
 const judgeModel = opt('judge-model', 'claude-opus-5-5');
 const budget = opt('budget', '3');
 // dontAsk refuses writes under .claude/ even for allowed tools; bypassPermissions lets a
 // skill install files there. The workdir is a temporary copy outside this repo.
-const permissionMode = opt('permission-mode', 'dontAsk');
+const permissionMode = codex ? 'approve-for-me' : opt('permission-mode', 'dontAsk');
 const repetitions = Number(opt('runs', 3));
 const alsoInstall = opt('also', '').split(',').filter(Boolean);
 // SendMessage lets a session return a correction to a subagent it already launched.
@@ -110,26 +113,23 @@ function projectFolder(cwd) {
 // `keepSession` leaves the session on disk so the next turn can resume it; the caller
 // then removes the project folder itself.
 function claude(argv, { cwd, timeout, input, keepSession = false }) {
+  return invoke('claude', [
+    '-p', '--output-format', 'stream-json', '--verbose',
+    ...(keepSession ? [] : ['--no-session-persistence']),
+    '--setting-sources', 'project', '--strict-mcp-config', ...argv,
+  ], { cwd, timeout, input, keepSession });
+}
+
+function invoke(binary, argv, { cwd, timeout, input, keepSession = true }) {
   return new Promise((resolve) => {
     const started = Date.now();
-    const child = spawn(
-      'claude',
-      [
-        '-p',
-        '--output-format', 'stream-json',
-        '--verbose',
-        ...(keepSession ? [] : ['--no-session-persistence']),
-        '--setting-sources', 'project',
-        '--strict-mcp-config',
-        ...argv,
-      ],
-      { cwd, env: cleanEnv(), stdio: ['pipe', 'pipe', 'pipe'] },
-    );
+    const child = spawn(binary, argv, { cwd, env: cleanEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     let timer = null;
     child.stdout.on('data', (d) => (stdout += d));
     child.stderr.on('data', (d) => (stderr += d));
+    child.stdin.on('error', () => {}); // A CLI can exit before reading stdin.
     child.stdin.end(input);
     const done = async (err) => {
       if (timer) clearTimeout(timer);
@@ -792,7 +792,7 @@ function benchmark(runs) {
   const cases = ids.map((id) => caseStats(runs.filter((r) => r.id === id)));
   return {
     total_runs: runs.length,
-    agent_cost_usd: +runs.reduce((sum, r) => sum + r.timing.cost_usd, 0).toFixed(4),
+    agent_cost_usd: codex ? null : +runs.reduce((sum, r) => sum + r.timing.cost_usd, 0).toFixed(4),
     judge_cost_usd: +runs.reduce((sum, r) => sum + (r.grading?.judge_cost_usd ?? 0), 0).toFixed(4),
     agent_cost_usd_by_model: runs.reduce((sums, r) => {
       for (const [m, u] of Object.entries(r.timing.by_model ?? {})) sums[m] = +((sums[m] ?? 0) + u.cost_usd).toFixed(4);
@@ -804,7 +804,7 @@ function benchmark(runs) {
 }
 
 function printSummary(name, { cases, agent_cost_usd, judge_cost_usd }) {
-  console.log(`${name}: agent $${agent_cost_usd}, judge $${judge_cost_usd}`);
+  console.log(`${name}: agent ${agent_cost_usd == null ? 'cost unavailable' : '$' + agent_cost_usd}, judge $${judge_cost_usd}`);
   const show = (s) => (s ? `${s.median} [${s.min}-${s.max}]` : '-');
   for (const c of cases) {
     const d = c.delta?.pass_rate;
@@ -832,7 +832,8 @@ async function gradeCase(testCase, config, response, files, dir, baseline) {
   // Outside this repo, so the judge does not load its CLAUDE.md.
   const judgeDir = await mkdtemp(path.join(os.tmpdir(), 'ai-factory-judge-'));
   const eventsFile = path.join(dir, 'events.jsonl');
-  const activity = existsSync(eventsFile) ? activityOf(parseEvents(await readFile(eventsFile, 'utf8'))) : null;
+  const activityFor = codex ? codexActivity : activityOf;
+  const activity = existsSync(eventsFile) ? activityFor(parseEvents(await readFile(eventsFile, 'utf8'))) : null;
   for (const attempt of [1, 2]) {
     const {
       stdout,
@@ -887,6 +888,16 @@ async function converse(testCase, argv, cwd) {
   for (const input of [testCase.prompt, ...replies]) {
     const resume = sessionId ? ['--resume', sessionId] : [];
     const timeout = testCase.timeout_s ? testCase.timeout_s * 1000 : RUN_TIMEOUT_MS;
+    if (codex) {
+      const prompt = sessionId ? input : input.replace(/^\/delegate\b/, '$ai-factory:delegate');
+      const turn = await invoke('codex', codexArgs(model, sessionId), { cwd, timeout, input: prompt });
+      turns.push(turn);
+      const events = parseEvents(turn.stdout);
+      sessionId ??= events.find(e => e.type === 'thread.started')?.thread_id;
+      turn.failure = turn.err?.message || summarizeCodex(events).metrics.run_error || (!sessionId && 'Missing thread id');
+      if (turn.failure || (testCase.until && untilReached(testCase.until, cwd))) break;
+      continue;
+    }
     const turn = await claude([...argv, ...resume], { cwd, timeout, input, keepSession: true });
     turns.push(turn);
     const result = mergeResults(parseEvents(turn.stdout).filter((e) => e.type === 'result'));
@@ -894,7 +905,7 @@ async function converse(testCase, argv, cwd) {
     if (!sessionId || turn.timedOut || result.is_error || result.subtype !== 'success') break;
     if (testCase.until && untilReached(testCase.until, cwd)) break;
   }
-  await rm(projectFolder(cwd), { recursive: true, force: true });
+  if (!codex) await rm(projectFolder(cwd), { recursive: true, force: true });
   return turns;
 }
 
@@ -919,12 +930,13 @@ async function runCase(skill, testCase, itDir, repetition) {
     const workdir = await mkdtemp(path.join(os.tmpdir(), 'ai-factory-eval-'));
     await mkdir(dir, { recursive: true });
     const expected = await prepareWorkdir(workdir);
-    await copyCaseFiles(testCase, workdir, skill.dir, expected);
+    const fixture = codex ? { ...testCase, files: testCase.files.filter(f => !f.includes('/.claude/agents/')) } : testCase;
+    await copyCaseFiles(fixture, workdir, skill.dir, expected);
     initGit(workdir);
     await copyUncommitted(testCase, workdir, skill.dir, expected);
     // Companions go on both sides, so the two differ only in the skill under test.
     for (const name of alsoInstall) await installSkill(await findSkill(name), workdir);
-    if (config === 'with') {
+    if (!codex && config === 'with') {
       await installSkill(skill, workdir);
       // A case file under .claude/skills/ replaces the installed one, so a case can run a
       // variant of a skill, such as one rule taken out, against the same notes.
@@ -946,15 +958,20 @@ async function runCase(skill, testCase, itDir, repetition) {
     const stdout = turns.map((t) => t.stdout).join('');
     const stderr = turns.map((t) => t.stderr).join('');
     const timedOut = turns.some((t) => t.timedOut);
-    const { text: lastText, metrics } = summarize(parseEvents(stdout), skill.name);
+    const summarizeTurn = codex ? summarizeCodex : summarize;
+    const { text: lastText, metrics } = summarizeTurn(parseEvents(stdout), skill.name);
     metrics.replies_sent = turns.length - 1;
     // The judge reads every turn, with the reply that started it.
     const text = turns.length > 1
-      ? turns.map((t, i) => (i ? `--- user: ${testCase.replies[i - 1]} ---\n\n` : '') + summarize(parseEvents(t.stdout)).text).join('\n\n')
+      ? turns.map((t, i) => (i ? `--- user: ${testCase.replies[i - 1]} ---\n\n` : '') + summarizeTurn(parseEvents(t.stdout)).text).join('\n\n')
       : lastText;
     await writeFile(path.join(dir, 'events.jsonl'), stdout);
     if (stderr.trim()) await writeFile(path.join(dir, 'stderr.log'), stderr);
 
+    if (codex && turns.at(-1).failure) {
+      await rm(workdir, { recursive: true, force: true });
+      throw new Error('Codex failed before grading: ' + turns.at(-1).failure + ' ' + stderr.slice(-500));
+    }
     const timing = { ...metrics, duration_ms: Date.now() - started, timed_out: timedOut };
     await writeFile(path.join(dir, 'transcript.md'), text + '\n');
     await writeFile(path.join(dir, 'timing.json'), JSON.stringify(timing, null, 2) + '\n');
@@ -990,7 +1007,7 @@ async function runCase(skill, testCase, itDir, repetition) {
       `  ${skill.name} #${testCase.id} ${name.padEnd(13)} run ${repetition}  ${s.passed}/${s.total} pass  ` +
         `checks ${checks.filter((c) => c.passed).length}/${checks.length}  ` +
         `${(timing.duration_ms / 1000).toFixed(1)}s  ${timing.turns} turns  ${timing.total_tokens} tok  ` +
-        `cache ${timing.cache_hit_rate}  $${timing.cost_usd.toFixed(3)}  skill_read=${timing.skill_read}` +
+        `cache ${timing.cache_hit_rate}  $${timing.cost_usd?.toFixed(3) ?? 'unknown'}  skill_read=${timing.skill_read}` +
         (timing.run_error ? `  ERROR: ${timing.run_error}` : ''),
     );
   }
@@ -1044,6 +1061,8 @@ async function writeBenchmark(runs, itDir, meta) {
 }
 
 async function regradeIteration(itDir) {
+  const meta = JSON.parse(await readFile(path.join(itDir, 'benchmark.json'), 'utf8'));
+  if ((meta.client ?? 'claude') !== client) throw new Error('Use --client ' + meta.client + ' to regrade this iteration');
   const runs = await loadRuns(itDir);
   // Only what the judge failed on: a run made with --no-grade stays without a judge.
   const broken = runs.filter((r) => !r.grading || r.grading.error);
@@ -1068,8 +1087,8 @@ async function regradeIteration(itDir) {
     run.grading = await gradeCase(testCase, run.config, transcript.trim(), files, run.runDir, baseline);
     console.log(`  re-graded ${run.skill} #${run.id} ${run.config}: ${run.grading.summary.passed}/${run.grading.summary.total}`);
   }
-  const meta = JSON.parse(await readFile(path.join(itDir, 'benchmark.json'), 'utf8'));
   await writeBenchmark(runs, itDir, {
+    client,
     iteration: meta.iteration,
     created_at: meta.created_at,
     model: meta.model,
@@ -1098,13 +1117,45 @@ async function checkHeaders() {
 }
 
 async function main() {
+  if (!['claude', 'codex'].includes(client)) throw new Error('Expected --client claude or codex');
+  if (codex && !regrade) {
+    if (only !== 'delegate' || configs.join(',') !== 'with' || alsoInstall.length ||
+        !caseIds?.length || caseIds.some(id => ![1,5,14,19].includes(id)) ||
+        ['--budget','--permission-mode','--cases'].some(flag => args.includes(flag))) {
+      throw new Error('Use --client codex --only delegate --id 1,5,14,19 --configs with (or a subset of IDs)');
+    }
+    const home = process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
+    const pkg = path.join(REPO, 'packages', 'codex');
+    const { version } = JSON.parse(await readFile(path.join(pkg, '.codex-plugin/plugin.json')));
+    const plugins = JSON.parse(execFileSync('codex', ['plugin', 'list', '--marketplace', 'edezacas', '--json'],
+      { encoding: 'utf8', timeout: 60000 }));
+    if (!plugins.installed.some(p => p.pluginId === 'ai-factory@edezacas' && p.enabled && p.version === version)) {
+      throw new Error('Enable the matching ai-factory plugin with node scripts/codex.mjs install');
+    }
+    const installed = path.join(home, 'plugins/cache/edezacas/ai-factory', version);
+    for (const file of ['skills/delegate/SKILL.md','skills/delegate/references/dispatch.md',
+      'agents/ai-factory-implementer.toml','agents/ai-factory-verifier.toml']) {
+      const base = file.startsWith('agents/') ? home : installed;
+      const actual = await readFile(path.join(base, file), 'utf8').catch(() => '');
+      if (actual.replace(/^# Installed by ai-factory\. SHA-256 [a-f0-9]+\n/, '') !== await readFile(path.join(pkg, file), 'utf8')) {
+        throw new Error('Install the matching package with node scripts/codex.mjs install: ' + file);
+      }
+    }
+  }
+  if (codex && !noGrade) {
+    try {
+      execFileSync('claude', ['--version'], { stdio: 'ignore', timeout: 15000 });
+    } catch {
+      throw new Error('Claude CLI is required for grading. Use --no-grade for shell checks only.');
+    }
+  }
   await checkHeaders();
   if (regrade) {
     const it = iteration ?? (await nextIteration()) - 1;
     return regradeIteration(path.join(WORKSPACE, `iteration-${it}`));
   }
   // Runs install from packages/, so a stale one would measure an older skill than the source.
-  execFileSync(process.execPath, [path.join(REPO, 'scripts', 'build.mjs'), '--check', 'claude-code'], { stdio: 'inherit' });
+  execFileSync(process.execPath, [path.join(REPO, 'scripts', 'build.mjs'), '--check', codex ? 'codex' : 'claude-code'], { stdio: 'inherit' });
   // Evals can exist before the skill, to check first that the agent fails without it.
   const skills = (await listSkills())
     .filter((skill) => existsSync(path.join(skill.dir, 'evals', 'evals.json')))
@@ -1120,7 +1171,7 @@ async function main() {
   await mkdir(itDir, { recursive: true });
   for (const skill of skills) await cp(skill.dir, path.join(itDir, 'skills', skill.name), { recursive: true });
 
-  console.log(`iteration-${it} · ${model} · judge ${judgeModel} · ${permissionMode} · configs: ${configs.join(',')} · runs: ${repetitions} · jobs: ${jobs}`);
+  console.log(`iteration-${it} · ${model ?? 'Codex profile default'} · judge ${judgeModel} · ${permissionMode} · configs: ${configs.join(',')} · runs: ${repetitions} · jobs: ${jobs}`);
 
   const queue = [];
   for (const skill of skills) {
@@ -1150,6 +1201,7 @@ async function main() {
   );
 
   await writeBenchmark(runs, itDir, {
+    client,
     iteration: it,
     created_at: new Date().toISOString(),
     model,

@@ -19,6 +19,18 @@ node --test skills/productivity/delegate/evals/codex-plugin.test.mjs  # offline 
 ```
 Results land in `evals/workspace/iteration-N/`. `benchmark.json` gives median and range per case, how often each assertion passed, and deltas marked `separated` when the two ranges do not overlap.
 
+### Codex delegate evals
+
+Use a signed-in Codex CLI profile with the matching package enabled. The runner uses workspace-write with automatic approval review for Git operations in disposable fixtures. It uses the profile model unless given --model. As with Claude runs, only use trusted cases.
+
+```bash
+node scripts/codex.mjs install
+node evals/run.mjs --client codex --only delegate --id 1,5,14,19 --configs with --runs 3 --jobs 1
+node --test evals/codex.test.mjs
+```
+
+Select any subset with --id. These cases measure the installed kit and its native agents. Claude remains the judge. Use --no-grade for shell checks only. Codex JSONL reports main-thread activity, which may omit child details. Cost and skill activation are unknown. Each turn resumes the same thread and is subject to the case timeout. Codex sessions remain in the active profile.
+
 ## Structure
 ```
 skills/<category>/<skill>/SKILL.md          # the skill; the runner looks for them here
@@ -30,7 +42,7 @@ clients/<client>/                # native agent renderer, plugin metadata and di
 packages/<client>/               # generated release tree; edit its inputs and rebuild
 agents/<agent>.md                # compatibility links to the generated Claude agents
 evals/fixtures/acme-app/         # the project every run starts from, with code and passing tests
-evals/run.mjs                    # runner, started from edezacas/agent-skills and now specific to Claude Code
+evals/run.mjs                    # runner, started from edezacas/agent-skills and Claude by default, Codex for selected delegate cases
 docs/brief.md                    # what is being built and why, the phases and their stop criteria
 docs/measurements.md             # every measured result, the baseline for the next change; add a row when a measurement decides something
 PLAN.md                          # only what is left to do, and the condition each later idea waits for; delete an item when it is done
