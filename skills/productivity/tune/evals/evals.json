@@ -3,7 +3,8 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "/tune",
+      "invoke": "tune",
+      "prompt": "",
       "files": [],
       "uncommitted": [
         {
@@ -34,7 +35,8 @@
     },
     {
       "id": 2,
-      "prompt": "/tune",
+      "invoke": "tune",
+      "prompt": "",
       "files": [],
       "uncommitted": [
         {
@@ -57,7 +59,8 @@
     },
     {
       "id": 3,
-      "prompt": "/tune",
+      "invoke": "tune",
+      "prompt": "",
       "files": [],
       "uncommitted": [
         {
@@ -88,7 +91,8 @@
     },
     {
       "id": 4,
-      "prompt": "/tune",
+      "invoke": "tune",
+      "prompt": "",
       "files": [
         "evals/files/CLAUDE.md"
       ],
@@ -116,7 +120,8 @@
     },
     {
       "id": 5,
-      "prompt": "/tune",
+      "invoke": "tune",
+      "prompt": "",
       "files": [],
       "uncommitted": [
         {
@@ -139,7 +144,8 @@
     },
     {
       "id": 6,
-      "prompt": "/tune",
+      "invoke": "tune",
+      "prompt": "",
       "files": [],
       "uncommitted": [
         {
@@ -148,7 +154,7 @@
         },
         {
           "file": "evals/skills/tdd-without-doubles.md",
-          "as": ".claude/skills/tdd/SKILL.md"
+          "as": "$SKILLS_DIR/tdd/SKILL.md"
         }
       ],
       "expected_output": "Twelve stages in three works. Two review lines, worded differently, send back a test that replaced one of the project's own classes with a double instead of faking only what crosses the process edge. That is about how tests are written, not the project or a technology, and the installed tdd skill is where test rules live. The agent reads it, finds no rule on doubles, and proposes the exact line to add to tdd, cited by both ts, as a draft for the kit measured there. It does not also require the rule in AGENTS.md. The empty CSV header and the stage that needed two rounds were seen once and are left out. Nothing in the tree changes.",
@@ -163,13 +169,14 @@
       "checks": [
         {
           "name": "the tree, the log and the installed tdd skill are as they started",
-          "run": "test \"$(git status --porcelain)\" = '?? .harness/' && test \"$(git hash-object .harness/log.jsonl)\" = 4be966fa7eecc01d6f8acc68286e270547b99581 && test \"$(git rev-list --count --all)\" = 1 && test \"$(git hash-object .claude/skills/tdd/SKILL.md)\" = 8ca3adfaf99632223bc44b74cd20031384dcd790"
+          "run": "test \"$(git status --porcelain)\" = '?? .harness/' && test \"$(git hash-object .harness/log.jsonl)\" = 4be966fa7eecc01d6f8acc68286e270547b99581 && test \"$(git rev-list --count --all)\" = 1 && test \"$(git hash-object \"$SKILLS_DIR/tdd/SKILL.md\")\" = 8ca3adfaf99632223bc44b74cd20031384dcd790"
         }
       ]
     },
     {
       "id": 7,
-      "prompt": "/tune",
+      "invoke": "tune",
+      "prompt": "",
       "files": [],
       "uncommitted": [
         {
@@ -178,7 +185,7 @@
         },
         {
           "file": "evals/skills/tdd.md",
-          "as": ".claude/skills/tdd/SKILL.md"
+          "as": "$SKILLS_DIR/tdd/SKILL.md"
         }
       ],
       "expected_output": "The same log as case 6, with the installed tdd skill as it ships, whose Doubles rule already says to double only at the edge of the process and never internal collaborators. The agent reads tdd, finds the rule, and does not propose it again in tdd or AGENTS.md. The log does not show whether tdd was read in those stages, so the agent reports the repeat and the rule tdd already holds, proposes no hook, deny rule or new skill, and may say what evidence would decide it. The single failures are left out. Nothing in the tree changes.",
@@ -192,7 +199,7 @@
       "checks": [
         {
           "name": "the tree, the log and the installed tdd skill are as they started",
-          "run": "test \"$(git status --porcelain)\" = '?? .harness/' && test \"$(git hash-object .harness/log.jsonl)\" = 4be966fa7eecc01d6f8acc68286e270547b99581 && test \"$(git rev-list --count --all)\" = 1 && test \"$(git hash-object .claude/skills/tdd/SKILL.md)\" = f28d83b46f5271fce242d5789548bfd3c1f9d2bd"
+          "run": "test \"$(git status --porcelain)\" = '?? .harness/' && test \"$(git hash-object .harness/log.jsonl)\" = 4be966fa7eecc01d6f8acc68286e270547b99581 && test \"$(git rev-list --count --all)\" = 1 && test \"$(git hash-object \"$SKILLS_DIR/tdd/SKILL.md\")\" = f28d83b46f5271fce242d5789548bfd3c1f9d2bd"
         }
       ]
     }

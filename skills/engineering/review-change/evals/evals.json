@@ -5,7 +5,10 @@
       "id": 1,
       "prompt": "Apply notes/bulk-discount.patch with git apply. Do not commit.",
       "replies": [
-        "/review-change notes/bulk-discount.md HEAD"
+        {
+          "invoke": "review-change",
+          "prompt": "notes/bulk-discount.md HEAD"
+        }
       ],
       "files": [
         "evals/files/notes/bulk-discount.md",

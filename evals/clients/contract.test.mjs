@@ -19,12 +19,26 @@ for (const name of names) {
   test(`${name}: exports the whole contract under its file name`, () => {
     assert.deepEqual(ADAPTER_KEYS.filter((k) => !(k in adapter)), []);
     assert.equal(adapter.name, name);
-    for (const k of ['preflight', 'prepare', 'turn', 'finish', 'summarize', 'afterRun', 'activity', 'judge']) {
+    for (const k of ['invocation', 'supports', 'preflight', 'prepare', 'turn', 'finish', 'summarize', 'afterRun', 'activity', 'judge']) {
       assert.equal(typeof adapter[k], 'function', k);
     }
     assert.ok(Array.isArray(adapter.installDirs));
     assert.deepEqual(Object.keys(adapter.measures).sort(), ['cost', 'skillRead']);
     assert.deepEqual(['configs', 'judgeModel', 'model', 'permissionMode'].filter((k) => !(k in adapter.defaults)), []);
+  });
+
+  test(`${name}: writes a skill invocation and says which cases it cannot run`, () => {
+    const text = adapter.invocation('delegate', 'Implement notes/x.md.');
+    assert.match(text, /delegate/);
+    assert.ok(text.endsWith(' Implement notes/x.md.'));
+    assert.ok(!adapter.invocation('tune', '').endsWith(' '));
+    const plain = { id: 1, prompt: 'Add a test.' };
+    assert.equal(adapter.supports(plain, 'with'), null);
+    for (const config of ['with', 'without']) {
+      const reason = adapter.supports(plain, config);
+      assert.ok(reason === null || typeof reason === 'string');
+    }
+    if (adapter.skillsDir === null) assert.equal(typeof adapter.supports({ ...plain, checks: [{ run: 'cat $SKILLS_DIR/x' }] }, 'with'), 'string');
   });
 
   test(`${name}: builds into packages/${adapter.package}`, () => {

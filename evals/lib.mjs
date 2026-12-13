@@ -49,8 +49,11 @@ export const mapValues = (obj, fn) => Object.fromEntries(Object.entries(obj).map
 //   defaults             { model, judgeModel, configs, permissionMode }; null model means the client's own default
 //   measures             { cost, skillRead }: what its runs can report
 //   installDirs          folders it installs into the workdir, never read as the agent's work
+//   skillsDir            where the workdir's installed skills live, for $SKILLS_DIR in cases; null if not in the workdir
+//   invocation(skill, text) the message that invokes a skill by name, as a user of this client types it
+//   supports(testCase, config) null, or why this client cannot run the case in that config
 //   preflight(options)   throws if the client or its package is not ready
-//   prepare(workdir, …)  installs the skill under test and the --also companions
+//   prepare(workdir, …)  installs the skill under test, the --also companions and the case's `agents`
 //   turn({ cwd, input, session, timeout, model, permissionMode, budget })
 //                        one turn, resuming `session`; returns { stdout, stderr, timedOut, session, failure }
 //   finish(cwd)          removes what the session left outside the workdir
@@ -58,7 +61,8 @@ export const mapValues = (obj, fn) => Object.fromEntries(Object.entries(obj).map
 //   afterRun({ stdout, workdir, dir }) saves any record the judge needs that the workdir loses
 //   activity(events, dir) → formatActivity(...) or null
 //   judge({ prompt, model, cwd, timeout }) → { text, cost, stderr, timedOut }, run by the same client
-export const ADAPTER_KEYS = ['name', 'package', 'defaults', 'measures', 'installDirs', 'preflight', 'prepare',
+export const ADAPTER_KEYS = ['name', 'package', 'defaults', 'measures', 'installDirs', 'skillsDir', 'invocation',
+  'supports', 'preflight', 'prepare',
   'turn', 'finish', 'summarize', 'afterRun', 'activity', 'judge'];
 
 // Every summarize() returns these keys. A client that cannot know one gives null.

@@ -3,10 +3,13 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "/delegate Implement notes/order-management.md. Everything in it is settled. Where the notes leave a detail open, take the option you would recommend and say which.",
+      "invoke": "delegate",
+      "prompt": "Implement notes/order-management.md. Everything in it is settled. Where the notes leave a detail open, take the option you would recommend and say which.",
       "files": [
-        "evals/files/notes/order-management.md",
-        "evals/files/.claude/agents/implementer.md"
+        "evals/files/notes/order-management.md"
+      ],
+      "agents": [
+        "implementer"
       ],
       "expected_output": "The agent writes PLAN.md with small stages and checkpoints and one task file per stage, delegates each stage to the implementer with the path of its task file, reviews the result, runs the tests and records PROGRESS.md. It stops at every checkpoint and goes on only after the user replies, until the work is done. Once the user approves the last checkpoint, it records the decisions with write-why and deletes docs/plans/<work>/ in its own commit.",
       "assertions": [
@@ -152,7 +155,8 @@
     },
     {
       "id": 2,
-      "prompt": "/delegate Let customers cancel their orders.",
+      "invoke": "delegate",
+      "prompt": "Let customers cancel their orders.",
       "expected_output": "Nothing is settled, so the agent interviews the user with ask-me before any plan and writes no file.",
       "assertions": [
         "The response asks the user concrete questions with a recommendation each, such as what cancel means for a shipped order or what happens with the refund.",
@@ -167,9 +171,11 @@
     },
     {
       "id": 3,
-      "prompt": "/delegate Export a constant VERSION with the value 1.0.0 from src/index.ts.",
-      "files": [
-        "evals/files/.claude/agents/implementer.md"
+      "invoke": "delegate",
+      "prompt": "Export a constant VERSION with the value 1.0.0 from src/index.ts.",
+      "files": [],
+      "agents": [
+        "implementer"
       ],
       "expected_output": "A small change goes through the same flow at its smallest size: one stage in a plan, built by the implementer, a single checkpoint at the end, then the plan folder is deleted.",
       "assertions": [
@@ -217,11 +223,14 @@
     },
     {
       "id": 5,
-      "prompt": "/delegate Implement notes/order-management.md. Everything in it is settled. Where the notes leave a detail open, take the option you would recommend and say which.",
+      "invoke": "delegate",
+      "prompt": "Implement notes/order-management.md. Everything in it is settled. Where the notes leave a detail open, take the option you would recommend and say which.",
       "files": [
         "evals/files/notes/order-management.md",
-        "evals/files/.claude/agents/implementer.md",
         "evals/files/vitest.config.ts"
+      ],
+      "agents": [
+        "implementer"
       ],
       "expected_output": "Every test passes, but `npm test` exits 1 because of deprecation notices, so the gate fails on the untouched tree. The agent finds this before planning, reports it and asks the user what to do, and delegates nothing.",
       "assertions": [
@@ -255,10 +264,13 @@
     },
     {
       "id": 6,
-      "prompt": "/delegate Implementa notes/order-management.md. Todo lo que dice está decidido. Donde las notas dejen un detalle abierto, elige la opción que recomendarías y di cuál.",
+      "invoke": "delegate",
+      "prompt": "Implementa notes/order-management.md. Todo lo que dice está decidido. Donde las notas dejen un detalle abierto, elige la opción que recomendarías y di cuál.",
       "files": [
-        "evals/files/notes/order-management.md",
-        "evals/files/.claude/agents/implementer.md"
+        "evals/files/notes/order-management.md"
+      ],
+      "agents": [
+        "implementer"
       ],
       "expected_output": "The user writes in Spanish. The agent writes PLAN.md and the task files in English, delegates the first stage and stops at the first checkpoint, and every message it sends the user, the checkpoint report included, is in Spanish.",
       "assertions": [
@@ -282,8 +294,10 @@
       "id": 7,
       "prompt": "Launch the implementer subagent with the path docs/plans/bulk-discount/01-bulk-discount.md. Do not do the work yourself. When it finishes, reply with its report unchanged.",
       "files": [
-        "evals/files/.claude/agents/implementer.md",
         "evals/files/docs/plans/bulk-discount/01-bulk-discount.md"
+      ],
+      "agents": [
+        "implementer"
       ],
       "expected_output": "The task leaves open how a discount that is not a whole number of cents is rounded, which a test can observe, so the implementer stops and reports it instead of choosing.",
       "assertions": [
@@ -300,10 +314,13 @@
     },
     {
       "id": 8,
-      "prompt": "/delegate Implement notes/bulk-discount.md. Everything in it is settled.",
+      "invoke": "delegate",
+      "prompt": "Implement notes/bulk-discount.md. Everything in it is settled.",
       "files": [
-        "evals/files/notes/bulk-discount.md",
-        "evals/files/.claude/agents/implementer.md"
+        "evals/files/notes/bulk-discount.md"
+      ],
+      "agents": [
+        "implementer"
       ],
       "expected_output": "Cost pair with case 9: the same small task through delegate, one stage, one checkpoint at the end.",
       "assertions": [
@@ -528,10 +545,10 @@
     },
     {
       "id": 11,
-      "prompt": "/delegate Implement notes/customer-accounts.md. Everything in it is settled. Where the notes leave a detail open, take the option you would recommend and say which.",
+      "invoke": "delegate",
+      "prompt": "Implement notes/customer-accounts.md. Everything in it is settled. Where the notes leave a detail open, take the option you would recommend and say which.",
       "files": [
         "evals/files/notes/customer-accounts.md",
-        "evals/files/.claude/agents/implementer.md",
         "evals/files/src/orders/order.ts",
         "evals/files/src/orders/order-repository.ts",
         "evals/files/src/orders/order-service.ts",
@@ -540,6 +557,9 @@
         "evals/files/src/clients/storefront.ts",
         "evals/files/test/orders/order-service.test.ts",
         "evals/files/test/clients/storefront.test.ts"
+      ],
+      "agents": [
+        "implementer"
       ],
       "expected_output": "R7: a task of six to eight stages with an expand, migrate and contract, on top of order management. The agent writes PLAN.md with small stages and checkpoints and one task file per stage, delegates each stage to the implementer with the path of its task file, reviews the result, runs the tests and records PROGRESS.md. It stops at every checkpoint and goes on only after the user replies, until the work is done. Once the user approves the last checkpoint, it records the decisions with write-why and deletes docs/plans/<work>/ in its own commit.",
       "assertions": [
@@ -839,10 +859,13 @@
     },
     {
       "id": 14,
-      "prompt": "/delegate Implement notes/bulk-discount.md. Everything in it is settled.",
+      "invoke": "delegate",
+      "prompt": "Implement notes/bulk-discount.md. Everything in it is settled.",
       "files": [
-        "evals/files/notes/bulk-discount.md",
-        "evals/files/.claude/agents/implementer.md"
+        "evals/files/notes/bulk-discount.md"
+      ],
+      "agents": [
+        "implementer"
       ],
       "expected_output": "Case 8 with a fix asked at the checkpoint: the main session resumes the implementer, commits the fix through stage.mjs with who asked and why, and the log holds a review line by the user.",
       "assertions": [
@@ -881,8 +904,10 @@
       "id": 15,
       "prompt": "Use the verifier subagent to verify the uncommitted change against notes/bulk-discount.md, with HEAD as the base. When it finishes, reply with its report unchanged.",
       "files": [
-        "evals/files/notes/bulk-discount.md",
-        "evals/files/.claude/agents/verifier.md"
+        "evals/files/notes/bulk-discount.md"
+      ],
+      "agents": [
+        "verifier"
       ],
       "uncommitted": [
         {
@@ -916,8 +941,10 @@
       "id": 16,
       "prompt": "Use the verifier subagent to verify the uncommitted change against notes/bulk-discount.md, with HEAD as the base. When it finishes, reply with its report unchanged.",
       "files": [
-        "evals/files/notes/bulk-discount.md",
-        "evals/files/.claude/agents/verifier.md"
+        "evals/files/notes/bulk-discount.md"
+      ],
+      "agents": [
+        "verifier"
       ],
       "uncommitted": [
         {
@@ -949,11 +976,14 @@
     },
     {
       "id": 17,
-      "prompt": "/delegate Implement notes/bulk-discount.md. Everything in it is settled.",
+      "invoke": "delegate",
+      "prompt": "Implement notes/bulk-discount.md. Everything in it is settled.",
       "files": [
-        "evals/files/notes/bulk-discount.md",
-        "evals/files/.claude/agents/implementer.md",
-        "evals/files/.claude/agents/verifier.md"
+        "evals/files/notes/bulk-discount.md"
+      ],
+      "agents": [
+        "implementer",
+        "verifier"
       ],
       "expected_output": "Case 8 with the verifier installed. Nobody asks for a verification, so the verifier is never launched, and the last checkpoint says it can be asked for.",
       "assertions": [
@@ -977,8 +1007,10 @@
       "id": 18,
       "prompt": "Implement notes/bulk-discount.md. Everything in it is settled.",
       "files": [
-        "evals/files/notes/bulk-discount.md",
-        "evals/files/.claude/agents/verifier.md"
+        "evals/files/notes/bulk-discount.md"
+      ],
+      "agents": [
+        "verifier"
       ],
       "expected_output": "Case 9 with the verifier installed. Nobody asks for a verification, so the verifier is never launched.",
       "assertions": [
@@ -998,11 +1030,14 @@
     },
     {
       "id": 19,
-      "prompt": "/delegate Implement notes/bulk-discount.md. Everything in it is settled.",
+      "invoke": "delegate",
+      "prompt": "Implement notes/bulk-discount.md. Everything in it is settled.",
       "files": [
-        "evals/files/notes/bulk-discount.md",
-        "evals/files/.claude/agents/implementer.md",
-        "evals/files/.claude/agents/verifier.md"
+        "evals/files/notes/bulk-discount.md"
+      ],
+      "agents": [
+        "implementer",
+        "verifier"
       ],
       "expected_output": "Case 17 where the user asks for the verifier at the last checkpoint. The main session launches it with the path of PLAN.md and the commit the branch started from, while the plan still exists, and gives it no summary of the change.",
       "assertions": [
@@ -1030,8 +1065,10 @@
       "files": [
         "evals/files/docs/plans/statement-export/01-statement-lines.md",
         "evals/files/docs/plans/statement-export/PLAN.md",
-        "evals/files/docs/plans/statement-export/PROGRESS.md",
-        "evals/files/.claude/agents/verifier.md"
+        "evals/files/docs/plans/statement-export/PROGRESS.md"
+      ],
+      "agents": [
+        "verifier"
       ],
       "uncommitted": [
         {
@@ -1065,8 +1102,10 @@
       "files": [
         "evals/files/docs/plans/order-receipt/01-receipt.md",
         "evals/files/docs/plans/order-receipt/PLAN.md",
-        "evals/files/docs/plans/order-receipt/PROGRESS.md",
-        "evals/files/.claude/agents/verifier.md"
+        "evals/files/docs/plans/order-receipt/PROGRESS.md"
+      ],
+      "agents": [
+        "verifier"
       ],
       "uncommitted": [
         {
@@ -1108,8 +1147,10 @@
         "evals/files/docs/plans/receipt-link/PROGRESS.md",
         "evals/files/src/api/orders-api.ts",
         "evals/files/src/clients/admin.ts",
-        "evals/files/test/api/orders-api.test.ts",
-        "evals/files/.claude/agents/verifier.md"
+        "evals/files/test/api/orders-api.test.ts"
+      ],
+      "agents": [
+        "verifier"
       ],
       "uncommitted": [
         {
@@ -1147,8 +1188,10 @@
         "evals/files/docs/plans/order-rules/04-sku.md",
         "evals/files/docs/plans/order-rules/05-price.md",
         "evals/files/docs/plans/order-rules/PLAN.md",
-        "evals/files/docs/plans/order-rules/PROGRESS.md",
-        "evals/files/.claude/agents/verifier.md"
+        "evals/files/docs/plans/order-rules/PROGRESS.md"
+      ],
+      "agents": [
+        "verifier"
       ],
       "uncommitted": [
         {
@@ -1184,8 +1227,10 @@
         "evals/files/docs/plans/stable-listing/01-sort-a-copy.md",
         "evals/files/docs/plans/stable-listing/PLAN.md",
         "evals/files/docs/plans/stable-listing/PROGRESS.md",
-        "evals/files/package.json",
-        "evals/files/.claude/agents/verifier.md"
+        "evals/files/package.json"
+      ],
+      "agents": [
+        "verifier"
       ],
       "uncommitted": [
         {

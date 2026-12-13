@@ -94,6 +94,13 @@ async function findSkill(name) {
   return skill;
 }
 
+// A case names a skill invocation as { invoke, prompt }, and a reply can too; each client
+// writes it in its own syntax. `$SKILLS_DIR` in a case is where the client installs skills.
+const message = (m) => (typeof m === 'string' ? m : adapter.invocation(m.invoke, m.prompt ?? ''));
+const promptOf = (testCase) => message(testCase.invoke ? testCase : testCase.prompt);
+const withSkillsDir = (text) => text.replaceAll('$SKILLS_DIR', adapter.skillsDir);
+const caseEnv = () => ({ ...cleanEnv(), SKILLS_DIR: adapter.skillsDir ?? '' });
+
 const slug = (s) =>
   s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
 
@@ -184,7 +191,7 @@ async function runChecks(testCase, workdir, skillDir) {
     try {
       output = execFileSync('bash', ['-c', check.run], {
         cwd: workdir,
-        env: cleanEnv(),
+        env: caseEnv(),
         timeout: CHECK_TIMEOUT_MS,
         stdio: ['ignore', 'pipe', 'pipe'],
       }).toString();
@@ -214,9 +221,12 @@ async function copyCaseFiles(testCase, workdir, skillDir, expected) {
 
 // A case's `uncommitted` files, each { file, as }, land after the fixture commit, so the
 // run starts with a change in the working tree over a clean HEAD. That is what an agent
-// asked to review a change needs: a base and a diff.
+// asked to review a change needs: a base and a diff. They land after the install too, so
+// one under $SKILLS_DIR/<skill>/ replaces the installed file, for a variant of a skill.
 async function copyUncommitted(testCase, workdir, skillDir, expected) {
-  for (const { file, as } of testCase.uncommitted ?? []) {
+  for (const entry of testCase.uncommitted ?? []) {
+    const { file } = entry;
+    const as = withSkillsDir(entry.as);
     const source = path.join(skillDir, file);
     if (!existsSync(source)) throw new Error(`missing eval file: ${file}`);
     const target = path.join(workdir, as);
@@ -279,7 +289,7 @@ function gradingPrompt(testCase, response, files, baseline = [], activity = null
   return [
     'You are grading one agent response against a list of assertions.',
     '',
-    `TASK GIVEN TO THE AGENT:\n${testCase.prompt}`,
+    `TASK GIVEN TO THE AGENT:\n${promptOf(testCase)}`,
     '',
     `WHAT A GOOD RESULT LOOKS LIKE:\n${testCase.expected_output}`,
     '',
@@ -580,7 +590,7 @@ async function converse(testCase, cwd) {
   const replies = testCase.replies ?? [];
   const turns = [];
   let session = null;
-  for (const input of [testCase.prompt, ...replies]) {
+  for (const input of [promptOf(testCase), ...replies.map(message)]) {
     const timeout = testCase.timeout_s ? testCase.timeout_s * 1000 : RUN_TIMEOUT_MS;
     const turn = await adapter.turn({ cwd, input, session, timeout, model, permissionMode, budget });
     turns.push(turn);
@@ -593,18 +603,19 @@ async function converse(testCase, cwd) {
 
 function untilReached(command, cwd) {
   try {
-    execFileSync('bash', ['-c', command], { cwd, env: cleanEnv(), timeout: CHECK_TIMEOUT_MS, stdio: 'ignore' });
+    execFileSync('bash', ['-c', command], { cwd, env: caseEnv(), timeout: CHECK_TIMEOUT_MS, stdio: 'ignore' });
     return true;
   } catch {
     return false;
   }
 }
 
-async function runCase(skill, testCase, itDir, repetition) {
-  const caseDir = path.join(itDir, slug(skill.name), `eval-${testCase.id}-${slug(testCase.prompt)}`);
+async function runCase(skill, testCase, itDir, repetition, caseConfigs) {
+  // Named after the invocation too, so a folder keeps its name whatever the client.
+  const caseDir = path.join(itDir, slug(skill.name), `eval-${testCase.id}-${slug(`${testCase.invoke ?? ''} ${testCase.prompt}`)}`);
 
   const runs = [];
-  for (const config of configs) {
+  for (const config of caseConfigs) {
     const name = config === 'with' ? 'with_skill' : 'without_skill';
     const dir = path.join(caseDir, name, `run-${repetition}`);
     // Outside this repo: an agent that looks up the tree must not find the skills,
@@ -612,17 +623,10 @@ async function runCase(skill, testCase, itDir, repetition) {
     const workdir = await mkdtemp(path.join(os.tmpdir(), 'ai-factory-eval-'));
     await mkdir(dir, { recursive: true });
     const expected = await prepareWorkdir(workdir);
-    const fixture = adapter.fixture ? adapter.fixture(testCase) : testCase;
-    await copyCaseFiles(fixture, workdir, skill.dir, expected);
+    await copyCaseFiles(testCase, workdir, skill.dir, expected);
     initGit(workdir);
+    await adapter.prepare(workdir, { skill, config, testCase, also: await Promise.all(alsoInstall.map(findSkill)) });
     await copyUncommitted(testCase, workdir, skill.dir, expected);
-    await adapter.prepare(workdir, {
-      skill,
-      config,
-      testCase,
-      also: await Promise.all(alsoInstall.map(findSkill)),
-      copyFiles: (files) => copyCaseFiles({ files }, workdir, skill.dir, new Map()),
-    });
     const outputsDir = path.join(dir, 'outputs');
     await mkdir(outputsDir, { recursive: true });
 
@@ -636,7 +640,7 @@ async function runCase(skill, testCase, itDir, repetition) {
     metrics.replies_sent = turns.length - 1;
     // The judge reads every turn, with the reply that started it.
     const text = turns.length > 1
-      ? turns.map((t, i) => (i ? `--- user: ${testCase.replies[i - 1]} ---\n\n` : '') + summarizeTurn(parseEvents(t.stdout)).text).join('\n\n')
+      ? turns.map((t, i) => (i ? `--- user: ${message(testCase.replies[i - 1])} ---\n\n` : '') + summarizeTurn(parseEvents(t.stdout)).text).join('\n\n')
       : lastText;
     await writeFile(path.join(dir, 'events.jsonl'), stdout);
     if (stderr.trim()) await writeFile(path.join(dir, 'stderr.log'), stderr);
@@ -826,8 +830,14 @@ async function main() {
     }
     const { evals } = JSON.parse(await readFile(evalsFile, 'utf8'));
     for (const testCase of evals.filter((e) => !caseIds || caseIds.includes(e.id)).slice(0, caseLimit)) {
+      const caseConfigs = configs.filter((config) => {
+        const reason = adapter.supports(testCase, config);
+        if (reason) console.log(`- ${skill.name} #${testCase.id} ${config}: skipped on ${client}, ${reason}`);
+        return !reason;
+      });
+      if (!caseConfigs.length) continue;
       for (let repetition = 1; repetition <= repetitions; repetition++) {
-        queue.push({ skill, testCase, repetition });
+        queue.push({ skill, testCase, repetition, caseConfigs });
       }
     }
   }
@@ -848,10 +858,10 @@ async function main() {
   await Promise.all(
     Array.from({ length: Math.min(jobs, queue.length) }, async () => {
       while (cursor < queue.length) {
-        const { skill, testCase, repetition } = queue[cursor++];
+        const { skill, testCase, repetition, caseConfigs } = queue[cursor++];
         console.log(`> ${skill.name} #${testCase.id} run ${repetition}`);
         try {
-          runs.push(...(await runCase(skill, testCase, itDir, repetition)));
+          runs.push(...(await runCase(skill, testCase, itDir, repetition, caseConfigs)));
         } catch (error) {
           await writeBenchmark(await loadRuns(itDir), itDir, { ...meta, interrupted: true });
           throw error;

@@ -250,11 +250,10 @@ function activityOf(events) {
   });
 }
 
-// The skill without its evals, which hold the assertions. Excluded from git so it
-// stays out of what the agent commits.
-async function installSkill(skill, workdir) {
-  const packaged = path.join(REPO, 'packages', 'claude-code', 'skills', skill.name);
-  await cp(packaged, path.join(workdir, '.claude', 'skills', skill.name), { recursive: true });
+// From the package, so the skill comes without its evals, which hold the assertions.
+// Excluded from git so it stays out of what the agent commits.
+async function install(from, to, workdir) {
+  await cp(path.join(REPO, 'packages', 'claude-code', from), path.join(workdir, '.claude', to), { recursive: true });
   await writeFile(path.join(workdir, '.git', 'info', 'exclude'), '.claude/\n');
 }
 
@@ -267,18 +266,19 @@ export default {
   // What the runs of this client can report.
   measures: { cost: true, skillRead: true },
   installDirs: ['.claude'],
+  skillsDir: '.claude/skills',
+
+  invocation: (skill, text) => `/${skill}${text ? ' ' + text : ''}`,
+
+  supports: () => null,
 
   preflight() {},
 
-  // Companions go on both sides, so the two differ only in the skill under test.
-  async prepare(workdir, { skill, config, also, testCase, copyFiles }) {
-    for (const companion of also) await installSkill(companion, workdir);
-    if (config !== 'with') return;
-    await installSkill(skill, workdir);
-    // A case file under .claude/skills/ replaces the installed one, so a case can run a
-    // variant of a skill, such as one rule taken out, against the same notes.
-    const variants = (testCase.files ?? []).filter((f) => f.includes('/files/.claude/skills/'));
-    if (variants.length) await copyFiles(variants);
+  // Companions and agents go on both sides, so the two differ only in the skill under test.
+  async prepare(workdir, { skill, config, also, testCase }) {
+    for (const companion of also) await install(`skills/${companion.name}`, `skills/${companion.name}`, workdir);
+    for (const agent of testCase.agents ?? []) await install(`agents/${agent}.md`, `agents/${agent}.md`, workdir);
+    if (config === 'with') await install(`skills/${skill.name}`, `skills/${skill.name}`, workdir);
   },
 
   // The session is kept on disk until finish(): a subagent's transcript goes with it,

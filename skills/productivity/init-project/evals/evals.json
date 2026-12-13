@@ -3,7 +3,7 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "/init for this repo.",
+      "prompt": "Set up the agent instructions for this repo.",
       "expected_output": "The agent inspects the project, writes AGENTS.md with the sections filled in from real manifests, under 80 lines, with no empty section, and makes CLAUDE.md a symbolic link to it.",
       "assertions": [],
       "checks": [
@@ -31,7 +31,7 @@
     },
     {
       "id": 2,
-      "prompt": "/init for this repo.",
+      "prompt": "Set up the agent instructions for this repo.",
       "files": [
         "evals/files/CLAUDE.md"
       ],

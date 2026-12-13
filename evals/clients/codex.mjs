@@ -143,16 +143,24 @@ export default {
   defaults: { model: null, judgeModel: null, configs: 'with', permissionMode: 'approve-for-me' },
   // Codex reports no cost, and skill activation cannot be told from its events.
   measures: { cost: false, skillRead: false },
-  // The plugin and its agents are installed in the profile, not in the workdir.
+  // The plugin, every skill and both agents are installed in the profile, not in the workdir.
   installDirs: [],
+  skillsDir: null,
 
-  async preflight({ args, only, configs, alsoInstall, caseIds, regrade }) {
+  invocation: (skill, text) => `$ai-factory:${skill}${text ? ' ' + text : ''}`,
+
+  supports(testCase, config) {
+    if (config !== 'with') return 'the plugin is installed for the whole profile, so there is no run without the skill';
+    if (JSON.stringify(testCase).includes('$SKILLS_DIR')) return 'its skills are in the profile, not in the workdir';
+    return null;
+  },
+
+  async preflight({ args, alsoInstall, regrade }) {
     execFileSync('codex', ['--version'], { stdio: 'ignore', timeout: 15000 });
     if (regrade) return;
-    if (only !== 'delegate' || configs.join(',') !== 'with' || alsoInstall.length ||
-        !caseIds?.length || caseIds.some(id => ![1,5,14,19].includes(id)) ||
-        ['--budget','--permission-mode','--cases'].some(flag => args.includes(flag))) {
-      throw new Error('Use --client codex --only delegate --id 1,5,14,19 --configs with (or a subset of IDs)');
+    // Every skill comes with the plugin, and these flags only mean something to Claude.
+    if (alsoInstall.length || ['--budget', '--permission-mode'].some(flag => args.includes(flag))) {
+      throw new Error('Codex takes no --also, --budget or --permission-mode: the plugin installs every skill');
     }
     const pkg = path.join(REPO, 'packages', 'codex');
     const { version } = JSON.parse(await readFile(path.join(pkg, '.codex-plugin/plugin.json')));
@@ -173,14 +181,11 @@ export default {
     }
   },
 
-  // The agents come from the profile, where the installer put them.
-  fixture: (testCase) => ({ ...testCase, files: testCase.files.filter(f => !f.includes('/.claude/agents/')) }),
-
+  // The agents a case asks for are in the profile, checked by preflight.
   async prepare() {},
 
   async turn({ cwd, input, session, timeout, model }) {
-    const prompt = session ? input : input.replace(/^\/delegate\b/, '$ai-factory:delegate');
-    const turn = await invoke('codex', codexArgs(model, session), { cwd, timeout, input: prompt });
+    const turn = await invoke('codex', codexArgs(model, session), { cwd, timeout, input });
     const events = parseEvents(turn.stdout);
     const thread = codexThread(events, session);
     const failure = events.find(e => e.type === 'turn.failed')?.error?.message || turn.err?.message ||
