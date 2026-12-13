@@ -26,15 +26,20 @@ test('each resumed turn must identify the original thread', () => {
   assert.equal(codexThread([], 'x'), null);
 });
 
-test('native evidence ties the correction to the same worker and excludes unrelated sessions', async t => {
+async function sessions(t) {
   const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
   const home = await mkdtemp('/tmp/ai-factory-evidence-');
   t.after(() => rm(home, { recursive: true, force: true }));
   await mkdir(home + '/sessions');
   const save = (id, ...payloads) => writeFile(home + '/sessions/log-' + id + '.jsonl',
     payloads.map((payload, i) => JSON.stringify({ timestamp: String(i), payload })).join('\n'));
-  const activity = (kind, agent_thread_id) => ({ type: 'item_completed',
-    item: { type: 'SubAgentActivity', kind, agent_thread_id } });
+  const activity = (kind, agent_thread_id, agent_path) => ({ type: 'item_completed',
+    item: { type: 'SubAgentActivity', kind, agent_thread_id, agent_path } });
+  return { home, save, activity };
+}
+
+test('native evidence ties the correction to the same worker and excludes unrelated sessions', async t => {
+  const { home, save, activity } = await sessions(t);
   await save('main', { id: 'main', cwd: home }, activity('started', 'worker'),
     activity('interacted', 'worker'), activity('started', 'other'),
     { type: 'function_call', namespace: 'collaboration', name: 'followup_task',
@@ -76,4 +81,37 @@ test('the judge sees each worker, its first command, its edits and the correctio
 
 test('without native records, subagent activity is stated as unknown', () => {
   assert.match(codexActivityOf(null, []), /records were not found/);
+});
+
+for (const agent_type of ['default', undefined]) {
+  test(`packaged roles reach the judge and verifier report with agent_type ${agent_type}`, async t => {
+    const { home, save, activity } = await sessions(t);
+    const spawn = (task_name, message) => ({ type: 'function_call', namespace: 'collaboration',
+      name: 'spawn_agent', arguments: JSON.stringify({ task_name, agent_type, message }) });
+    await save('main', { id: 'main', cwd: home },
+      spawn('build', 'gAAAAsecret'), spawn('check', 'Read "/plugin/agents/ai-factory-verifier.toml" first.'),
+      activity('started', 'v', '/root/check'), activity('started', 'w', '/root/build'));
+    const child = id => ({ id, cwd: home, agent_role: agent_type,
+      source: { subagent: { thread_spawn: { parent_thread_id: 'main' } } } });
+    await save('v', child('v'), { type: 'task_complete', last_agent_message: 'pass' });
+    await save('w', child('w'), { type: 'item_completed', item: { type: 'CommandExecution',
+      command: ['bash', '-lc', 'cat /plugin/agents/ai-factory-implementer.toml'] } },
+      { type: 'task_complete', last_agent_message: 'done' });
+    const rows = await codexEvidence(home, home, 'main');
+    assert.equal(rows.find(r => r.command).actor, 'ai-factory-implementer');
+    assert.deepEqual(rows.filter(r => r.report).map(r => [r.actor, r.report]), [['ai-factory-verifier', 'pass']]);
+    const text = codexActivityOf(rows);
+    assert.match(text, /- ai-factory-implementer \(.*?\): \(prompt not recorded\)/);
+    assert.match(text, /- ai-factory-verifier \(.*?\): "Read/);
+  });
+}
+
+test('event-only summaries infer packaged roles only for default spawns with a role path', () => {
+  const spawn = (agent_type, prompt) => ({ type: 'item.completed',
+    item: { type: 'collab_tool_call', tool: 'spawn_agent', agent_type, prompt } });
+  const file = 'Read agents/ai-factory-implementer.toml';
+  const text = codexActivityOf(null, [spawn('default', file), spawn('worker', file), spawn('default', 'Read task.md')]);
+  assert.match(text, /- ai-factory-implementer /);
+  assert.match(text, /- worker /);
+  assert.match(text, /- default .*Read task.md/);
 });

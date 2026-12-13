@@ -53,21 +53,24 @@ To get a new version, update from `/plugin`, or turn on auto-update for this mar
 
 ### Codex CLI
 
-From an ai-factory checkout, run the installer with Node.js. It registers the plugin with all ten skills and installs the matching native agent definitions in the current Codex profile.
+Run these commands in a terminal:
 
 ```sh
-node scripts/codex.mjs install
+codex plugin marketplace add edezacas/ai-factory
+codex plugin add ai-factory@edezacas
 ```
 
-To update, check out the desired release in the same directory and repeat the command. If the edezacas marketplace already tracks a Git ref, use the matching checkout. To remove the plugin and its managed agents, run `node scripts/codex.mjs uninstall`. The installer preserves unrelated and locally edited agent files.
-
-Open a new Codex session in the project you want to change and invoke the skill explicitly:
+Open a new Codex session in your project and try:
 
 ```text
 $ai-factory:delegate Add a CSV export for orders
 ```
 
-Codex runs the implementer and verifier as native subagents. The verifier inherits the session's permissions and follows the review skill's instruction to leave the workspace unchanged. Keep Git approvals available to the main session so it can create the work branch and commit passing stages. Tested with Codex CLI 0.177.1.
+`delegate` launches fresh Codex subagents that read the implementer and verifier instructions from the plugin. They inherit the session's permissions. Keep Git approvals available so the main session can create the work branch and commit passing stages. The stage checks require Node.js. Installation tested with Codex CLI 0.177.4.
+
+To update, run `codex plugin marketplace upgrade edezacas` followed by `codex plugin add ai-factory@edezacas`. To uninstall, run `codex plugin remove ai-factory@edezacas`.
+
+If `codex plugin marketplace list` shows `edezacas` pointing to a local checkout, remove that source with `codex plugin marketplace remove edezacas` before adding the GitHub marketplace. You can also remove the old `ai-factory-implementer.toml` and `ai-factory-verifier.toml` files from `~/.codex/agents/` after saving any personal changes.
 
 ## 📦 What you get
 

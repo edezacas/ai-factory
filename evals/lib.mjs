@@ -72,7 +72,10 @@ export const METRICS = ['turns', 'tool_calls', 'input_tokens', 'output_tokens', 
 // Files a shell command writes, and only those: a heredoc that writes PLAN.md may mention a
 // .ts path without writing it. Writes count by redirection, tee, sed -i and perl -i.
 export function shellWriteTargets(command) {
-  const text = String(command).replace(/<<-?\s*['"]?(\w+)['"]?\n[\s\S]*?\n\1\b/g, '');
+  const text = String(command)
+    .replace(/<<-?\s*['"]?(\w+)['"]?\n[\s\S]*?\n\1\b/g, '')
+    // A quoted edit program can contain filenames, redirects and command separators.
+    .replace(/(\b(?:sed|perl)\s+-i[\w.]*)[ \t]+(?:-\w*e[ \t]*)?(?:'[^']*'|"(?:\\.|[^"\\])*")/g, '$1');
   return [
     ...[...text.matchAll(/(?:^|[^0-9&<])>>?\s*([^\s;&|<>]+)/g)].map((m) => m[1]),
     ...[...text.matchAll(/\btee\s+(?:-a\s+)?([^\s;&|<>]+)/g)].map((m) => m[1]),

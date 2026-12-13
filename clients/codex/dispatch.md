@@ -1,9 +1,14 @@
 # Codex CLI dispatch
 
-Resolve scripts and templates relative to the installed delegate SKILL.md. Use the ai-factory companion skills from the same package.
+Resolve all paths below, scripts and templates relative to the directory containing the installed delegate SKILL.md. Use companion skills from the same package.
 
-For each stage spawn a fresh child with the agent type `ai-factory-implementer`, no conversation history (`fork_turns: "none"`), and the task file path. For verification use a fresh `ai-factory-verifier` with the plan path and starting Git commit. Launch it only at the user's request. The role instructions already include its required skills. Both agents inherit the parent sandbox and approval policy.
+Spawn a fresh child with no conversation history (`fork_turns: "none"`) for each stage. Launch a verifier only at the user's request. Both inherit the parent sandbox and approval policy.
+
+| Role | Packaged instructions | Task input |
+| --- | --- | --- |
+| `ai-factory-implementer` | `../../agents/ai-factory-implementer.toml` | Task file path |
+| `ai-factory-verifier` | `../../agents/ai-factory-verifier.toml` | Plan path and starting Git commit |
+
+Use agent type `default`. Give the child only the task input and this instruction, substituting the absolute path for its role: "Read <role file> first and follow its complete developer_instructions, including the embedded skills. Stop and report if you cannot read it."
 
 Retain the implementer identifier until the stage closes. Resume that same child with the failed gate or scope output and any user authorization specific to the correction. If it reports that it cannot safely correct the failure, stop and ask the user. Leave the correction to the implementer.
-
-Use the registered agent types marked ai-factory {{version}} in their descriptions. If a role is missing or its advertised version differs, ask the user to run `node scripts/codex.mjs install` from the matching ai-factory checkout and open a fresh session.

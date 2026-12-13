@@ -24,6 +24,30 @@ const relative = (file) => String(file).replace(/^.*?\/ai-factory-eval-[^/]+\//,
 const shellText = (command) => (Array.isArray(command) ? command.at(-1) : command);
 const ENCRYPTED = 'Codex stores the prompts and messages the main session sends to subagents encrypted, so their content is unknown. A subagent\'s first command shows what it read first.';
 
+const message = text => text == null || text === '[encrypted]' ? null : text;
+
+function roleOf(type, text) {
+  if (type != null && type !== 'default') return type;
+  return text?.match(/\bagents\/(ai-factory-(?:implementer|verifier))\.toml\b/)?.[1] ?? type;
+}
+
+function launches(parent, evidence) {
+  const subagents = [];
+  for (const r of parent) {
+    if (r.tool === 'spawn_agent') subagents.push({ task: r.task_name, type: r.agent_type, prompt: message(r.message) });
+    if (r.kind === 'started') {
+      const spawned = subagents.find(s => !s.child && r.childPath?.endsWith('/' + s.task)) ?? subagents.find(s => !s.child);
+      if (spawned) Object.assign(spawned, { child: r.child, model: r.model });
+    }
+  }
+  for (const s of subagents) {
+    s.firstCommand = shellText(evidence.find(r => r.id === s.child && r.command)?.command);
+    // Codex can encrypt the spawn message. The first command may still show the role file.
+    s.role = roleOf(s.type, s.prompt ?? s.firstCommand);
+  }
+  return subagents;
+}
+
 // The activity in the common shape, from the native records codexEvidence() saved. Without
 // them only the main thread's events are left, and subagent activity is unknown.
 export function codexActivityOf(evidence, events = []) {
@@ -31,24 +55,15 @@ export function codexActivityOf(evidence, events = []) {
     const done = items(events);
     return formatActivity({
       subagents: done.filter(i => i.type === 'collab_tool_call' && i.tool === 'spawn_agent')
-        .map(i => ({ role: i.agent_type, model: null, prompt: i.prompt ?? null })),
+        .map(i => ({ role: roleOf(i.agent_type, i.prompt), model: null, prompt: i.prompt ?? null })),
       mainWrote: done.filter(i => i.type === 'file_change').flatMap(i => i.changes.map(c => relative(c.path))),
       unknown: ['The local session records were not found, so what each subagent did is unknown.'],
     });
   }
-  const message = (text) => (text == null || text === '[encrypted]' ? null : text);
   const parent = evidence.filter(r => r.actor === 'parent');
-  const subagents = [];
-  for (const r of parent) {
-    if (r.tool === 'spawn_agent') subagents.push({ task: r.task_name, role: r.agent_type, prompt: message(r.message) });
-    if (r.kind === 'started') {
-      const spawned = subagents.find(s => !s.child && r.childPath?.endsWith('/' + s.task)) ?? subagents.find(s => !s.child);
-      if (spawned) Object.assign(spawned, { child: r.child, model: r.model });
-    }
-  }
+  const subagents = launches(parent, evidence);
   for (const s of subagents) {
     const own = evidence.filter(r => r.id === s.child);
-    s.firstCommand = shellText(own.find(r => r.command)?.command);
     s.wrote = [
       ...own.filter(r => r.changes).flatMap(r => Object.keys(r.changes).map(relative)),
       ...own.filter(r => r.command).flatMap(r => shellWriteTargets(shellText(r.command))),
@@ -105,7 +120,13 @@ export async function codexEvidence(home, cwd, thread) {
   const children = new Set();
   await collect(thread);
   for (const id of children) await collect(id);
-  return evidence.sort((a,b) => a.timestamp.localeCompare(b.timestamp));
+  const roles = new Map(launches(evidence.filter(r => r.actor === 'parent'), evidence)
+    .filter(s => s.child && s.role !== s.type).map(s => [s.child, s.role]));
+  for (const row of evidence) {
+    if (roles.has(row.id)) row.actor = roles.get(row.id);
+  }
+  return evidence.filter(r => !('report' in r) || r.actor === 'ai-factory-verifier')
+    .sort((a,b) => a.timestamp.localeCompare(b.timestamp));
 
   async function collect(id) {
     const file = files.find(f => f.endsWith('-' + id + '.jsonl'));
@@ -118,7 +139,7 @@ export async function codexEvidence(home, cwd, thread) {
     for (const {timestamp, payload: p} of rows) {
       const add = data => evidence.push({timestamp, id, actor, path: spawn?.agent_path, ...data});
       if (id === thread && p.type === 'task_started') add({turn: p.turn_id});
-      if (actor === 'ai-factory-verifier' && p.type === 'task_complete') add({report: p.last_agent_message});
+      if (id !== thread && p.type === 'task_complete') add({report: p.last_agent_message});
       if (p.type === 'function_call' && p.namespace === 'collaboration') {
         const {message, task_name, target, agent_type, fork_turns} = JSON.parse(p.arguments);
         add({tool: p.name, task_name, target, agent_type, fork_turns,
@@ -143,7 +164,7 @@ export default {
   defaults: { model: null, judgeModel: null, configs: 'with', permissionMode: 'approve-for-me' },
   // Codex reports no cost, and skill activation cannot be told from its events.
   measures: { cost: false, skillRead: false },
-  // The plugin, every skill and both agents are installed in the profile, not in the workdir.
+  // The plugin cache contains both the skills and the role files.
   installDirs: [],
   skillsDir: null,
 
@@ -167,21 +188,19 @@ export default {
     const plugins = JSON.parse(execFileSync('codex', ['plugin', 'list', '--marketplace', 'edezacas', '--json'],
       { encoding: 'utf8', timeout: 60000 }));
     if (!plugins.installed.some(p => p.pluginId === 'ai-factory@edezacas' && p.enabled && p.version === version)) {
-      throw new Error('Enable the matching ai-factory plugin with node scripts/codex.mjs install');
+      throw new Error('Enable the matching plugin with codex plugin add ai-factory@edezacas');
     }
     const installed = path.join(codexHome, 'plugins/cache/edezacas/ai-factory', version);
-    for (const file of [...(await readdir(path.join(pkg, 'skills'), { recursive: true, withFileTypes: true }))
-      .filter(entry => entry.isFile()).map(entry => path.relative(pkg, path.join(entry.parentPath, entry.name))),
-      'agents/ai-factory-implementer.toml','agents/ai-factory-verifier.toml']) {
-      const base = file.startsWith('agents/') ? codexHome : installed;
-      const actual = await readFile(path.join(base, file), 'utf8').catch(() => '');
-      if (actual.replace(/^# Installed by ai-factory\. SHA-256 [a-f0-9]+\n/, '') !== await readFile(path.join(pkg, file), 'utf8')) {
-        throw new Error('Install the matching package with node scripts/codex.mjs install: ' + file);
+    for (const entry of await readdir(pkg, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const file = path.relative(pkg, path.join(entry.parentPath, entry.name));
+      const actual = await readFile(path.join(installed, file)).catch(() => null);
+      if (!actual?.equals(await readFile(path.join(pkg, file)))) {
+        throw new Error('Installed plugin differs from packages/codex: ' + file);
       }
     }
   },
 
-  // The agents a case asks for are in the profile, checked by preflight.
   async prepare() {},
 
   async turn({ cwd, input, session, timeout, model }) {

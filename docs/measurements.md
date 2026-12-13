@@ -46,8 +46,13 @@ On 2026-12-13, Codex ran and judged delegate case 14 with plugin 0.19.0 and dele
 |---|---|---|---|---|---|
 | Original | 188 | 2/2 reviews (runs 1 and 3) | 0 | 1, 0, 1 | 10/12 |
 | Explicit `followup_task` and wait | 189 | 3/3 reviews | 0 | 1, 1, 1 | 12/12 |
+| Packaged role, no registered agents | 190 | 2/3 reviews (runs 2 and 3) | 1 (run 1) | 1, 1, 0 | 12/12 |
 
 Keep the original dispatch. In 188 run 2 the fixed reply answered a planning question before the first stage commit. The only spawn was the initial implementer. The run failed the case without exercising a correction. The pass rate ranges overlap and neither variant reproduced a replacement.
+
+Iteration 190 ran the same case on 2026-12-13 with plugin 0.19.1, delegate 0.17.0 and three parallel jobs (209 s total). Its judge scores overlap with 188. All four children first read the packaged implementer TOML successfully. Codex omitted `agent_type` and encrypted the spawn messages, so the adapter recorded unknown children. This run leaves explicit `agent_type: "default"` untested.
+
+The judge passed run 1 even though a new child made the correction. In runs 2 and 3 the original thread received the follow-up and edited both files. The judge failed run 3 because `shellWriteTargets` counted `order.ts` in the text of a `sed -i` command as a parent edit. The command only updated `PROGRESS.md`. The table retains the original scores.
 
 Integration observations on 2026-12-11, Codex CLI 0.177.1, plugin 0.18.0 and delegate 0.16.0. All repositories below were disposable.
 

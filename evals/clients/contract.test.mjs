@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { ADAPTER_KEYS, METRICS, formatActivity } from '../lib.mjs';
+import { ADAPTER_KEYS, METRICS, formatActivity, shellWriteTargets } from '../lib.mjs';
 
 const REPO = path.resolve(import.meta.dirname, '..', '..');
 const names = (await readdir(import.meta.dirname))
@@ -75,4 +75,10 @@ test('the common activity says what is unknown instead of leaving it out', () =>
   assert.match(text, /WROTE ITSELF \(subagents excluded\):\n- src\/b.ts\n\n/);
   assert.match(text, /- to stage-1: \(message not recorded\)/);
   assert.match(text, /WHAT THESE RECORDS CANNOT SHOW:\n- prompts are encrypted$/);
+});
+
+test('in-place edits count script targets but ignore paths in the editing expression', () => {
+  assert.deepEqual(shellWriteTargets("sed -i '/Stage 1/a Export from order.ts' docs/PROGRESS.md"), []);
+  assert.deepEqual(shellWriteTargets(`sed -i 's|old.ts|new.ts|g' "src/a.ts" src/b.ts`), ['src/a.ts', 'src/b.ts']);
+  assert.deepEqual(shellWriteTargets(`perl -i -pe "s/old.ts/new.ts/g" src/app.js`), ['src/app.js']);
 });

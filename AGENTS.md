@@ -15,7 +15,8 @@ node evals/run.mjs --only ask-me --cases 1 --runs 1  # smoke test; results in ev
 node evals/run.mjs --regrade --iteration N  # re-grade without re-running
 node --test evals/clients/                  # adapter contract
 node --test skills/productivity/delegate/evals/scripts.test.mjs
-node scripts/codex.mjs install              # before --client codex
+codex plugin marketplace add .              # once in a clean Codex eval profile
+codex plugin add ai-factory@edezacas        # before --client codex
 ```
 
 ## Structure
