@@ -1,0 +1,214 @@
+// Eval adapter for Codex CLI: runs the installed ai-factory plugin through `codex exec`
+// and reads its JSONL events and local session records. The runner calls only the
+// default export.
+import { execFileSync } from 'node:child_process';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { formatActivity, invoke, parseEvents, shellWriteTargets } from '../lib.mjs';
+
+const REPO = path.resolve(import.meta.dirname, '..', '..');
+const codexHome = process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
+
+export function codexArgs(model, thread) {
+  return ['exec', '--approve-for-me', '--json', ...(model ? ['--model', model] : []),
+    ...(thread ? ['resume', thread] : []), '-'];
+}
+
+function items(events) {
+  return events.filter(e => e.type === 'item.completed').map(e => e.item);
+}
+
+// Paths in the records are absolute, inside the run's temporary workdir.
+const relative = (file) => String(file).replace(/^.*?\/ai-factory-eval-[^/]+\//, '');
+const shellText = (command) => (Array.isArray(command) ? command.at(-1) : command);
+const ENCRYPTED = 'Codex stores the prompts and messages the main session sends to subagents encrypted, so their content is unknown. A subagent\'s first command shows what it read first.';
+
+// The activity in the common shape, from the native records codexEvidence() saved. Without
+// them only the main thread's events are left, and subagent activity is unknown.
+export function codexActivityOf(evidence, events = []) {
+  if (!evidence) {
+    const done = items(events);
+    return formatActivity({
+      subagents: done.filter(i => i.type === 'collab_tool_call' && i.tool === 'spawn_agent')
+        .map(i => ({ role: i.agent_type, model: null, prompt: i.prompt ?? null })),
+      mainWrote: done.filter(i => i.type === 'file_change').flatMap(i => i.changes.map(c => relative(c.path))),
+      unknown: ['The local session records were not found, so what each subagent did is unknown.'],
+    });
+  }
+  const message = (text) => (text == null || text === '[encrypted]' ? null : text);
+  const parent = evidence.filter(r => r.actor === 'parent');
+  const subagents = [];
+  for (const r of parent) {
+    if (r.tool === 'spawn_agent') subagents.push({ task: r.task_name, role: r.agent_type, prompt: message(r.message) });
+    if (r.kind === 'started') {
+      const spawned = subagents.find(s => !s.child && r.childPath?.endsWith('/' + s.task)) ?? subagents.find(s => !s.child);
+      if (spawned) Object.assign(spawned, { child: r.child, model: r.model });
+    }
+  }
+  for (const s of subagents) {
+    const own = evidence.filter(r => r.id === s.child);
+    s.firstCommand = shellText(own.find(r => r.command)?.command);
+    s.wrote = [
+      ...own.filter(r => r.changes).flatMap(r => Object.keys(r.changes).map(relative)),
+      ...own.filter(r => r.command).flatMap(r => shellWriteTargets(shellText(r.command))),
+    ];
+  }
+  const followups = parent.filter(r => r.tool === 'followup_task' || r.tool === 'send_message')
+    .map(r => ({ to: r.target, message: message(r.message) }));
+  const encrypted = [...subagents.map(s => s.prompt), ...followups.map(f => f.message)].some(m => m === null);
+  return formatActivity({
+    subagents,
+    mainWrote: [
+      ...parent.filter(r => r.changes).flatMap(r => Object.keys(r.changes).map(relative)),
+      ...parent.filter(r => r.command).flatMap(r => shellWriteTargets(shellText(r.command))),
+    ],
+    followups,
+    unknown: encrypted ? [ENCRYPTED] : [],
+  });
+}
+
+export function summarizeCodex(events) {
+  const turns = events.filter(e => e.type === 'turn.completed');
+  // Codex exec resume reports cumulative thread usage.
+  const usage = key => turns.at(-1)?.usage?.[key] ?? 0;
+  const input = usage('input_tokens');
+  const output = usage('output_tokens');
+  const cached = usage('cached_input_tokens');
+  const completed = items(events);
+  return {
+    text: completed.filter(i => i.type === 'agent_message').map(i => i.text).join('\n\n'),
+    metrics: {
+      client: 'codex', turns: turns.length, cost_usd: null, skill_read: null,
+      tool_calls: completed.filter(i => !['agent_message','reasoning','todo_list'].includes(i.type)).length,
+      input_tokens: input - cached, cache_read_tokens: cached, output_tokens: output,
+      total_tokens: input + output, cache_hit_rate: input ? cached / input : null,
+      run_error: events.find(e => e.type === 'turn.failed')?.error?.message ??
+        (!turns.length ? 'Missing turn.completed' : null),
+    },
+  };
+}
+
+export function codexThread(events, expected) {
+  const starts = events.filter(e => e.type === 'thread.started');
+  const id = starts[0]?.thread_id;
+  return starts.length === 1 && (!expected || expected === id) ? id : null;
+}
+
+// exec --json can omit native role names and child edits. Only extract tool
+// evidence from the exact rollout and its direct children in this fixture.
+export async function codexEvidence(home, cwd, thread) {
+  if (!thread) return [];
+  const root = path.join(home, 'sessions');
+  const files = await readdir(root, { recursive: true }).catch(() => []);
+  const evidence = [];
+  const children = new Set();
+  await collect(thread);
+  for (const id of children) await collect(id);
+  return evidence.sort((a,b) => a.timestamp.localeCompare(b.timestamp));
+
+  async function collect(id) {
+    const file = files.find(f => f.endsWith('-' + id + '.jsonl'));
+    if (!file) return;
+    const rows = (await readFile(path.join(root, file), 'utf8')).trim().split('\n').map(JSON.parse);
+    const meta = rows[0].payload;
+    const spawn = meta.source?.subagent?.thread_spawn;
+    if (meta.id !== id || meta.cwd !== cwd || (id !== thread && spawn?.parent_thread_id !== thread)) return;
+    const actor = id === thread ? 'parent' : meta.agent_role ?? 'unknown child';
+    for (const {timestamp, payload: p} of rows) {
+      const add = data => evidence.push({timestamp, id, actor, path: spawn?.agent_path, ...data});
+      if (id === thread && p.type === 'task_started') add({turn: p.turn_id});
+      if (actor === 'ai-factory-verifier' && p.type === 'task_complete') add({report: p.last_agent_message});
+      if (p.type === 'function_call' && p.namespace === 'collaboration') {
+        const {message, task_name, target, agent_type, fork_turns} = JSON.parse(p.arguments);
+        add({tool: p.name, task_name, target, agent_type, fork_turns,
+          message: message?.startsWith('gAAAA') ? '[encrypted]' : message});
+      }
+      if (p.type !== 'item_completed') continue;
+      const i = p.item;
+      if (i.type === 'SubAgentActivity' && id === thread) {
+        children.add(i.agent_thread_id);
+        add({kind: i.kind, child: i.agent_thread_id, childPath: i.agent_path, model: i.model});
+      }
+      if (i.type === 'FileChange') add({changes: i.changes, status: i.status});
+      if (i.type === 'CommandExecution') add({command: i.command, exit: i.exit_code});
+    }
+  }
+}
+
+export default {
+  name: 'codex',
+  package: 'codex',
+  // A null model is the profile's for the agent, and Codex's own default for the judge.
+  defaults: { model: null, judgeModel: null, configs: 'with', permissionMode: 'approve-for-me' },
+  // Codex reports no cost, and skill activation cannot be told from its events.
+  measures: { cost: false, skillRead: false },
+  // The plugin and its agents are installed in the profile, not in the workdir.
+  installDirs: [],
+
+  async preflight({ args, only, configs, alsoInstall, caseIds, regrade }) {
+    execFileSync('codex', ['--version'], { stdio: 'ignore', timeout: 15000 });
+    if (regrade) return;
+    if (only !== 'delegate' || configs.join(',') !== 'with' || alsoInstall.length ||
+        !caseIds?.length || caseIds.some(id => ![1,5,14,19].includes(id)) ||
+        ['--budget','--permission-mode','--cases'].some(flag => args.includes(flag))) {
+      throw new Error('Use --client codex --only delegate --id 1,5,14,19 --configs with (or a subset of IDs)');
+    }
+    const pkg = path.join(REPO, 'packages', 'codex');
+    const { version } = JSON.parse(await readFile(path.join(pkg, '.codex-plugin/plugin.json')));
+    const plugins = JSON.parse(execFileSync('codex', ['plugin', 'list', '--marketplace', 'edezacas', '--json'],
+      { encoding: 'utf8', timeout: 60000 }));
+    if (!plugins.installed.some(p => p.pluginId === 'ai-factory@edezacas' && p.enabled && p.version === version)) {
+      throw new Error('Enable the matching ai-factory plugin with node scripts/codex.mjs install');
+    }
+    const installed = path.join(codexHome, 'plugins/cache/edezacas/ai-factory', version);
+    for (const file of [...(await readdir(path.join(pkg, 'skills'), { recursive: true, withFileTypes: true }))
+      .filter(entry => entry.isFile()).map(entry => path.relative(pkg, path.join(entry.parentPath, entry.name))),
+      'agents/ai-factory-implementer.toml','agents/ai-factory-verifier.toml']) {
+      const base = file.startsWith('agents/') ? codexHome : installed;
+      const actual = await readFile(path.join(base, file), 'utf8').catch(() => '');
+      if (actual.replace(/^# Installed by ai-factory\. SHA-256 [a-f0-9]+\n/, '') !== await readFile(path.join(pkg, file), 'utf8')) {
+        throw new Error('Install the matching package with node scripts/codex.mjs install: ' + file);
+      }
+    }
+  },
+
+  // The agents come from the profile, where the installer put them.
+  fixture: (testCase) => ({ ...testCase, files: testCase.files.filter(f => !f.includes('/.claude/agents/')) }),
+
+  async prepare() {},
+
+  async turn({ cwd, input, session, timeout, model }) {
+    const prompt = session ? input : input.replace(/^\/delegate\b/, '$ai-factory:delegate');
+    const turn = await invoke('codex', codexArgs(model, session), { cwd, timeout, input: prompt });
+    const events = parseEvents(turn.stdout);
+    const thread = codexThread(events, session);
+    const failure = events.find(e => e.type === 'turn.failed')?.error?.message || turn.err?.message ||
+      summarizeCodex(events).metrics.run_error || (!thread && 'Missing or changed Codex thread id');
+    return { ...turn, session: thread, failure: failure || null };
+  },
+
+  // Codex sessions remain in the active profile.
+  async finish() {},
+
+  summarize: summarizeCodex,
+
+  // The session records hold what exec --json leaves out: subagents, their models and edits.
+  async afterRun({ stdout, workdir, dir }) {
+    const thread = parseEvents(stdout).find(e => e.type === 'thread.started')?.thread_id;
+    const evidence = await codexEvidence(codexHome, workdir, thread);
+    await writeFile(path.join(dir, 'native-tools.json'), JSON.stringify(evidence, null, 2) + '\n');
+  },
+
+  async activity(events, dir) {
+    const evidence = await readFile(path.join(dir, 'native-tools.json'), 'utf8').then(JSON.parse, () => null);
+    return events || evidence ? codexActivityOf(evidence, events ?? []) : null;
+  },
+
+  // Without the user's config, plugins or MCP servers, read-only, and not kept as a session.
+  async judge({ prompt, model, cwd, timeout }) {
+    const { stdout, stderr, timedOut } = await invoke('codex', ['exec', '--json', '--ephemeral', '--ignore-user-config',
+      '--sandbox', 'read-only', '--skip-git-repo-check', ...(model ? ['--model', model] : []), '-'], { cwd, timeout, input: prompt });
+    return { text: summarizeCodex(parseEvents(stdout)).text, cost: null, stderr, timedOut };
+  },
+};

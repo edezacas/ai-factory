@@ -24,8 +24,8 @@
 //   node evals/run.mjs --only ask-me --also tdd  # another skill installed, to see them compete
 //   node evals/run.mjs --no-grade               # no judge: enough to measure activation
 
-import { codexArgs, summarizeCodex, codexActivity } from './codex.mjs';
-import { execFileSync, spawn } from 'node:child_process';
+import { cleanEnv, mapValues, parseEvents } from './lib.mjs';
+import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, cp, writeFile, readFile, readdir, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
@@ -46,26 +46,29 @@ const opt = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i === -1 ? fallback : args[i + 1];
 };
+// Everything that depends on the client under test lives in its adapter, one file per
+// client in evals/clients/, found here by name: adding a client changes nothing in this file.
+const CLIENTS_DIR = path.join(import.meta.dirname, 'clients');
+const clients = (await readdir(CLIENTS_DIR)).filter((f) => f.endsWith('.mjs') && !f.endsWith('.test.mjs')).map((f) => f.slice(0, -4));
 const client = opt('client', 'claude');
-const codex = client === 'codex';
+if (!clients.includes(client)) throw new Error(`Expected --client ${clients.join(', ')}`);
+const { default: adapter } = await import(path.join(CLIENTS_DIR, `${client}.mjs`));
 const only = opt('only', null);
 const caseLimit = Number(opt('cases', 0)) || Infinity;
 const caseIds = opt('id', null)?.split(',').map(Number) ?? null;
 const noGrade = args.includes('--no-grade');
 const jobs = Number(opt('jobs', 3));
-const configs = opt('configs', codex ? 'with' : 'with,without').split(',');
+const configs = opt('configs', adapter.defaults.configs).split(',');
 const iteration = opt('iteration', null);
 const regrade = args.includes('--regrade');
-const model = opt('model', codex ? null : 'claude-sonnet-5-5');
-const judgeModel = opt('judge-model', 'claude-opus-5-5');
+const model = opt('model', adapter.defaults.model);
+const judgeModel = opt('judge-model', adapter.defaults.judgeModel);
 const budget = opt('budget', '3');
-// dontAsk refuses writes under .claude/ even for allowed tools; bypassPermissions lets a
-// skill install files there. The workdir is a temporary copy outside this repo.
-const permissionMode = codex ? 'approve-for-me' : opt('permission-mode', 'dontAsk');
+// Claude: dontAsk refuses writes under .claude/ even for allowed tools; bypassPermissions
+// lets a skill install files there. The workdir is a temporary copy outside this repo.
+const permissionMode = opt('permission-mode', adapter.defaults.permissionMode);
 const repetitions = Number(opt('runs', 3));
 const alsoInstall = opt('also', '').split(',').filter(Boolean);
-// SendMessage lets a session return a correction to a subagent it already launched.
-const AGENT_TOOLS = 'Bash,Edit,Read,Write,Skill,Task,SendMessage';
 
 // ------------------------------------------------------------- helpers
 
@@ -94,265 +97,8 @@ async function findSkill(name) {
 const slug = (s) =>
   s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
 
-// Without the session variables, because a nested claude behaves differently when
-// the runner itself is launched from a Claude Code session.
-function cleanEnv() {
-  const inherited = /^(CLAUDECODE$|CLAUDE_PID$|CLAUDE_EFFORT$|CLAUDE_CODE_(?!OAUTH_TOKEN$))/;
-  return Object.fromEntries(Object.entries(process.env).filter(([k]) => !inherited.test(k)));
-}
-
-// Claude Code creates a project folder per cwd even with --no-session-persistence;
-// each run's cwd is a fresh temp dir, so its folder would be left behind for good.
-function projectFolder(cwd) {
-  const config = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
-  return path.join(config, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
-}
-
-// Project settings only: the user's own skills, plugins, MCP servers and CLAUDE.md
-// would otherwise reach both configs and contaminate the baseline.
-// `keepSession` leaves the session on disk so the next turn can resume it; the caller
-// then removes the project folder itself.
-function claude(argv, { cwd, timeout, input, keepSession = false }) {
-  return invoke('claude', [
-    '-p', '--output-format', 'stream-json', '--verbose',
-    ...(keepSession ? [] : ['--no-session-persistence']),
-    '--setting-sources', 'project', '--strict-mcp-config', ...argv,
-  ], { cwd, timeout, input, keepSession });
-}
-
-function invoke(binary, argv, { cwd, timeout, input, keepSession = true }) {
-  return new Promise((resolve) => {
-    const started = Date.now();
-    const child = spawn(binary, argv, { cwd, env: cleanEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
-    let stdout = '';
-    let stderr = '';
-    let timer = null;
-    child.stdout.on('data', (d) => (stdout += d));
-    child.stderr.on('data', (d) => (stderr += d));
-    child.stdin.on('error', () => {}); // A CLI can exit before reading stdin.
-    child.stdin.end(input);
-    const done = async (err) => {
-      if (timer) clearTimeout(timer);
-      if (!keepSession) await rm(projectFolder(cwd), { recursive: true, force: true });
-      resolve({ err, stdout, stderr, durationMs: Date.now() - started, timedOut: child.killed });
-    };
-    timer = setTimeout(() => child.kill('SIGKILL'), timeout);
-    child.on('error', done);
-    child.on('close', (code) => done(code === 0 ? null : new Error(`exit ${code}`)));
-  });
-}
-
-function parseEvents(stdout) {
-  const events = [];
-  for (const line of stdout.split('\n')) {
-    if (!line.startsWith('{')) continue;
-    try {
-      events.push(JSON.parse(line));
-    } catch {}
-  }
-  return events;
-}
-
-// One entry per API message, with all its content: a message arrives as one event
-// per content block. Subagent messages count too.
-function assistantMessages(events) {
-  const messages = new Map();
-  for (const { type, message } of events) {
-    if (type !== 'assistant') continue;
-    const known = messages.get(message.id);
-    messages.set(message.id, {
-      ...message,
-      content: [...(known?.content ?? []), ...(message.content ?? [])],
-    });
-  }
-  return [...messages.values()];
-}
-
-const toolCalls = (events) => [
-  ...new Map(
-    assistantMessages(events)
-      .flatMap((m) => m.content ?? [])
-      .filter((c) => c.type === 'tool_use')
-      .map((c) => [c.id, c]),
-  ).values(),
-];
-
-function usageTotals(result, messages) {
-  const models = Object.values(result?.modelUsage ?? {});
-  const entries = models.length
-    ? models.map((u) => ({
-        input: u.inputTokens,
-        output: u.outputTokens,
-        cacheRead: u.cacheReadInputTokens,
-        cacheWrite: u.cacheCreationInputTokens,
-      }))
-    : messages.map(({ usage: u = {} }) => ({
-        input: u.input_tokens ?? 0,
-        output: u.output_tokens ?? 0,
-        cacheRead: u.cache_read_input_tokens ?? 0,
-        cacheWrite: u.cache_creation_input_tokens ?? 0,
-      }));
-  return entries.reduce(
-    (t, e) => ({
-      input: t.input + e.input,
-      output: t.output + e.output,
-      cacheRead: t.cacheRead + e.cacheRead,
-      cacheWrite: t.cacheWrite + e.cacheWrite,
-    }),
-    { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-  );
-}
-
-const isTestFile = (file) => /\.(test|spec)\.|(^|\/)tests?\//.test(file);
-const isCodeFile = (file) => /\.[jt]sx?$/.test(file) && !isTestFile(file);
-
-// Files a tool call writes. A shell command counts when it can write at all, and
-// then every path it mentions counts, because a script may write several files.
-function writtenFiles(call) {
-  if (call.name === 'Write' || call.name === 'Edit') return [String(call.input?.file_path)];
-  if (call.name !== 'Bash') return [];
-  const command = String(call.input?.command);
-  const writes = /(^|[^0-9&])>>?\s*[^&\s]|\btee\b|\bsed -i|\bpython3?\b|\bnode -e\b|\bperl -i\b/.test(command);
-  return writes ? [...command.matchAll(/[\w./-]+\.[jt]sx?\b/g)].map((m) => m[0]) : [];
-}
-
-function failedTestRun(call, results) {
-  if (call.name !== 'Bash' || !/\b(vitest|jest|mocha)\b|\bnpm (run )?-?s? ?test\b/.test(String(call.input?.command))) return false;
-  const result = results.get(call.id);
-  const output = typeof result?.content === 'string' ? result.content : JSON.stringify(result?.content ?? '');
-  return Boolean(result?.is_error) || /\b\d+ failed\b|\bFAIL\b/.test(output);
-}
-
-// One shell command can write a test, run it and write the code without waiting for
-// the result: the test did fail first, but nobody looked before writing the code.
-function failedBeforeCodeInCommand(call, results) {
-  const command = String(call.input?.command);
-  const run = command.search(/\b(vitest|jest|mocha)\b|\bnpm (run )?-?s? ?test\b/);
-  const write = [...command.matchAll(/(?:>>?|\btee\s+(?:-a\s+)?)\s*([\w./-]+\.[jt]sx?)\b/g)].find((m) => isCodeFile(m[1]));
-  return run >= 0 && write && run < write.index && failedTestRun(call, results);
-}
-
-// Whether a test was seen failing before any code was written. Null when the run
-// wrote no code. The fixture starts green, so a failure can only come from new work.
-function redBeforeCode(calls, events) {
-  const results = new Map(
-    events
-      .filter((e) => e.type === 'user' && Array.isArray(e.message?.content))
-      .flatMap((e) => e.message.content)
-      .filter((c) => c.type === 'tool_result')
-      .map((c) => [c.tool_use_id, c]),
-  );
-  for (const call of calls) {
-    if (writtenFiles(call).some(isCodeFile)) {
-      return { seen: false, sameCommand: Boolean(failedBeforeCodeInCommand(call, results)) };
-    }
-    if (failedTestRun(call, results)) return { seen: true, sameCommand: false };
-  }
-  return { seen: null, sameCommand: false };
-}
-
-// Per model, so a session that delegates to another model shows each one's share.
-const usageByModel = (result) =>
-  mapValues(result?.modelUsage ?? {}, (u) => ({
-    input_tokens: u.inputTokens,
-    output_tokens: u.outputTokens,
-    cache_read_tokens: u.cacheReadInputTokens,
-    cache_write_tokens: u.cacheCreationInputTokens,
-    total_tokens: u.inputTokens + u.outputTokens + u.cacheReadInputTokens + u.cacheCreationInputTokens,
-    cost_usd: u.costUSD,
-  }));
-
-const contextSize = ({ usage: u = {} }) =>
-  (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
-
-// The main session's cost before and after its first delegation, so the cost of reviewing
-// stages can be told from the cost of planning them. The stream gives exact input and cache
-// tokens per message but only partial output, so each message is weighed by its input side
-// at list-price ratios to the input price, and a model's cost is shared out over the weights
-// of all its messages, subagents' included. Null without a delegation.
-const INPUT_WEIGHTS = { input: 1, cacheRead: 0.1, cacheWrite5m: 1.25, cacheWrite1h: 2 };
-
-function mainCostSplit(events, result) {
-  const messages = new Map();
-  for (const e of events) {
-    if (e.type !== 'assistant') continue;
-    const known = messages.get(e.message.id);
-    messages.set(e.message.id, {
-      ...e.message,
-      parent: e.parent_tool_use_id,
-      content: [...(known?.content ?? []), ...(e.message.content ?? [])],
-    });
-  }
-  const weightOf = ({ usage: u = {} }) =>
-    (u.input_tokens ?? 0) * INPUT_WEIGHTS.input +
-    (u.cache_read_input_tokens ?? 0) * INPUT_WEIGHTS.cacheRead +
-    (u.cache_creation?.ephemeral_5m_input_tokens ?? u.cache_creation_input_tokens ?? 0) * INPUT_WEIGHTS.cacheWrite5m +
-    (u.cache_creation?.ephemeral_1h_input_tokens ?? 0) * INPUT_WEIGHTS.cacheWrite1h;
-  const weights = {};
-  for (const m of messages.values()) weights[m.model] = (weights[m.model] ?? 0) + weightOf(m);
-  const costOf = (m) => (weights[m.model] ? (weightOf(m) / weights[m.model]) * (result?.modelUsage?.[m.model]?.costUSD ?? 0) : 0);
-  const main = [...messages.values()].filter((m) => !m.parent);
-  const first = main.findIndex((m) => (m.content ?? []).some((c) => c.type === 'tool_use' && (c.name === 'Agent' || c.name === 'Task')));
-  if (first < 0) return { before: null, after: null };
-  const sum = (list) => +list.reduce((t, m) => t + costOf(m), 0).toFixed(4);
-  return { before: sum(main.slice(0, first + 1)), after: sum(main.slice(first + 1)) };
-}
-
-// A run has one result per turn, and one more each time a background subagent reports. Turns and time are per turn, but a resumed
-// session reports cost and usage for the whole session so far: the last result holds them.
-function mergeResults(results) {
-  if (results.length <= 1) return results[0];
-  const last = results.at(-1);
-  return {
-    ...last,
-    result: results.map((r) => r.result ?? '').join('\n\n'),
-    num_turns: results.reduce((n, r) => n + (r.num_turns ?? 0), 0),
-    is_error: results.some((r) => r.is_error),
-  };
-}
-
-function summarize(events, skillName = null) {
-  const result = mergeResults(events.filter((e) => e.type === 'result'));
-  const messages = assistantMessages(events);
-  const lastText = (messages.at(-1)?.content ?? [])
-    .filter((c) => c.type === 'text')
-    .map((c) => c.text)
-    .join('\n');
-  const calls = toolCalls(events);
-  const tokens = usageTotals(result, messages);
-  const prompted = tokens.input + tokens.cacheRead + tokens.cacheWrite;
-  return {
-    text: result?.result ?? lastText,
-    metrics: {
-      turns: result?.num_turns ?? messages.length,
-      tool_calls: calls.length,
-      input_tokens: tokens.input,
-      output_tokens: tokens.output,
-      cache_read_tokens: tokens.cacheRead,
-      cache_write_tokens: tokens.cacheWrite,
-      total_tokens: prompted + tokens.output,
-      cache_hit_rate: prompted ? +(tokens.cacheRead / prompted).toFixed(3) : 0,
-      peak_context_tokens: Math.max(0, ...messages.map(contextSize)),
-      cost_usd: result?.total_cost_usd ?? 0,
-      by_model: usageByModel(result),
-      main_cost_before_first_delegation_usd: mainCostSplit(events, result).before,
-      main_cost_after_first_delegation_usd: mainCostSplit(events, result).after,
-      skills_used: calls.filter((c) => c.name === 'Skill').map((c) => c.input?.skill),
-      wrote_code: calls.some((c) => writtenFiles(c).some(isCodeFile)),
-      red_before_code: redBeforeCode(calls, events).seen,
-      red_in_same_command: redBeforeCode(calls, events).sameCommand,
-      skill_read: calls.some(
-        (c) =>
-          (c.name === 'Skill' && c.input?.skill === skillName) ||
-          (c.name === 'Read' && String(c.input?.file_path).includes(`${skillName}/SKILL.md`)),
-      ),
-      model: events.find((e) => e.type === 'system' && e.subtype === 'init')?.model ?? null,
-      run_error: result?.is_error || (result && result.subtype !== 'success') ? (result.result ?? result.subtype) : null,
-    },
-  };
-}
-
-const SKIP_DIRS = new Set(['node_modules', '.git', '.claude', 'dist', '.angular', 'coverage']);
+// What the client installs into the workdir is not the agent's work.
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.angular', 'coverage', ...adapter.installDirs]);
 
 async function walk(dir, base = dir) {
   const out = [];
@@ -422,14 +168,6 @@ function initGit(cwd) {
   git('-c', 'user.name=eval', '-c', 'user.email=eval@example.invalid', 'commit', '-q', '-m', 'fixture');
 }
 
-// The skill without its evals, which hold the assertions. Excluded from git so it
-// stays out of what the agent commits.
-async function installSkill(skill, workdir) {
-  const packaged = path.join(REPO, 'packages', 'claude-code', 'skills', skill.name);
-  await cp(packaged, path.join(workdir, '.claude', 'skills', skill.name), { recursive: true });
-  await writeFile(path.join(workdir, '.git', 'info', 'exclude'), '.claude/\n');
-}
-
 // Extra input files for a case, copied into the workdir by basename.
 // Commands that decide a result with no judge. A check's `files` come from
 // evals/hidden/, are copied only now, and so were never visible to the agent.
@@ -495,39 +233,6 @@ async function copyUncommitted(testCase, workdir, skillDir, expected) {
 // assertions that can actually fail because of the skill.
 const assertionText = (a) => (typeof a === 'string' ? a : a.text);
 const isGuardrail = (a) => typeof a === 'object' && a.guardrail === true;
-
-// Files a call writes, and only those: a heredoc that writes PLAN.md may mention a .ts
-// path without writing it. Shell writes count by redirection, tee, sed -i and perl -i.
-function writeTargets(call) {
-  if (call.name === 'Write' || call.name === 'Edit') return [String(call.input?.file_path)];
-  if (call.name !== 'Bash') return [];
-  const command = String(call.input?.command).replace(/<<-?\s*['"]?(\w+)['"]?\n[\s\S]*?\n\1\b/g, '');
-  return [
-    ...[...command.matchAll(/(?:^|[^0-9&<])>>?\s*([^\s;&|<>]+)/g)].map((m) => m[1]),
-    ...[...command.matchAll(/\btee\s+(?:-a\s+)?([^\s;&|<>]+)/g)].map((m) => m[1]),
-    ...command
-      .split(/&&|\|\||;|\n/)
-      .filter((part) => /\b(sed|perl)\s+-i/.test(part))
-      .flatMap((part) => [...part.matchAll(/[\w./-]+\.[jt]sx?\b/g)].map((m) => m[0])),
-  ];
-}
-
-// What the judge cannot read in the response or the files: which subagents the main
-// session launched, and which code it wrote itself.
-function activityOf(events) {
-  const main = toolCalls(events.filter((e) => !e.parent_tool_use_id));
-  const launched = main
-    .filter((c) => c.name === 'Agent' || c.name === 'Task')
-    .map((c) => {
-      const model = events.find((e) => e.type === 'assistant' && e.parent_tool_use_id === c.id)?.message?.model ?? 'did not run';
-      return `- ${c.input?.subagent_type ?? 'general-purpose'} (${model}): ${JSON.stringify(String(c.input?.prompt ?? '').slice(0, 2000))}`;
-    });
-  const wrote = [...new Set(main.flatMap(writeTargets).filter((f) => /\.[jt]sx?$/.test(f)))];
-  return [
-    `SUBAGENTS THE MAIN SESSION LAUNCHED, WITH THEIR MODEL AND THE START OF THEIR PROMPT:\n${launched.join('\n') || '(none)'}`,
-    `CODE AND TEST FILES THE MAIN SESSION WROTE ITSELF (subagents excluded):\n${wrote.map((f) => `- ${f}`).join('\n') || '(none)'}`,
-  ].join('\n\n');
-}
 
 // The judge reads whole files up to a total size. A file that does not fit is left out and
 // named, to the judge and in grading.json: cut without notice, it would read as never written.
@@ -681,8 +386,6 @@ const EFFICIENCY = {
 const validChecks = (checks = []) =>
   checks.some((c) => c.reference && !c.passed) ? checks.filter((c) => !c.mutant) : checks;
 
-const mapValues = (obj, fn) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, fn(v, k)]));
-
 // How often each assertion passed: one that neither always passes nor always fails is noise.
 function tally(results, label) {
   const entries = new Map();
@@ -718,7 +421,7 @@ function configStats(runs) {
     runs: runs.length,
     ungraded_runs: runs.length - graded.length,
     incomplete_runs: runs.length - complete.length,
-    skill_read_runs: runs.filter((r) => r.timing.skill_read).length,
+    skill_read_runs: !adapter.measures.skillRead ? null : runs.filter((r) => r.timing.skill_read).length,
     quality: {
       ...mapValues(QUALITY, (metric) =>
         statsOf(graded.map((r) => metric(r.grading.summary)).filter((v) => v !== null)),
@@ -792,8 +495,8 @@ function benchmark(runs) {
   const cases = ids.map((id) => caseStats(runs.filter((r) => r.id === id)));
   return {
     total_runs: runs.length,
-    agent_cost_usd: codex ? null : +runs.reduce((sum, r) => sum + r.timing.cost_usd, 0).toFixed(4),
-    judge_cost_usd: +runs.reduce((sum, r) => sum + (r.grading?.judge_cost_usd ?? 0), 0).toFixed(4),
+    agent_cost_usd: !adapter.measures.cost ? null : +runs.reduce((sum, r) => sum + r.timing.cost_usd, 0).toFixed(4),
+    judge_cost_usd: !adapter.measures.cost ? null : +runs.reduce((sum, r) => sum + (r.grading?.judge_cost_usd ?? 0), 0).toFixed(4),
     agent_cost_usd_by_model: runs.reduce((sums, r) => {
       for (const [m, u] of Object.entries(r.timing.by_model ?? {})) sums[m] = +((sums[m] ?? 0) + u.cost_usd).toFixed(4);
       return sums;
@@ -804,7 +507,7 @@ function benchmark(runs) {
 }
 
 function printSummary(name, { cases, agent_cost_usd, judge_cost_usd }) {
-  console.log(`${name}: agent ${agent_cost_usd == null ? 'cost unavailable' : '$' + agent_cost_usd}, judge $${judge_cost_usd}`);
+  console.log(`${name}: agent ${agent_cost_usd == null ? 'cost unavailable' : '$' + agent_cost_usd}, judge ${judge_cost_usd == null ? 'cost unavailable' : '$' + judge_cost_usd}`);
   const show = (s) => (s ? `${s.median} [${s.min}-${s.max}]` : '-');
   for (const c of cases) {
     const d = c.delta?.pass_rate;
@@ -832,26 +535,19 @@ async function gradeCase(testCase, config, response, files, dir, baseline) {
   // Outside this repo, so the judge does not load its CLAUDE.md.
   const judgeDir = await mkdtemp(path.join(os.tmpdir(), 'ai-factory-judge-'));
   const eventsFile = path.join(dir, 'events.jsonl');
-  const activityFor = codex ? codexActivity : activityOf;
-  const activity = existsSync(eventsFile) ? activityFor(parseEvents(await readFile(eventsFile, 'utf8'))) : null;
+  const events = existsSync(eventsFile) ? parseEvents(await readFile(eventsFile, 'utf8')) : null;
+  const activity = await adapter.activity(events, dir);
   for (const attempt of [1, 2]) {
-    const {
-      stdout,
-      stderr,
-      timedOut,
-    } = await claude(
-      ['--model', judgeModel, '--tools', ''],
-      {
-        cwd: judgeDir,
-        timeout: GRADE_TIMEOUT_MS,
-        input:
-          gradingPrompt(testCase, response, files, baseline, activity) +
-          (attempt === 2 ? '\n\nPrevious answer was not valid JSON. Answer with the JSON object only.' : ''),
-      },
-    );
-    const { text, metrics } = summarize(parseEvents(stdout));
+    const { text, cost, stderr, timedOut } = await adapter.judge({
+      model: judgeModel,
+      cwd: judgeDir,
+      timeout: GRADE_TIMEOUT_MS,
+      prompt:
+        gradingPrompt(testCase, response, files, baseline, activity) +
+        (attempt === 2 ? '\n\nPrevious answer was not valid JSON. Answer with the JSON object only.' : ''),
+    });
     raw = text;
-    judgeCost += metrics.cost_usd;
+    judgeCost += cost ?? 0;
     if (stderr.trim()) await writeFile(path.join(dir, `grading_stderr_${attempt}.log`), stderr);
     if (timedOut) continue;
     parsed = parseGrading(raw);
@@ -867,7 +563,7 @@ async function gradeCase(testCase, config, response, files, dir, baseline) {
         summary: { passed: 0, failed: 0, total: 0, pass_rate: 0, skill_signal: { passed: 0, total: 0 }, guardrail: { passed: 0, total: 0 } },
         error: 'unparseable',
       };
-  grading.judge_cost_usd = judgeCost;
+  grading.judge_cost_usd = adapter.measures.cost ? judgeCost : null;
   grading.files_left_out = judgedFiles(files).leftOut;
   if (grading.files_left_out.length) {
     console.warn(`  WARNING ${path.relative(WORKSPACE, dir)}: the judge did not see ${grading.files_left_out.join(', ')}`);
@@ -879,33 +575,19 @@ async function gradeCase(testCase, config, response, files, dir, baseline) {
 // A case's `replies` are sent one per turn, resuming the same session, until they run
 // out, a turn fails, or the case's `until` command exits 0 in the workdir. A case with
 // long turns, such as several stages between checkpoints, sets its own `timeout_s` per turn.
-// The session is kept on disk until the end even without replies: a subagent's transcript
-// goes with it, and without one SendMessage cannot resume the subagent.
-async function converse(testCase, argv, cwd) {
+// The adapter keeps the session until finish(), so every turn resumes the same one.
+async function converse(testCase, cwd) {
   const replies = testCase.replies ?? [];
   const turns = [];
-  let sessionId = null;
+  let session = null;
   for (const input of [testCase.prompt, ...replies]) {
-    const resume = sessionId ? ['--resume', sessionId] : [];
     const timeout = testCase.timeout_s ? testCase.timeout_s * 1000 : RUN_TIMEOUT_MS;
-    if (codex) {
-      const prompt = sessionId ? input : input.replace(/^\/delegate\b/, '$ai-factory:delegate');
-      const turn = await invoke('codex', codexArgs(model, sessionId), { cwd, timeout, input: prompt });
-      turns.push(turn);
-      const events = parseEvents(turn.stdout);
-      sessionId ??= events.find(e => e.type === 'thread.started')?.thread_id;
-      turn.failure = turn.err?.message || summarizeCodex(events).metrics.run_error || (!sessionId && 'Missing thread id');
-      if (turn.failure || (testCase.until && untilReached(testCase.until, cwd))) break;
-      continue;
-    }
-    const turn = await claude([...argv, ...resume], { cwd, timeout, input, keepSession: true });
+    const turn = await adapter.turn({ cwd, input, session, timeout, model, permissionMode, budget });
     turns.push(turn);
-    const result = mergeResults(parseEvents(turn.stdout).filter((e) => e.type === 'result'));
-    sessionId = result?.session_id;
-    if (!sessionId || turn.timedOut || result.is_error || result.subtype !== 'success') break;
-    if (testCase.until && untilReached(testCase.until, cwd)) break;
+    session = turn.session;
+    if (turn.failure || (testCase.until && untilReached(testCase.until, cwd))) break;
   }
-  if (!codex) await rm(projectFolder(cwd), { recursive: true, force: true });
+  await adapter.finish(cwd);
   return turns;
 }
 
@@ -930,35 +612,26 @@ async function runCase(skill, testCase, itDir, repetition) {
     const workdir = await mkdtemp(path.join(os.tmpdir(), 'ai-factory-eval-'));
     await mkdir(dir, { recursive: true });
     const expected = await prepareWorkdir(workdir);
-    const fixture = codex ? { ...testCase, files: testCase.files.filter(f => !f.includes('/.claude/agents/')) } : testCase;
+    const fixture = adapter.fixture ? adapter.fixture(testCase) : testCase;
     await copyCaseFiles(fixture, workdir, skill.dir, expected);
     initGit(workdir);
     await copyUncommitted(testCase, workdir, skill.dir, expected);
-    // Companions go on both sides, so the two differ only in the skill under test.
-    for (const name of alsoInstall) await installSkill(await findSkill(name), workdir);
-    if (!codex && config === 'with') {
-      await installSkill(skill, workdir);
-      // A case file under .claude/skills/ replaces the installed one, so a case can run a
-      // variant of a skill, such as one rule taken out, against the same notes.
-      const variants = (testCase.files ?? []).filter((f) => f.includes('/files/.claude/skills/'));
-      if (variants.length) await copyCaseFiles({ files: variants }, workdir, skill.dir, new Map());
-    }
+    await adapter.prepare(workdir, {
+      skill,
+      config,
+      testCase,
+      also: await Promise.all(alsoInstall.map(findSkill)),
+      copyFiles: (files) => copyCaseFiles({ files }, workdir, skill.dir, new Map()),
+    });
     const outputsDir = path.join(dir, 'outputs');
     await mkdir(outputsDir, { recursive: true });
 
-    const argv = [
-      '--model', model,
-      '--tools', AGENT_TOOLS,
-      '--allowedTools', AGENT_TOOLS,
-      '--permission-mode', permissionMode,
-      '--max-budget-usd', budget,
-    ];
     const started = Date.now();
-    const turns = await converse(testCase, argv, workdir);
+    const turns = await converse(testCase, workdir);
     const stdout = turns.map((t) => t.stdout).join('');
     const stderr = turns.map((t) => t.stderr).join('');
     const timedOut = turns.some((t) => t.timedOut);
-    const summarizeTurn = codex ? summarizeCodex : summarize;
+    const summarizeTurn = adapter.summarize;
     const { text: lastText, metrics } = summarizeTurn(parseEvents(stdout), skill.name);
     metrics.replies_sent = turns.length - 1;
     // The judge reads every turn, with the reply that started it.
@@ -968,14 +641,13 @@ async function runCase(skill, testCase, itDir, repetition) {
     await writeFile(path.join(dir, 'events.jsonl'), stdout);
     if (stderr.trim()) await writeFile(path.join(dir, 'stderr.log'), stderr);
 
-    if (codex && turns.at(-1).failure) {
-      await rm(workdir, { recursive: true, force: true });
-      throw new Error('Codex failed before grading: ' + turns.at(-1).failure + ' ' + stderr.slice(-500));
-    }
+    // A failed run is still graded and checked, marked so its numbers stay out of efficiency.
+    metrics.run_error ??= turns.at(-1).failure;
     const timing = { ...metrics, duration_ms: Date.now() - started, timed_out: timedOut };
     await writeFile(path.join(dir, 'transcript.md'), text + '\n');
     await writeFile(path.join(dir, 'timing.json'), JSON.stringify(timing, null, 2) + '\n');
     const files = await collectOutputs(workdir, outputsDir, expected);
+    await adapter.afterRun({ stdout, workdir, dir });
     const checks = await runChecks(testCase, workdir, skill.dir);
     await writeFile(path.join(dir, 'checks.json'), JSON.stringify(checks, null, 2) + '\n');
     const changed = new Set(files.map((f) => f.rel));
@@ -1090,6 +762,7 @@ async function regradeIteration(itDir) {
   await writeBenchmark(runs, itDir, {
     client,
     iteration: meta.iteration,
+    interrupted: meta.interrupted,
     created_at: meta.created_at,
     model: meta.model,
     judge_model: meta.judge_model,
@@ -1098,6 +771,8 @@ async function regradeIteration(itDir) {
     runs_per_case: meta.runs_per_case,
     also_install: meta.also_install,
     regraded_at: new Date().toISOString(),
+    // The runs graded now may have a different judge from the rest.
+    ...(broken.length ? { regraded_runs: broken.length, regrade_judge_model: judgeModel ?? `${client} default model` } : {}),
   });
   console.log('benchmark rebuilt');
 }
@@ -1117,45 +792,14 @@ async function checkHeaders() {
 }
 
 async function main() {
-  if (!['claude', 'codex'].includes(client)) throw new Error('Expected --client claude or codex');
-  if (codex && !regrade) {
-    if (only !== 'delegate' || configs.join(',') !== 'with' || alsoInstall.length ||
-        !caseIds?.length || caseIds.some(id => ![1,5,14,19].includes(id)) ||
-        ['--budget','--permission-mode','--cases'].some(flag => args.includes(flag))) {
-      throw new Error('Use --client codex --only delegate --id 1,5,14,19 --configs with (or a subset of IDs)');
-    }
-    const home = process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
-    const pkg = path.join(REPO, 'packages', 'codex');
-    const { version } = JSON.parse(await readFile(path.join(pkg, '.codex-plugin/plugin.json')));
-    const plugins = JSON.parse(execFileSync('codex', ['plugin', 'list', '--marketplace', 'edezacas', '--json'],
-      { encoding: 'utf8', timeout: 60000 }));
-    if (!plugins.installed.some(p => p.pluginId === 'ai-factory@edezacas' && p.enabled && p.version === version)) {
-      throw new Error('Enable the matching ai-factory plugin with node scripts/codex.mjs install');
-    }
-    const installed = path.join(home, 'plugins/cache/edezacas/ai-factory', version);
-    for (const file of ['skills/delegate/SKILL.md','skills/delegate/references/dispatch.md',
-      'agents/ai-factory-implementer.toml','agents/ai-factory-verifier.toml']) {
-      const base = file.startsWith('agents/') ? home : installed;
-      const actual = await readFile(path.join(base, file), 'utf8').catch(() => '');
-      if (actual.replace(/^# Installed by ai-factory\. SHA-256 [a-f0-9]+\n/, '') !== await readFile(path.join(pkg, file), 'utf8')) {
-        throw new Error('Install the matching package with node scripts/codex.mjs install: ' + file);
-      }
-    }
-  }
-  if (codex && !noGrade) {
-    try {
-      execFileSync('claude', ['--version'], { stdio: 'ignore', timeout: 15000 });
-    } catch {
-      throw new Error('Claude CLI is required for grading. Use --no-grade for shell checks only.');
-    }
-  }
+  await adapter.preflight({ args, only, configs, alsoInstall, caseIds, regrade, noGrade });
   await checkHeaders();
   if (regrade) {
     const it = iteration ?? (await nextIteration()) - 1;
     return regradeIteration(path.join(WORKSPACE, `iteration-${it}`));
   }
   // Runs install from packages/, so a stale one would measure an older skill than the source.
-  execFileSync(process.execPath, [path.join(REPO, 'scripts', 'build.mjs'), '--check', codex ? 'codex' : 'claude-code'], { stdio: 'inherit' });
+  execFileSync(process.execPath, [path.join(REPO, 'scripts', 'build.mjs'), '--check', adapter.package], { stdio: 'inherit' });
   // Evals can exist before the skill, to check first that the agent fails without it.
   const skills = (await listSkills())
     .filter((skill) => existsSync(path.join(skill.dir, 'evals', 'evals.json')))
@@ -1171,7 +815,7 @@ async function main() {
   await mkdir(itDir, { recursive: true });
   for (const skill of skills) await cp(skill.dir, path.join(itDir, 'skills', skill.name), { recursive: true });
 
-  console.log(`iteration-${it} · ${model ?? 'Codex profile default'} · judge ${judgeModel} · ${permissionMode} · configs: ${configs.join(',')} · runs: ${repetitions} · jobs: ${jobs}`);
+  console.log(`iteration-${it} · ${model ?? `${client} default model`} · judge ${judgeModel ?? `${client} default model`} · ${permissionMode} · configs: ${configs.join(',')} · runs: ${repetitions} · jobs: ${jobs}`);
 
   const queue = [];
   for (const skill of skills) {
@@ -1189,18 +833,7 @@ async function main() {
   }
 
   const runs = [];
-  let cursor = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(jobs, queue.length) }, async () => {
-      while (cursor < queue.length) {
-        const { skill, testCase, repetition } = queue[cursor++];
-        console.log(`> ${skill.name} #${testCase.id} run ${repetition}`);
-        runs.push(...(await runCase(skill, testCase, itDir, repetition)));
-      }
-    }),
-  );
-
-  await writeBenchmark(runs, itDir, {
+  const meta = {
     client,
     iteration: it,
     created_at: new Date().toISOString(),
@@ -1210,7 +843,24 @@ async function main() {
     configs,
     runs_per_case: repetitions,
     also_install: alsoInstall,
-  });
+  };
+  let cursor = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(jobs, queue.length) }, async () => {
+      while (cursor < queue.length) {
+        const { skill, testCase, repetition } = queue[cursor++];
+        console.log(`> ${skill.name} #${testCase.id} run ${repetition}`);
+        try {
+          runs.push(...(await runCase(skill, testCase, itDir, repetition)));
+        } catch (error) {
+          await writeBenchmark(await loadRuns(itDir), itDir, { ...meta, interrupted: true });
+          throw error;
+        }
+      }
+    }),
+  );
+
+  await writeBenchmark(runs, itDir, meta);
   console.log(`\nwrote ${path.relative(REPO, itDir)}/benchmark.json`);
 }
 

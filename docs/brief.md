@@ -121,7 +121,8 @@ Confirmed in its docs, except the last two items.
 
 ## Clients and packages
 
-- Adding a client takes its adapter in `clients/`, its distribution entry and its tests. If it needs a change in `delegate`, a role or a script, a client dependency is in the wrong place.
+- Adding a client takes its adapter in `clients/`, its distribution entry, its eval adapter in `evals/clients/` and its tests. If it needs a change in `delegate`, a role, a script, an eval case or the eval runner, a client dependency is in the wrong place.
+- Each client runs its evals whole, judge included, so a result compares only with runs of the same client. A judge from another client would make clients comparable, but every run would then depend on two clients.
 - Claude's model aliases and tool names stay in its adapter, so no other client has to interpret them. Writing the agents in Claude's format and translating from it was rejected for that reason.
 - Generating a valid agent file and having the client register it are two different things. Codex finds agents in `.codex/agents/` and `~/.codex/agents/`, and a TOML inside a plugin is not known to register. So `scripts/codex.mjs` installs the plugin and copies the agents to the profile, both from the same release. A checksum in each copy tells the installer which files are its own, and it never overwrites or removes another.
 - The Codex agents carry the text of their required skills, which avoids a lookup at run time. A required skill that gains files of its own needs another way.

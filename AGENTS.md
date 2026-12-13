@@ -26,10 +26,10 @@ Use a signed-in Codex CLI profile with the matching package enabled. The runner 
 ```bash
 node scripts/codex.mjs install
 node evals/run.mjs --client codex --only delegate --id 1,5,14,19 --configs with --runs 3 --jobs 1
-node --test evals/codex.test.mjs
+node --test evals/clients/
 ```
 
-Select any subset with --id. These cases measure the installed kit and its native agents. Claude remains the judge. Use --no-grade for shell checks only. Codex JSONL reports main-thread activity, which may omit child details. Cost and skill activation are unknown. Each turn resumes the same thread and is subject to the case timeout. Codex sessions remain in the active profile.
+Select any subset with --id. These cases measure the installed kit and its native agents. Codex is also the judge, run without the user's config and read-only, with Codex's default model unless given --judge-model, so its results compare only with other Codex runs. Use --no-grade for shell checks only. Codex JSONL reports main-thread activity, so the runner also saves native-tools.json from the matching local session and its direct children, and builds the judge's activity from it: each worker, its first command and the files it wrote. Codex stores the prompts sent to workers encrypted, and the judge is told so. Cost and skill activation are unknown. Each turn resumes the same thread and is subject to the case timeout. Codex sessions remain in the active profile.
 
 ## Structure
 ```
@@ -43,6 +43,7 @@ packages/<client>/               # generated release tree; edit its inputs and r
 agents/<agent>.md                # compatibility links to the generated Claude agents
 evals/fixtures/acme-app/         # the project every run starts from, with code and passing tests
 evals/run.mjs                    # runner, started from edezacas/agent-skills and Claude by default, Codex for selected delegate cases
+evals/clients/<client>.mjs       # everything that depends on the client under test, judge included; the contract is in evals/lib.mjs and contract.test.mjs checks every adapter
 docs/brief.md                    # what is being built and why, the phases and their stop criteria
 docs/measurements.md             # every measured result, the baseline for the next change; add a row when a measurement decides something
 PLAN.md                          # only what is left to do, and the condition each later idea waits for; delete an item when it is done
