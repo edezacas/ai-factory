@@ -47,12 +47,33 @@ On 2026-12-13, Codex ran and judged delegate case 14 with plugin 0.19.0 and dele
 | Original | 188 | 2/2 reviews (runs 1 and 3) | 0 | 1, 0, 1 | 10/12 |
 | Explicit `followup_task` and wait | 189 | 3/3 reviews | 0 | 1, 1, 1 | 12/12 |
 | Packaged role, no registered agents | 190 | 2/3 reviews (runs 2 and 3) | 1 (run 1) | 1, 1, 0 | 12/12 |
+| Packaged role, Sol requested | 191 | 3/3 reviews | 0 | 1, 1, 0 | 12/12 |
+| Packaged role, inherited model and low effort | 192 | 3/3 reviews | 0 | 1, 0, 1 | 12/12 |
 
 Keep the original dispatch. In 188 run 2 the fixed reply answered a planning question before the first stage commit. The only spawn was the initial implementer. The run failed the case without exercising a correction. The pass rate ranges overlap and neither variant reproduced a replacement.
 
 Iteration 190 ran the same case on 2026-12-13 with plugin 0.19.1, delegate 0.17.0 and three parallel jobs (209 s total). Its judge scores overlap with 188. All four children first read the packaged implementer TOML successfully. Codex omitted `agent_type` and encrypted the spawn messages, so the adapter recorded unknown children. This run leaves explicit `agent_type: "default"` untested.
 
 The judge passed run 1 even though a new child made the correction. In runs 2 and 3 the original thread received the follow-up and edited both files. The judge failed run 3 because `shellWriteTargets` counted `order.ts` in the text of a `sed -i` command as a parent edit. The command only updated `PROGRESS.md`. The table retains the original scores.
+
+Iteration 191 ran case 14 on 2026-12-13 with local plugin 0.21.0, three parallel jobs and Astra as the parent (218 s total). Runs 2 and 3 spawned Sol with medium reasoning. Run 1 omitted `model` and inherited Astra. All three corrections went to the original thread, which edited the test and source. The judge failed run 3 because the summary omitted the timing and content of the encrypted follow-up.
+
+Median run time rose from 188.2 s in 190 to 203.2 s in 191. Median parent tokens went from 452,202 to 523,803 and median implementer tokens from 184,715 to 227,011 (cached input included, child totals summed per run from session records). The ranges overlap for all three metrics. The mixed models and changes to judge evidence preclude attributing the differences to Sol. Check the actual child model before comparing performance.
+
+Iteration 192 ran case 14 on 2026-12-13 with the revised local 0.21.0 package and three parallel jobs (222 s total). All three parents used Astra medium and all three implementers inherited Astra with low effort. The judge failed run 2 because the encrypted follow-up hid the timing and content from its summary. The original child edited the test and source after the follow-up in all three session logs.
+
+Keep the inherited model and low effort for further testing. Compared with 190, median implementer tokens fell 13.6% from 184,715 to 159,604 including cached input. The ranges separated (182,187–194,222 vs 144,138–164,874). Excluding cached input, the ranges overlapped (12,590–19,595 vs 9,460–27,018). Parent token counts and run times also overlapped. This case establishes no cost or speed advantage.
+
+On 2026-12-13, delegate case 8 ran with local plugin 0.21.0 and three parallel jobs (176 s total). All three Astra medium parents launched Astra low implementers. Each suite passed on the reference and caught all five seeded errors in the discount threshold, unit count, rounding and eligibility. Keep low effort for this task. There is no Codex medium-effort comparison for case 8.
+
+| Case | Iteration | Judge | Checks | Mutants caught | Median run time |
+|---|---|---|---|---|---|
+| 8, bulk discount | 193 | 3/3 | 24/24 | 15/15 | 140.6 s |
+| 1, order management | 194 | 21/27 | 66/72 | 33/36 | 490.5 s |
+
+Iteration 194 ran on 2026-12-13 with the same package and three parallel jobs (577 s total). All three Astra medium parents paused at the planned checkpoints after stages 1, 3 and 4. Each of the 12 stages had a fresh Astra low implementer. All 12 read the role TOML first and the matching task file second. The judge could not verify the encrypted launch prompts in any run. It also flagged missing concrete criteria in runs 2 and 3 and incomplete decision attribution in run 2. Scores were 8/9, 6/9 and 7/9.
+
+All three implementations passed the hidden tests. Each run failed the reference compatibility check and scored 11/12 on mutations. The generated tests used two service instances sharing a repository for concurrent cancellation. The reference tracks pending cancellations per instance, so those tests already failed before the double-refund mutation. The hidden concurrency test uses one instance. This case has no Codex medium-effort baseline.
 
 Integration observations on 2026-12-11, Codex CLI 0.177.1, plugin 0.18.0 and delegate 0.16.0. All repositories below were disposable.
 

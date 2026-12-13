@@ -1,0 +1,9 @@
+{
+  "implementer": {
+    "model": "inherit",
+    "reasoning_effort": "low"
+  },
+  "verifier": {
+    "model": "inherit"
+  }
+}

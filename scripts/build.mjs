@@ -57,10 +57,11 @@ async function build(client, check) {
     }
     const overlay = join(source, 'skills');
     if (existsSync(overlay)) cpSync(overlay, join(output, 'skills'), { recursive: true });
-    write('skills/delegate/references/dispatch.md', readFileSync(join(source, 'dispatch.md'), 'utf8'));
+    const dispatch = readFileSync(join(source, 'dispatch.md'), 'utf8');
+    write('skills/delegate/references/dispatch.md', adapter.renderDispatch?.(dispatch) ?? dispatch);
     for (const [name, meta] of Object.entries(json(join(root, 'roles/catalog.json')))) {
       const body = readFileSync(join(root, 'roles', name + '.md'), 'utf8');
-      const agent = adapter.renderAgent({ name, description: meta.description, body, skills: meta.skills.map(skillBody), version });
+      const agent = adapter.renderAgent({ name, description: meta.description, body, skills: meta.skills.map(skillBody) });
       write(agent.path, agent.text);
     }
     const manifest = { ...json(join(source, 'plugin.json')), version, skills: './skills/' };

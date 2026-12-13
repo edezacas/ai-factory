@@ -4,10 +4,12 @@ Resolve all paths below, scripts and templates relative to the directory contain
 
 Spawn a fresh child with no conversation history (`fork_turns: "none"`) for each stage. Launch a verifier only at the user's request. Both inherit the parent sandbox and approval policy.
 
-| Role | Packaged instructions | Task input |
-| --- | --- | --- |
-| `ai-factory-implementer` | `../../agents/ai-factory-implementer.toml` | Task file path |
-| `ai-factory-verifier` | `../../agents/ai-factory-verifier.toml` | Plan path and starting Git commit |
+Pass the listed fields directly to `spawn_agent`. Omit `model` or `reasoning_effort` when absent from the role’s options so Codex applies its defaults. Follow explicit user or project `AGENTS.md` overrides for each role.
+
+| Role | Packaged instructions | Task input | Spawn options |
+| --- | --- | --- | --- |
+| `ai-factory-implementer` | `../../agents/ai-factory-implementer.toml` | Task file path | {{spawn:implementer}} |
+| `ai-factory-verifier` | `../../agents/ai-factory-verifier.toml` | Plan path and starting Git commit | {{spawn:verifier}} |
 
 Use agent type `default`. Give the child only the task input and this instruction, substituting the absolute path for its role: "Read <role file> first and follow its complete developer_instructions, including the embedded skills. Stop and report if you cannot read it."
 

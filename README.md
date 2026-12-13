@@ -68,6 +68,12 @@ $ai-factory:delegate Add a CSV export for orders
 
 `delegate` launches fresh Codex subagents that read the implementer and verifier instructions from the plugin. They inherit the session's permissions. Keep Git approvals available so the main session can create the work branch and commit passing stages. The stage checks require Node.js. Installation tested with Codex CLI 0.177.4.
 
+The implementer requests low reasoning effort and leaves model selection to Codex. The verifier uses your Codex subagent defaults. Without a configured subagent model, both inherit the session model. To override the implementer for one project, add a line like this to its `AGENTS.md`:
+
+```text
+For ai-factory, use medium reasoning effort for the implementer.
+```
+
 To update, run `codex plugin marketplace upgrade edezacas` followed by `codex plugin add ai-factory@edezacas`. To uninstall, run `codex plugin remove ai-factory@edezacas`.
 
 If `codex plugin marketplace list` shows `edezacas` pointing to a local checkout, remove that source with `codex plugin marketplace remove edezacas` before adding the GitHub marketplace. You can also remove the old `ai-factory-implementer.toml` and `ai-factory-verifier.toml` files from `~/.codex/agents/` after saving any personal changes.
