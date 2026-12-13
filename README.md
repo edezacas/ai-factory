@@ -10,7 +10,7 @@ Each one targets a single way agents go wrong, and stays only if evaluations sho
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](https://claude.com/claude-code)
 [![Measured with evals](https://img.shields.io/badge/measured-with%20evals-2ea44f.svg)](docs/measurements.md)
 
-[Quick start](#-quick-start) · [What you get](#-what-you-get) · [Two ways to work](#-two-ways-to-work) · [Evidence](#-how-we-know-it-works)
+[Installation](#-installation) · [What you get](#-what-you-get) · [Two ways to work](#-two-ways-to-work) · [Evidence](#-how-we-know-it-works)
 
 </div>
 
@@ -30,53 +30,53 @@ An agent is at its most dangerous when it sounds sure of itself. It fills the ga
 
 The usual answer is more process around the agent. This project goes the other way, with short skills the agent picks up by itself when they are needed.
 
-## 🚀 Quick start
+## 🔧 Installation
 
-### Claude Code
+Choose your client, run the commands in your terminal, then start a new session.
 
-The kit installs in [Claude Code](https://claude.com/claude-code) as one plugin. In a session:
+<details>
+<summary><b>Claude Code</b></summary>
 
-```
-/plugin marketplace add edezacas/ai-factory
-/plugin install ai-factory@edezacas
-```
+**Install**
 
-It is active right away. Now ask for something a little vague:
-
-```
-Add a CSV export for orders
+```sh
+claude plugin marketplace add edezacas/ai-factory
+claude plugin install ai-factory@edezacas
 ```
 
-Instead of guessing the columns, the date format and who may export, the agent explores the code and comes back with concrete questions. If a skill doesn't start by itself, ask for it by name: `Use the ask-me skill`.
+**Update**
 
-To get a new version, update from `/plugin`, or turn on auto-update for this marketplace there.
+```sh
+claude plugin marketplace update edezacas
+claude plugin update ai-factory@edezacas
+```
 
-### Codex CLI
+You can also enable automatic updates or remove the plugin from `/plugin`.
 
-Run these commands in a terminal:
+</details>
+
+<details>
+<summary><b>Codex CLI</b></summary>
+
+**Install**
 
 ```sh
 codex plugin marketplace add edezacas/ai-factory
 codex plugin add ai-factory@edezacas
 ```
 
-Open a new Codex session in your project and try:
+**Update**
 
-```text
-$ai-factory:delegate Add a CSV export for orders
+```sh
+codex plugin marketplace upgrade edezacas
+codex plugin add ai-factory@edezacas
 ```
 
-`delegate` launches fresh Codex subagents that read the implementer and verifier instructions from the plugin. They inherit the session's permissions. Keep Git approvals available so the main session can create the work branch and commit passing stages. The stage checks require Node.js. Installation tested with Codex CLI 0.177.4.
+To uninstall, run `codex plugin remove ai-factory@edezacas`.
 
-The implementer requests low reasoning effort and leaves model selection to Codex. The verifier uses your Codex subagent defaults. Without a configured subagent model, both inherit the session model. To override the implementer for one project, add a line like this to its `AGENTS.md`:
+If `codex plugin marketplace list` shows `edezacas` pointing to a local checkout, run `codex plugin marketplace remove edezacas` before adding the GitHub marketplace. After saving any personal changes, you can remove the old `ai-factory-implementer.toml` and `ai-factory-verifier.toml` files from `~/.codex/agents/`.
 
-```text
-For ai-factory, use medium reasoning effort for the implementer.
-```
-
-To update, run `codex plugin marketplace upgrade edezacas` followed by `codex plugin add ai-factory@edezacas`. To uninstall, run `codex plugin remove ai-factory@edezacas`.
-
-If `codex plugin marketplace list` shows `edezacas` pointing to a local checkout, remove that source with `codex plugin marketplace remove edezacas` before adding the GitHub marketplace. You can also remove the old `ai-factory-implementer.toml` and `ai-factory-verifier.toml` files from `~/.codex/agents/` after saving any personal changes.
+</details>
 
 ## 📦 What you get
 
@@ -120,7 +120,7 @@ flowchart LR
 
 ### Delegate
 
-Invoke `/ai-factory:delegate <task>` in Claude Code or `$ai-factory:delegate <task>` in Codex CLI. The main session keeps the analysis, and each stage goes to an implementer with a fresh conversation and its task file.
+Start with a clean Git working tree and Node.js installed. Invoke `delegate` by name with your task. The main session plans the work and gives each stage to a fresh implementer with its own task file.
 
 ```mermaid
 flowchart LR
@@ -137,6 +137,19 @@ flowchart LR
 ```
 
 The work stays on its own branch with one commit per stage, and you merge it. `delegate` needs a `harness.json` at the project root with the gate's steps, and proposes one if there is none. It never merges, never pushes and never starts on its own.
+
+<details>
+<summary>Codex permissions and model settings</summary>
+
+Subagents inherit the session’s permissions. Keep Git approvals available so the main session can create the branch and commit passing stages.
+
+The implementer requests low reasoning effort. The verifier uses your Codex subagent defaults. Both inherit the session model unless you configure a subagent model. To override the effort for one project, add this line to its `AGENTS.md`:
+
+```text
+For ai-factory, use medium reasoning effort for the implementer.
+```
+
+</details>
 
 ### Which one?
 
