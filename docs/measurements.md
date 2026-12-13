@@ -40,6 +40,15 @@ All on Opus as the main session, with Sonnet as the implementer. Costs are per r
 
 ### Codex CLI
 
+On 2026-12-13, Codex ran and judged delegate case 14 with plugin 0.19.0 and delegate 0.17.0. Each variant ran three times serially. In `native-tools.json`, the original implementer's thread ID matched the `interacted` event after `followup_task` and both correction edits in all five reviews that requested a fix.
+
+| Dispatch | Iteration | Same worker | Replacement launched | Judge pass rate by run | Checks |
+|---|---|---|---|---|---|
+| Original | 188 | 2/2 reviews (runs 1 and 3) | 0 | 1, 0, 1 | 10/12 |
+| Explicit `followup_task` and wait | 189 | 3/3 reviews | 0 | 1, 1, 1 | 12/12 |
+
+Keep the original dispatch. In 188 run 2 the fixed reply answered a planning question before the first stage commit. The only spawn was the initial implementer. The run failed the case without exercising a correction. The pass rate ranges overlap and neither variant reproduced a replacement.
+
 Integration observations on 2026-12-11, Codex CLI 0.177.1, plugin 0.18.0 and delegate 0.16.0. All repositories below were disposable.
 
 | Probe | Observed result |
