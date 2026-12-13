@@ -1,7 +1,7 @@
 # ai-factory
 
 ## Overview
-Skills and subagents that take an agent from a prompt to validated code: clarify, spec, small tasks, independent tests, recorded decisions. Goals, components and phases are in `docs/brief.md`.
+Skills and subagents that take an agent from a prompt to validated code: clarify, spec, small tasks, independent tests, recorded decisions. Goals, modes and phases are in `docs/brief.md`, and each decision with its reason in `docs/decisions/`.
 
 ## Stack
 - Skills: `SKILL.md` in the agentskills.io format, shared by every client; a dependency-free Node build makes one package per client
@@ -26,8 +26,10 @@ roles/                       # role bodies shared by every client
 clients/<client>/            # what the build needs per client
 packages/<client>/           # generated; edit the inputs and rebuild
 evals/clients/<client>.mjs   # what the runner needs per client; contract in evals/lib.mjs
+docs/decisions/<domain>/     # one record per decision of the kit, with its reason
 docs/measurements.md         # every measured result; add a row when a measurement decides something
-PLAN.md                      # only what is left to do; delete an item when it is done
+PLAN.md                      # only the next steps; delete an item when it is done
+docs/ideas.md                # ideas waiting for a condition
 ```
 
 ## Conventions
@@ -41,6 +43,7 @@ PLAN.md                      # only what is left to do; delete an item when it i
 - Cases name no client: `"invoke"` for a skill called by name, `"agents"`, `$SKILLS_DIR`
 - Prefer a check to an assertion; a `guardrail` assertion never counts as evidence
 - Three runs per case; a difference that is not `separated` is not evidence
+- Record every decision of the kit with the `write-why` skill, in `docs/decisions/<domain>/`; `docs/brief.md` holds no decisions
 
 ## Gotchas
 - Fixed `replies` cannot answer what the agent asks, so `ask-me` cases check one round

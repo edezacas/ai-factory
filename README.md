@@ -216,9 +216,11 @@ Results land in `evals/workspace/iteration-N/`. The runner's options and gotchas
 
 | | |
 |---|---|
-| [docs/brief.md](docs/brief.md) | What is built and the reason behind each decision |
+| [docs/brief.md](docs/brief.md) | What is built: goals, modes and phases |
+| [docs/decisions/](docs/decisions/) | Each decision of the kit, with its reason |
 | [docs/measurements.md](docs/measurements.md) | Every measured result |
-| [PLAN.md](PLAN.md) | What is left to do, and what each later idea waits for |
+| [PLAN.md](PLAN.md) | The next steps |
+| [docs/ideas.md](docs/ideas.md) | Ideas waiting for a condition |
 | [AGENTS.md](AGENTS.md) | How the repo is laid out and how to run the evals |
 
 ## 🙏 Credits
