@@ -5,7 +5,7 @@ name: delegate
 description: An ordered way to do any coding task with agents, large or small. The main session clarifies and plans, the implementer subagent builds each stage from a task file, scripts check every stage and the work stops at agreed checkpoints. Invoked by name only, with the task as argument. Do not use it for a question.
 metadata:
   author: edezacas
-  version: "0.17.0"
+  version: "0.18.0"
 ---
 
 Do any task with agents in order: clarify, plan, build in stages, check with scripts, stop at the agreed checkpoints.
@@ -73,7 +73,7 @@ In one shell call, create the branch `delegate/<work>` from `HEAD`, write these 
 - **Seam:** copy the signatures and types it touches. For code that does not exist yet, quote the seam of the earlier task file that declares it.
 - **Project rules:** copy the ones that apply, such as how a form is laid out. Never tell it to read a guide, because it may skip it.
 - **Files:** name in backticks every file the stage may change or create, tests included. The scope check rejects any other.
-- **Commands:** focused tests for TDD, then the full suite and fast checks, such as types, of each affected area. Leave other areas and slow steps, such as production builds, to the gate.
+- **Commands:** focused tests for TDD, then the existing tests of the code the stage touches and fast checks, such as types. Never the full suite or a slow step, such as a production build: the gate runs them when the stage closes.
 
 ## 3. Build each stage
 

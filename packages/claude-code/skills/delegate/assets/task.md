@@ -42,8 +42,8 @@
 ## Commands
 
 - Focused tests during TDD: `<command>`, or `none`
-- Full test suite of each affected area, before reporting: `<command>`, or `none`
-- Fast checks of those areas, such as types, before reporting: `<command>`, or `none`
+- Tests of the code this task touches, existing ones included, before reporting: `<command>`, or `none`
+- Fast checks, such as types, before reporting: `<command>`, or `none`
 
 ## Depends on
 
