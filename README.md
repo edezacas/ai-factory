@@ -185,7 +185,7 @@ Three things are measured in every run.
 
 - Few runs separate clearly, so a real project may behave differently. The skills were also tried on five tasks in real projects.
 - `web-performance` has no numbers. Its work is measuring in a browser before and after each change, which these runs cannot check.
-- The `implementer` is told to stop when its task leaves a behaviour open. It stops in about 3 runs of 10 and otherwise makes a choice and reports it as open. The analysis before the plan is what catches these gaps, in 3 of 3 runs.
+- When its task leaves a behaviour open, the `implementer` chooses the simplest option and declares it, and `delegate` judges it before the commit. It declared the one open choice in 18 of 18 runs of a small task, which says little about a large one, and left it without a test in 4. The analysis before the plan is what catches these gaps first, in 3 of 3 runs.
 - The `verifier` and `review-change` are measured on small changes only, and `review-change` invoked on its own, outside `delegate`, is not yet tried in a real session.
 
 Every figure, with its iteration and model, is in [docs/measurements.md](docs/measurements.md).

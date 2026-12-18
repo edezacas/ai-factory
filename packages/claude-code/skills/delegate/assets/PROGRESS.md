@@ -6,7 +6,7 @@
 
 ## Done
 
-- Stage N, <name>: base `<HEAD before the stage>`. <What changed>. Decisions: <each with who took it, the user or the implementer, and its reason, or none>.
+- Stage N, <name>: base `<HEAD before the stage>`. <What changed>. Decisions: <each with who took it, the user or the implementer, and its reason, or none>. Behaviour chosen by the implementer: <each with who accepted it, the user or the main session, and why, or none>.
 
 ## Left to test
 

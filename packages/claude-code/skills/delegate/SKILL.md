@@ -5,7 +5,7 @@ name: delegate
 description: An ordered way to do any coding task with agents, large or small. The main session clarifies and plans, the implementer subagent builds each stage from a task file, scripts check every stage and the work stops at agreed checkpoints. Invoked by name only, with the task as argument. Do not use it for a question.
 metadata:
   author: edezacas
-  version: "0.18.0"
+  version: "0.19.0"
 ---
 
 Do any task with agents in order: clarify, plan, build in stages, check with scripts, stop at the agreed checkpoints.
@@ -80,10 +80,11 @@ In one shell call, create the branch `delegate/<work>` from `HEAD`, write these 
 One stage at a time, never two in parallel.
 
 1. **Delegate.** Launch `implementer` with the path of the task file, never a summary.
-2. **Review.** Read the diff if a script failed, or if the report says `stopped` or carries a decision or something open. Otherwise the scripts are the review.
-3. **Send back** what is wrong by resuming the same subagent, with the script's output or your reason. After two failed rounds, stop and ask the user.
-4. **Close.** If the stage has a checkpoint, follow section 4 first. In one call, update `PROGRESS.md` and run `stage.mjs`.
-   - Record the stage and its base, the decisions and whether the user or the implementer took each, what is left to test and the next step. Another session must be able to continue from this file alone.
+2. **Review.** Hold the commit and read the diff if a script failed, or if the report says `stopped` or has anything under `Behaviour chosen` or `Open`. Otherwise read only the internal decisions. Open the diff if one looks wrong or is really behaviour, and if none does, close the stage.
+3. **Judge** what you held. If the plan or the conversation already answers it, decide yourself. If not, ask the user before closing the stage, even if the choice looks sensible.
+4. **Send back** what is wrong or must change by resuming the same subagent, with the script's output or the reason. After two failed rounds, stop and ask the user.
+5. **Close.** If the stage has a checkpoint, follow section 4 first. In one call, update `PROGRESS.md` and run `stage.mjs`.
+   - Record the stage and its base, the decisions and whether the user or the implementer took each, the behaviour the implementer chose and whether you or the user accepted it, what is left to test and the next step. Another session must be able to continue from this file alone.
    - If it fails, nothing is committed: go back to review.
    - If it warns of commits made since the last stage, read their diff. The scope check did not see them.
 

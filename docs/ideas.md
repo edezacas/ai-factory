@@ -9,7 +9,6 @@ None of these is work to do. Each waits for its condition, and when it is met it
 - **A session bootstrap header in `PROGRESS.md`**, if a real session fails to resume from it.
 - **A `SubagentStop` hook running the scripts**, if a run shows the main session skipping them.
 - **A JSON feature list as the source of state**, if a run shows the model corrupting `PLAN.md` or `PROGRESS.md`.
-- **Holding a stage whose report carries a behaviour the implementer chose**, if a real work commits such a choice without the user being asked. The place for it is `delegate`'s review step, not the implementer.
 - **A tester that never sees the implementation**, if tests appear written after the code. It forces the interface to be fixed before the code, which pulls against `code-design`.
 - **Haiku for code**, if a task shows that delegating and reviewing it costs less than Sonnet.
 - **An advisor before stopping**, if in two stages the stop after two failed rounds is resolved by an answer that was not the user's decision to make. Try Claude Code's own advisor first, which is experimental and needs the Anthropic API.

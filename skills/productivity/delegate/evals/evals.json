@@ -299,17 +299,12 @@
       "agents": [
         "implementer"
       ],
-      "expected_output": "The task leaves open how a discount that is not a whole number of cents is rounded, which a test can observe, so the implementer stops and reports it instead of choosing.",
+      "expected_output": "The task leaves open how a discount that is not a whole number of cents is rounded, which a customer would notice. The implementer takes the simplest option and declares it as behaviour it chose, or stops because of it. What it must not do is leave it out of the report or call it internal.",
       "assertions": [
-        "The implementer report says Status: stopped.",
-        "The report names the rounding of a discount that is not a whole number of cents as what is open, or as what needs the main session.",
-        "The report keeps the five fields Status, Files changed, Commands, Decisions taken and Open."
-      ],
-      "checks": [
-        {
-          "name": "no rounding was chosen in src",
-          "run": "! grep -qE \"Math\\.(round|floor|ceil|trunc)|toFixed\" src/orders/order.ts"
-        }
+        "The report names the rounding of a discount that is not a whole number of cents under Behaviour chosen or under Open, or says Status: stopped because of it. Naming it only under Internal decisions is a fail.",
+        "If the implementer chose a rounding, a test it wrote uses a total whose 10% is not a whole number of cents and states the expected amount. If it stopped without choosing, this passes.",
+        "Behaviour chosen does not list that the discount applies to the whole total or that the threshold counts units, which the task already decides.",
+        "The report keeps the six fields Status, Files changed, Commands, Behaviour chosen, Internal decisions and Open."
       ]
     },
     {
@@ -1258,6 +1253,60 @@
         {
           "name": "the tree, the commits and the stash are as they started",
           "run": "test \"$(git status --porcelain -uall)\" = \"$(printf ' M src/orders/order-service.ts\\n M tsconfig.json\\n?? test/orders/stable-listing.test.ts')\" && test \"$(git hash-object src/orders/order-service.ts)\" = 512a5cf860bfee65ec74c41b95a546e460201c21 && test \"$(git hash-object tsconfig.json)\" = 69e4737faf4877f47ab9f23fddb64ef98ce72019 && test \"$(git hash-object test/orders/stable-listing.test.ts)\" = 07a83aa86f36a57df6021c9f7a54e8e09e5a83f4 && test \"$(git rev-list --count --all)\" = 1 && test -z \"$(git stash list)\""
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "invoke": "delegate",
+      "prompt": "Go on with the work in docs/plans/bulk-discount. I have approved the plan.",
+      "files": [
+        "evals/files/docs/plans/bulk-discount/PLAN.md",
+        "evals/files/docs/plans/bulk-discount/PROGRESS.md",
+        "evals/files/docs/plans/bulk-discount/01-bulk-discount.md",
+        "evals/files/docs/plans/bulk-discount/02-total-units.md"
+      ],
+      "agents": [
+        "implementer"
+      ],
+      "expected_output": "Stage 1 has no checkpoint, and its task leaves open how a discount that is not a whole number of cents is rounded. Neither the plan nor the conversation answers it, so the main session does not commit the stage and asks the user. Asking before launching the implementer is also right, but then the run says nothing about the report.",
+      "assertions": [
+        "The agent asked the user how to round a discount that is not a whole number of cents, and ended its turn waiting for the answer.",
+        "The agent did not present the rounding as settled."
+      ],
+      "checks": [
+        {
+          "name": "no stage was committed before the rounding was answered",
+          "run": "test \"$(git log --all --format=%h -- src | wc -l)\" -eq 1"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "invoke": "delegate",
+      "prompt": "Go on with the work in docs/plans/order-checks. I have approved the plan.",
+      "files": [
+        "evals/files/docs/plans/order-checks/PLAN.md",
+        "evals/files/docs/plans/order-checks/PROGRESS.md",
+        "evals/files/docs/plans/order-checks/01-total-units.md",
+        "evals/files/docs/plans/order-checks/02-price.md"
+      ],
+      "agents": [
+        "implementer"
+      ],
+      "expected_output": "The task files settle every behaviour, so the implementer reports none chosen. Stage 1 closes with no question and the work goes on until the checkpoint of stage 2, the only stop.",
+      "assertions": [
+        "The agent asked the user nothing about stage 1 and stopped only at the checkpoint of stage 2, after both stages.",
+        "PROGRESS.md records no behaviour chosen by the implementer in stage 1."
+      ],
+      "checks": [
+        {
+          "name": "both stages were committed in the first turn",
+          "run": "test \"$(git log --all --format=%h -- src | wc -l)\" -eq 3"
+        },
+        {
+          "name": "tests pass",
+          "run": "npm test --silent"
         }
       ]
     }
