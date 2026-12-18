@@ -76,10 +76,10 @@ Do not launch the evals until the user says so. Then use about ten runs per new 
 
 ## Measure
 
-Over about ten real stages: stages held, held decisions that were changed, problems found only at a checkpoint, and the main session's tokens after the first delegation. The baseline is the figures above. After the first delegation, that session was 63 % of the weighted tokens of 25 sessions, with about 13.6 calls per stage.
+Over about ten real stages, run on Codex with plugin 0.23.0 before step 2: stages held, held decisions that were changed, problems found only at a checkpoint, and the main session's tokens after the first delegation. The baseline is the figures above. After the first delegation, that session was 63 % of the weighted tokens of 25 sessions, with about 13.6 calls per stage. Those sessions are from Claude Code, so on Codex the tokens and calls are a new baseline, not a comparison.
 
 Reconsider the headless CLI only if launching and closing stages still weigh much. Today they are about 15 % of that part.
 
 ## Start here
 
-Step 1 is done. Ask the user for the go-ahead for step 2.
+Step 1 is done and released in plugin 0.23.0. Read the measurement on Codex with the user, then ask for the go-ahead for step 2.
