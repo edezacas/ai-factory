@@ -1,8 +1,12 @@
 # A reproducible baseline for delegate
 
-**Status** · Step 1 implemented and checked offline. No live measurements yet. The initial decisions suite covers cases 5, 25 and 26. The baseline uses A, B and C from step 4.
+## Resume and hand off
 
-Read [AGENTS.md](../../AGENTS.md), [the measurements](../measurements.md) and [the earlier plan](delegate-held-decisions.md). Work on `delegate-eval-baseline`. Continue with step 2 below. Keep the behaviour under test fixed throughout this work. Get the user's go-ahead before spending tokens on live runs.
+Read [AGENTS.md](../../AGENTS.md) and [progress.md](progress.md) at the start of every session or agent handoff. Check the branch, recent commits and working tree against the recorded state. Reconcile any differences before resuming the next action. Use [the measurements](../measurements.md) and [the earlier plan](delegate-held-decisions.md) for background.
+
+Keep [progress.md](progress.md) as the single record of current status. Update it when starting a step, after each independently verifiable change, when blocked and before pausing or handing off. Record the date, branch, last relevant commit, unfinished edits, checks run and their results, open decisions or blockers, and one concrete next action. Replace stale instructions and keep the summary short enough to resume without the conversation.
+
+Work on `delegate-eval-baseline`. Keep the behaviour under test fixed throughout this work. Get the user's go-ahead before spending tokens on live runs.
 
 ## What we need to learn
 
