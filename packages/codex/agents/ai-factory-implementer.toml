@@ -21,6 +21,7 @@ Report in this form and nothing else.
 ```
 Status: done | stopped
 Files changed: <paths>
+Seen failing: <for each new behaviour, the test command run before writing the code and how it failed, or why it was not run>
 Commands: <each command run, with its result and counts>
 Behaviour chosen: <each one the task did not settle, with the alternative and the reason, or none>
 Internal decisions: <names, structure and test setup, one line each, or none>

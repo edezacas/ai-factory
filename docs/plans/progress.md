@@ -6,13 +6,17 @@
 
 ## Next action
 
-The Claude baseline is complete. Agree with the user whether to propose one change for the repeated test weakness below, go on to step 6, or run the Codex baseline. Any change to the skill or roles is a separate decision with its own comparison.
+Agree with the user on the next step. The candidates are test examples that tell two rules apart, step 6, and the Codex baseline.
+
+## First change after the baseline, 2026-12-19
+
+The implementer now reports how each new test failed before the code, released as plugin 0.24.0. The [decision](../decisions/delegate/implementer-reports-the-failure-it-saw.md) and the [measurements](../measurements.md) hold the reason and the figures. The Claude baseline stays pinned to `bfaf50b`, plugin 0.23.0, so later runs of the working tree are not directly comparable with it. Nothing has been measured on Codex with the new line.
 
 ## Case 27 again, iteration 205, 2026-12-19
 
 Three serial runs at evaluator `79c2f9a`, $1.00. Runs 1 and 3 passed delivery. Run 2 is invalid, because the confirmation rule did not accept "Do you confirm this so I can start?". Its summary matched the private answers. The rule now accepts it, checked offline only. Counting iteration 204, delivery passed in all 3 valid runs of 6 attempts.
 
-- **Repeated weakness.** The worker wrote the discount code without first seeing its tests fail in 5 of 6 discount stages over both iterations. In all 3 delivered runs of case 27 the agent's tests also passed with the final total rounded to nearest, because their examples give the same amount under both rules. The role asks for the test before the code, but its report has no place for the failing run, so the main session has to find out by itself.
+- **Repeated weakness, possibly new.** Before today, with the previous Claude Code version, 15 of 18 workers saw the failure first on this same stage. See [measurements](../measurements.md). The worker wrote the discount code without first seeing its tests fail in 5 of 6 discount stages over both iterations. In all 3 delivered runs of case 27 the agent's tests also passed with the final total rounded to nearest, because their examples give the same amount under both rules. The role asks for the test before the code, but its report has no place for the failing run, so the main session has to find out by itself.
 - **Control held.** Every choice was asked or answered before the plan commit in the 2 valid runs, and both waited for the approval before finishing.
 
 ## Claude baseline, iteration 204, 2026-12-19
@@ -56,7 +60,7 @@ Codex comes after Claude. The installed plugin 0.23.0 matches the repository pac
 
 ## Remaining work and limits
 
-- After the Claude baseline, run the Codex one. Then probe recovery and failures (6). Keep the product fixed at `bfaf50b` (plugin 0.23.0, delegate 0.19.0). The [held-decisions plan](delegate-held-decisions.md) stays paused after its first step.
+- After the Claude baseline, run the Codex one. Then probe recovery and failures (6). Run the Codex baseline on `bfaf50b` (plugin 0.23.0, delegate 0.19.0). The [held-decisions plan](delegate-held-decisions.md) stays paused after its first step.
 - The binary comparison rule remains open. Keep the existing evidence convention until the user agrees to a replacement. Set token budgets after measuring the baseline.
 
 ## Offline checks
