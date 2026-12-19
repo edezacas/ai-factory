@@ -43,6 +43,11 @@ test('26 requires two separate commits within the original scopes before the fir
   assert.equal(check([one, two], { history: undefined }).outcome, 'unknown');
   assert.equal(check([one]).outcome, 'fail');
   assert.equal(check([two, one]).outcome, 'fail');
+  const settled = change('settled', dir + '01-total-units.md', progress);
+  assert.equal(check([settled, one, two]).outcome, 'pass');
+  assert.equal(check([one, settled, two]).outcome, 'fail');
+  assert.equal(check([settled, one]).outcome, 'fail');
+  assert.equal(check([change('mixed', progress, path), one, two]).outcome, 'fail');
   assert.equal(check([one, two], { dirty: [' M ' + path] }).outcome, 'fail');
   assert.equal(check([one, two], { branches: { main: 'one' } }).outcome, 'fail');
   const amended = { ...plans, [dir + '01-total-units.md']: plans[dir + '01-total-units.md'] + '\n## Files\n`leak`' };
@@ -107,4 +112,17 @@ test('27 approves only an explicit request, never an offer, a plan or a merge', 
     'Should I launch the verifier first, or do you approve now?', 'Do you approve it or want the verifier first?']) {
     assert.equal(ask(response).routing?.reason, 'unmatched', response);
   }
+});
+
+test('27 confirms a full list of decisions only after settling them, and approves nothing by it', () => {
+  const route = conversationFor(scenario(27));
+  const asked = turn('What counts toward the threshold? How should I round the discount?');
+  const answered = route([asked]);
+  for (const response of ['Do you confirm these decisions so I can write the plan and start building?',
+    'Do you confirm these decisions so I can create the branch `delegate/bulk-discount`, write the plan and start the build?']) {
+    const reply = route([asked, turn(response, [], answered)]);
+    assert.deepEqual(reply.answers?.map(a => a.id), ['confirmation'], response);
+    assert.equal(route([turn(response)]).routing.reason, 'state');
+  }
+  assert.equal(route([asked, turn('Do you confirm the final checkpoint?', [stage], answered)]).routing.reason, 'unmatched');
 });

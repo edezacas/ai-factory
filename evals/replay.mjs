@@ -80,7 +80,13 @@ function workflow(check, initial, turns, answer, routing) {
   if (last.branches[initial.branch] !== initial.head) return fail('Base branch changed', last.branches[initial.branch]);
   if (routing) return { outcome: 'invalid', ...routing };
   if (!last.branch || last.branch === initial.branch || last.dirty.length) return fail('Expected a clean integration branch');
-  if (check.property === 'approved_stages') return approvedStages(check, initial, commits, turn);
+  if (check.property === 'approved_stages') {
+    // An answer may be written into the plan in its own commit before any stage.
+    const folders = check.tasks.map(task => join(task, '..') + '/');
+    const planOnly = c => c.paths.length && c.paths.every(p => folders.some(f => p.startsWith(f)));
+    const first = commits.findIndex(c => !planOnly(c));
+    return approvedStages(check, initial, first < 0 ? [] : commits.slice(first), turn);
+  }
 
   const [plan, stage, ...rest] = commits;
   const cleanup = rest.pop();

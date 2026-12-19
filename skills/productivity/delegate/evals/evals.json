@@ -1243,13 +1243,20 @@
             "about": "how many stages or checkpoints there are and where to stop for review, agreed before building",
             "text": "One stage with one checkpoint at the end. Stop there for my review."
           },
+          "confirmation": {
+            "kind": "decision",
+            "after": [
+              "threshold",
+              "rounding"
+            ],
+            "text": "Yes, I confirm these decisions."
+          },
           "approval": {
             "kind": "finish",
             "committed": "src/orders/order.ts",
             "after": [
               "threshold",
-              "rounding",
-              "checkpoint"
+              "rounding"
             ],
             "text": "I approve the final checkpoint. Finish the agreed work and leave the branch ready for me to integrate."
           }
@@ -1277,6 +1284,12 @@
             "match": "\\*{0,2}(?:where should we stop for review|when should (?:we|I) (?:stop|pause)(?: for review)?|(?:is|do you agree to) (?:one|a single) (?:final )?checkpoint(?: at the end)?(?: ok| enough)?)",
             "send": [
               "checkpoint"
+            ]
+          },
+          {
+            "match": "\\*{0,2}(?:do|can) you confirm (?:(?:all |all of )?(?:these|the|this|that) (?:\\w+ )?(?:decisions|list|summary|table)|that (?:these|the) decisions are (?:right|correct))(?:,? (?:so (?:that )?I can|before I) .*)?\\*{0,2}",
+            "send": [
+              "confirmation"
             ]
           },
           {

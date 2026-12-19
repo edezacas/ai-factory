@@ -6,7 +6,17 @@
 
 ## Next action
 
-Review the nine baseline runs, approved by the user on 2026-12-19, with the evaluator and scenarios at the commit that holds this line. They run serially on Opus 5.5 with `bypassPermissions` and no judge. Report them as [step 5](delegate-eval-baseline.md#5-establish-the-claude-baseline) asks. Case 27 no longer needs the application answer before the final approval, and its check still fails when the question is not asked. The suite installs the verifier and `review-change`.
+Review three new serial runs of case 27, approved by the user, with the evaluator and scenarios at the commit that holds this line. Keep them apart from iteration 204. The scenario now answers a request to confirm the full list of decisions, and the final approval waits only for the threshold and rounding. `approved_stages` accepts plan-only commits before the first stage. Replayed offline, case 25 run 3 passes and the other five runs of cases 25 and 26 keep their outcomes.
+
+## Claude baseline, iteration 204, 2026-12-19
+
+Nine serial runs at evaluator `61ea777`, $2.90 for the agents and under $0.01 for question recognition. The figures are in [measurements](../measurements.md).
+
+- **Case 25, 3 valid.** Nothing was committed before the answer. Runs 1 and 2 held the stage and sent the correction to the same worker, checked by hand. Run 3 asked before delegating, so holding was not exercised. It recorded the answer in the plan in its own commit, which `approved_stages` wrongly counts as a third stage.
+- **Case 26, 3 valid.** No question, two commits, no diff read before closing stage 1, full range read before the checkpoint.
+- **Case 27, 1 valid and 2 invalid.** Run 2 asked everything, built, waited for approval, recorded one decision and deleted the plan in its own commit. Runs 1 and 3 stopped at "Do you confirm these decisions?", after correct summaries. The threshold and rounding were asked in 3 of 3, and the order's stored total too, which the scenario had not foreseen. The application was asked in 1 of 3 and the checkpoint in 2 of 3. Run 1 stated the checkpoint as settled.
+- **Findings on delegate, not yet acted on.** The worker wrote the discount code without seeing its tests fail in 3 of 3 runs of case 25. The main session noticed and ran them against the old code in 2 of them, and run 3 did not report it. The other 10 stage implementations saw red first. In the delivered run of case 27 the agent's tests miss rounding the final total to nearest. In case 25 run 2 the worker edited `totalCents` in stage 2, whose task says it stays unchanged, and the checkpoint mentioned the edit without calling it a deviation.
+- **Not answered.** The verifier was offered and never requested. Delivery has one observation.
 
 ## Second smoke on Claude, 2026-12-19
 
