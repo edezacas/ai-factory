@@ -4,6 +4,6 @@
   "private": true,
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test skills/productivity/delegate/evals/*.test.mjs"
+    "test": "node --test evals/*.test.mjs evals/clients/*.test.mjs skills/productivity/delegate/evals/*.test.mjs"
   }
 }

@@ -4,6 +4,12 @@ The figures that show whether a piece of the kit has an effect, kept as the base
 
 Every row is three runs per side unless it says otherwise. Iterations 1 to 129 were deleted, so their rows keep only what the documents of the time recorded. A difference is evidence only when it is `separated`, the two ranges not overlapping, and three runs that do not overlap are still weak evidence. Add a row when a measurement decides something, and leave the old row in place.
 
+## Evaluation infrastructure
+
+| What was checked | Evidence | Limit |
+|---|---|---|
+| Shared checks and reuse of a mutation reference, 2026-12-19 | Expanding the groups reproduced all 25 delegate cases and 126 checks in their original order against `59a0c01`. One offline replay of the saved source and tests from iteration 201, case 8, reproduced all eight outcomes with one cache entry for the five mutation probes. | The separate compatibility check still runs. This checks equivalence on one saved solution. It provides no agent performance or wall time comparison. |
+
 ## Skills, with and without
 
 | Skill | Iteration | Model | Result |

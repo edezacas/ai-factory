@@ -51,6 +51,7 @@ export const mapValues = (obj, fn) => Object.fromEntries(Object.entries(obj).map
 //   installDirs          folders it installs into the workdir, never read as the agent's work
 //   skillsDir            where the workdir's installed skills live, for $SKILLS_DIR in cases; null if not in the workdir
 //   invocation(skill, text) the message that invokes a skill by name, as a user of this client types it
+//   suiteDefaults(skill)  optional client settings for a named suite
 //   supports(testCase, config) null, or why this client cannot run the case in that config
 //   preflight(options)   throws if the client or its package is not ready
 //   prepare(workdir, …)  installs the skill under test, the --also companions and the case's `agents`
@@ -60,7 +61,7 @@ export const mapValues = (obj, fn) => Object.fromEntries(Object.entries(obj).map
 //   summarize(events, skillName) → { text, metrics } with every key in METRICS, null when unknown
 //   afterRun({ stdout, workdir, dir }) saves any record the judge needs that the workdir loses
 //   activity(events, dir) → formatActivity(...) or null
-//   judge({ prompt, model, cwd, timeout }) → { text, cost, stderr, timedOut }, run by the same client
+//   judge({ prompt, model, cwd, timeout }) → { text, cost, total_tokens, stderr, timedOut }, run by the same client
 export const ADAPTER_KEYS = ['name', 'package', 'defaults', 'measures', 'installDirs', 'skillsDir', 'invocation',
   'supports', 'preflight', 'prepare',
   'turn', 'finish', 'summarize', 'afterRun', 'activity', 'judge'];
@@ -108,4 +109,18 @@ export function formatActivity({ subagents = [], mainWrote = [], followups = [],
       : []),
     ...(unknown.length ? [`WHAT THESE RECORDS CANNOT SHOW:\n${unknown.map((u) => `- ${u}`).join('\n')}`] : []),
   ].join('\n\n');
+}
+
+// A string inside checks names a flat group in the same case file.
+// Expand before client filtering, preserving the order and identity of each check.
+export function expandChecks({ evals, checkGroups = {} }) {
+  return evals.map(c => ({
+    ...c,
+    checks: (c.checks ?? []).flatMap(check => {
+      if (typeof check !== 'string') return [check];
+      const group = checkGroups[check];
+      if (!Array.isArray(group)) throw new Error(`Unknown check group ${check} in case ${c.id}`);
+      return group;
+    }),
+  }));
 }

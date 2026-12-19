@@ -263,6 +263,9 @@ export default {
   name: 'claude',
   package: 'claude-code',
   defaults: { model: 'claude-sonnet-5-5', judgeModel: 'claude-opus-5-5', configs: 'with,without', permissionMode: 'dontAsk' },
+  suiteDefaults: skill => skill === 'delegate'
+    ? { model: 'claude-opus-5-5', also: 'tdd,code-design,write-why' }
+    : {},
   // What the runs of this client can report.
   measures: { cost: true, skillRead: true },
   installDirs: ['.claude'],
@@ -272,7 +275,13 @@ export default {
 
   supports: () => null,
 
-  preflight() {},
+  preflight({ args, suite, only, dryRun }) {
+    if (suite && only === 'delegate' && !args.includes('--permission-mode')) {
+      const note = 'For Claude delegate runs, explicitly select --permission-mode bypassPermissions in an isolated environment or choose a more restrictive mode.';
+      if (!dryRun) throw new Error(note);
+      console.warn(note);
+    }
+  },
 
   // Companions and agents go on both sides, so the two differ only in the skill under test.
   async prepare(workdir, { skill, config, also, testCase }) {
@@ -316,6 +325,6 @@ export default {
   async judge({ prompt, model, cwd, timeout }) {
     const { stdout, stderr, timedOut } = await claude(['--model', model, '--tools', ''], { cwd, timeout, input: prompt });
     const { text, metrics } = summarize(parseEvents(stdout));
-    return { text, cost: metrics.cost_usd, stderr, timedOut };
+    return { text, cost: metrics.cost_usd, total_tokens: metrics.total_tokens || null, stderr, timedOut };
   },
 };

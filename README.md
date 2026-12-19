@@ -195,7 +195,15 @@ Every figure, with its iteration and model, is in [docs/measurements.md](docs/me
 
 <br/>
 
-You need Node 20.11 or later and the Claude Code CLI. It uses your Claude Code account, so each run has a real cost.
+With Node 20.11 or later, preview the delegate decision cases offline. This prints the selected cases and settings without calling a client or creating a workspace.
+
+```bash
+node evals/run.mjs --suite delegate/decisions --dry-run
+```
+
+Removing `--dry-run` spends Codex quota. The suite runs cases 5, 25 and 26 three times each, one at a time, with the installed plugin. Its checks cover repository state and tests. Add `--grade` to judge the conversation. To run just one attempt, add `--id 25 --runs 1`.
+
+Individual cases outside suites still use Claude Code and its judge by default. This command uses your Claude Code account.
 
 ```bash
 node evals/run.mjs --only ask-me --id 6 --runs 1

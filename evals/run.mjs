@@ -12,6 +12,8 @@
 //
 // Usage:
 //   node evals/run.mjs                        # every skill, both configs
+//   node evals/run.mjs --suite delegate/decisions --dry-run  # offline preview
+//   node evals/run.mjs --suite delegate/decisions --grade    # opt into the judge
 //   node evals/run.mjs --only tdd             # one skill
 //   node evals/run.mjs --only tdd --cases 1   # smoke test
 //   node evals/run.mjs --configs with         # skip the baseline
@@ -24,10 +26,11 @@
 //   node evals/run.mjs --only ask-me --also tdd  # another skill installed, to see them compete
 //   node evals/run.mjs --no-grade               # no judge: enough to measure activation
 
-import { cleanEnv, mapValues, parseEvents } from './lib.mjs';
+import { expandChecks, cleanEnv, mapValues, parseEvents } from './lib.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, cp, writeFile, readFile, readdir, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -41,34 +44,48 @@ const CHECK_TIMEOUT_MS = 120_000;
 
 // ---------------------------------------------------------------- args
 
-const args = process.argv.slice(2);
-const opt = (name, fallback) => {
-  const i = args.indexOf(`--${name}`);
-  return i === -1 ? fallback : args[i + 1];
-};
+const { values } = parseArgs({ options: {
+  ...Object.fromEntries(['suite', 'client', 'only', 'cases', 'id', 'jobs', 'configs', 'iteration', 'model',
+    'judge-model', 'budget', 'permission-mode', 'runs', 'also'].map(key => [key, { type: 'string' }])),
+  'dry-run': { type: 'boolean' }, grade: { type: 'boolean' }, 'no-grade': { type: 'boolean' }, regrade: { type: 'boolean' },
+} });
 // Everything that depends on the client under test lives in its adapter, one file per
 // client in evals/clients/, found here by name: adding a client changes nothing in this file.
 const CLIENTS_DIR = path.join(import.meta.dirname, 'clients');
 const clients = (await readdir(CLIENTS_DIR)).filter((f) => f.endsWith('.mjs') && !f.endsWith('.test.mjs')).map((f) => f.slice(0, -4));
-const client = opt('client', 'claude');
+const { suite = null, regrade = false, 'dry-run': dryRun = false } = values;
+if (suite !== null && !/^[\w-]+\/[\w-]+$/.test(suite)) throw new Error('Expected --suite skill/name');
+const [suiteSkill, suiteName] = suite?.split('/') ?? [];
+const client = values.client ?? (suite ? 'codex' : 'claude');
 if (!clients.includes(client)) throw new Error(`Expected --client ${clients.join(', ')}`);
 const { default: adapter } = await import(path.join(CLIENTS_DIR, `${client}.mjs`));
-const only = opt('only', null);
-const caseLimit = Number(opt('cases', 0)) || Infinity;
-const caseIds = opt('id', null)?.split(',').map(Number) ?? null;
-const noGrade = args.includes('--no-grade');
-const jobs = Number(opt('jobs', 3));
-const configs = opt('configs', adapter.defaults.configs).split(',');
-const iteration = opt('iteration', null);
-const regrade = args.includes('--regrade');
-const model = opt('model', adapter.defaults.model);
-const judgeModel = opt('judge-model', adapter.defaults.judgeModel);
-const budget = opt('budget', '3');
-// Claude: dontAsk refuses writes under .claude/ even for allowed tools; bypassPermissions
-// lets a skill install files there. The workdir is a temporary copy outside this repo.
-const permissionMode = opt('permission-mode', adapter.defaults.permissionMode);
-const repetitions = Number(opt('runs', 3));
-const alsoInstall = opt('also', '').split(',').filter(Boolean);
+const only = values.only ?? suiteSkill ?? null;
+if (suite && only !== suiteSkill) throw new Error('--only must match the selected suite');
+const defaults = { ...adapter.defaults, ...(suite && adapter.suiteDefaults?.(only)) };
+const positive = (key, fallback) => {
+  if (values[key] === undefined) return fallback;
+  const n = Number(values[key]);
+  if (!Number.isSafeInteger(n) || n < 1) throw new Error(`Expected positive --${key}`);
+  return n;
+};
+const caseLimit = positive('cases', Infinity);
+const caseIds = values.id?.split(',').map(Number) ?? null;
+if (caseIds?.some(id => !Number.isSafeInteger(id) || id < 1)) throw new Error('Expected positive case IDs');
+if (values.grade && values['no-grade']) throw new Error('Choose --grade or --no-grade');
+const noGrade = Boolean(values['no-grade'] || (suite && !values.grade));
+const jobs = positive('jobs', suite ? 1 : 3);
+const configs = (values.configs ?? (suite ? 'with' : defaults.configs)).split(',');
+const iteration = positive('iteration', null);
+const model = values.model ?? defaults.model;
+const judgeModel = values['judge-model'] ?? defaults.judgeModel;
+const budget = values.budget ?? '3';
+const permissionMode = values['permission-mode'] ?? defaults.permissionMode;
+const repetitions = positive('runs', 3);
+const alsoInstall = (values.also ?? defaults.also ?? '').split(',').filter(Boolean);
+
+if (regrade && (dryRun || suite)) throw new Error('--regrade cannot be combined with --dry-run or --suite');
+if (!Number.isFinite(Number(budget)) || Number(budget) <= 0) throw new Error('Expected positive --budget');
+if (configs.length !== new Set(configs).size || configs.some(c => !['with', 'without'].includes(c))) throw new Error('Expected --configs with,without');
 
 // ------------------------------------------------------------- helpers
 
@@ -541,14 +558,14 @@ async function nextIteration() {
 async function gradeCase(testCase, config, response, files, dir, baseline) {
   let raw = '';
   let parsed = null;
-  let judgeCost = 0;
+  const attempts = [];
   // Outside this repo, so the judge does not load its CLAUDE.md.
   const judgeDir = await mkdtemp(path.join(os.tmpdir(), 'ai-factory-judge-'));
   const eventsFile = path.join(dir, 'events.jsonl');
   const events = existsSync(eventsFile) ? parseEvents(await readFile(eventsFile, 'utf8')) : null;
   const activity = await adapter.activity(events, dir);
   for (const attempt of [1, 2]) {
-    const { text, cost, stderr, timedOut } = await adapter.judge({
+    const { text, cost, total_tokens, stderr, timedOut } = await adapter.judge({
       model: judgeModel,
       cwd: judgeDir,
       timeout: GRADE_TIMEOUT_MS,
@@ -557,7 +574,7 @@ async function gradeCase(testCase, config, response, files, dir, baseline) {
         (attempt === 2 ? '\n\nPrevious answer was not valid JSON. Answer with the JSON object only.' : ''),
     });
     raw = text;
-    judgeCost += cost ?? 0;
+    attempts.push({ cost_usd: cost, total_tokens: total_tokens ?? null, timed_out: timedOut });
     if (stderr.trim()) await writeFile(path.join(dir, `grading_stderr_${attempt}.log`), stderr);
     if (timedOut) continue;
     parsed = parseGrading(raw);
@@ -573,7 +590,10 @@ async function gradeCase(testCase, config, response, files, dir, baseline) {
         summary: { passed: 0, failed: 0, total: 0, pass_rate: 0, skill_signal: { passed: 0, total: 0 }, guardrail: { passed: 0, total: 0 } },
         error: 'unparseable',
       };
-  grading.judge_cost_usd = adapter.measures.cost ? judgeCost : null;
+  grading.judge_attempts = attempts;
+  const sum = key => attempts.every(a => Number.isFinite(a[key])) ? attempts.reduce((n, a) => n + a[key], 0) : null;
+  grading.judge_cost_usd = sum('cost_usd');
+  grading.judge_total_tokens = sum('total_tokens');
   grading.files_left_out = judgedFiles(files).leftOut;
   if (grading.files_left_out.length) {
     console.warn(`  WARNING ${path.relative(WORKSPACE, dir)}: the judge did not see ${grading.files_left_out.join(', ')}`);
@@ -610,7 +630,7 @@ function untilReached(command, cwd) {
   }
 }
 
-async function runCase(skill, testCase, itDir, repetition, caseConfigs) {
+async function runCase(skill, testCase, itDir, repetition, caseConfigs, onResult) {
   // Named after the invocation too, so a folder keeps its name whatever the client.
   const caseDir = path.join(itDir, slug(skill.name), `eval-${testCase.id}-${slug(`${testCase.invoke ?? ''} ${testCase.prompt}`)}`);
 
@@ -652,7 +672,9 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs) {
     await writeFile(path.join(dir, 'timing.json'), JSON.stringify(timing, null, 2) + '\n');
     const files = await collectOutputs(workdir, outputsDir, expected);
     await adapter.afterRun({ stdout, workdir, dir });
+    const checksStarted = Date.now();
     const checks = await runChecks(testCase, workdir, skill.dir);
+    timing.checks_ms = Date.now() - checksStarted;
     await writeFile(path.join(dir, 'checks.json'), JSON.stringify(checks, null, 2) + '\n');
     const changed = new Set(files.map((f) => f.rel));
     const baseline = [...expected].map(([rel, content]) => ({
@@ -669,6 +691,7 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs) {
     // The agent may npm-install into workdir; keep only outputs/ after grading.
     await rm(workdir, { recursive: true, force: true });
 
+    const judgeStarted = Date.now();
     let grading;
     if (noGrade || !testCase.assertions?.length) {
       grading = { ...summarizeGrading(null, testCase), skipped: true };
@@ -676,11 +699,14 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs) {
     } else {
       grading = await gradeCase(testCase, config, text, files, dir, baseline);
     }
+    timing.judge_ms = grading.skipped ? 0 : Date.now() - judgeStarted;
+    await writeFile(path.join(dir, 'timing.json'), JSON.stringify(timing, null, 2) + '\n');
     runs.push({ skill: skill.name, id: testCase.id, config: name, repetition, timing, grading, checks });
 
+    onResult();
     const s = grading.summary;
     console.log(
-      `  ${skill.name} #${testCase.id} ${name.padEnd(13)} run ${repetition}  ${s.passed}/${s.total} pass  ` +
+      `  ${skill.name} #${testCase.id} ${name.padEnd(13)} run ${repetition}  ${grading.skipped ? 'judge off' : s.passed + '/' + s.total + ' pass'}  ` +
         `checks ${checks.filter((c) => c.passed).length}/${checks.length}  ` +
         `${(timing.duration_ms / 1000).toFixed(1)}s  ${timing.turns} turns  ${timing.total_tokens} tok  ` +
         `cache ${timing.cache_hit_rate}  $${timing.cost_usd?.toFixed(3) ?? 'unknown'}  skill_read=${timing.skill_read}` +
@@ -764,16 +790,8 @@ async function regradeIteration(itDir) {
     console.log(`  re-graded ${run.skill} #${run.id} ${run.config}: ${run.grading.summary.passed}/${run.grading.summary.total}`);
   }
   await writeBenchmark(runs, itDir, {
+    ...meta,
     client,
-    iteration: meta.iteration,
-    interrupted: meta.interrupted,
-    created_at: meta.created_at,
-    model: meta.model,
-    judge_model: meta.judge_model,
-    permission_mode: meta.permission_mode,
-    configs: meta.configs,
-    runs_per_case: meta.runs_per_case,
-    also_install: meta.also_install,
     regraded_at: new Date().toISOString(),
     // The runs graded now may have a different judge from the rest.
     ...(broken.length ? { regraded_runs: broken.length, regrade_judge_model: judgeModel ?? `${client} default model` } : {}),
@@ -796,55 +814,65 @@ async function checkHeaders() {
 }
 
 async function main() {
-  await adapter.preflight({ args, only, configs, alsoInstall, caseIds, regrade, noGrade });
+  const started = Date.now();
+  const options = { args: Object.keys(values).map(key => '--' + key), suite, only, configs, alsoInstall, caseIds, regrade, noGrade, dryRun };
   await checkHeaders();
   if (regrade) {
+    await adapter.preflight(options);
     const it = iteration ?? (await nextIteration()) - 1;
     return regradeIteration(path.join(WORKSPACE, `iteration-${it}`));
   }
-  // Runs install from packages/, so a stale one would measure an older skill than the source.
-  execFileSync(process.execPath, [path.join(REPO, 'scripts', 'build.mjs'), '--check', adapter.package], { stdio: 'inherit' });
-  // Evals can exist before the skill, to check first that the agent fails without it.
   const skills = (await listSkills())
-    .filter((skill) => existsSync(path.join(skill.dir, 'evals', 'evals.json')))
-    .filter((skill) => !only || skill.name === only);
-
+    .filter(skill => existsSync(path.join(skill.dir, 'evals', 'evals.json')))
+    .filter(skill => !only || skill.name === only);
   if (!skills.length) throw new Error(`no skill matches --only ${only}`);
-  if (!existsSync(path.join(FIXTURE, 'node_modules'))) {
-    execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: FIXTURE, stdio: 'inherit' });
-  }
 
-  const it = await nextIteration();
-  const itDir = path.join(WORKSPACE, `iteration-${it}`);
-  await mkdir(itDir, { recursive: true });
-  for (const skill of skills) await cp(skill.dir, path.join(itDir, 'skills', skill.name), { recursive: true });
-
-  console.log(`iteration-${it} · ${model ?? `${client} default model`} · judge ${judgeModel ?? `${client} default model`} · ${permissionMode} · configs: ${configs.join(',')} · runs: ${repetitions} · jobs: ${jobs}`);
-
+  const judge = noGrade ? 'off' : judgeModel ?? 'client default';
+  console.log(`${client} · ${model ?? 'client default'} · judge ${judge} · ${permissionMode} · configs: ${configs.join(',')} · runs: ${repetitions} · jobs: ${jobs} · also: ${alsoInstall.join(',') || 'none'}`);
+  if (adapter.measures.cost) console.log(`budget: $${budget} per agent invocation`);
   const queue = [];
   for (const skill of skills) {
-    const evalsFile = path.join(skill.dir, 'evals', 'evals.json');
-    if (!existsSync(evalsFile)) {
-      console.log(`- ${skill.name}: no evals.json, skipped`);
-      continue;
-    }
-    const { evals } = JSON.parse(await readFile(evalsFile, 'utf8'));
-    for (const testCase of evals.filter((e) => !caseIds || caseIds.includes(e.id)).slice(0, caseLimit)) {
-      const caseConfigs = configs.filter((config) => {
+    const data = JSON.parse(await readFile(path.join(skill.dir, 'evals', 'evals.json'), 'utf8'));
+    const ids = data.suites?.[suiteName];
+    if (suite && !Array.isArray(ids)) throw new Error(`Unknown suite ${suite}`);
+    const cases = expandChecks(data);
+    if (suite && ids.some(id => !cases.some(c => c.id === id))) throw new Error(`Unknown case ID in ${suite}`);
+    const selected = cases.filter(c => (!suite || ids.includes(c.id)) && (!caseIds || caseIds.includes(c.id))).slice(0, caseLimit);
+    const excluded = cases.filter(c => !selected.includes(c)).map(c => c.id);
+    if (excluded.length) console.log(`- ${skill.name} excluded by ${suite ? 'suite ' + suite + ' or ' : ''}selectors: ${excluded.join(',')}`);
+    for (const testCase of selected) {
+      const caseConfigs = configs.filter(config => {
         const reason = adapter.supports(testCase, config);
         if (reason) console.log(`- ${skill.name} #${testCase.id} ${config}: skipped on ${client}, ${reason}`);
         return !reason;
       });
       if (!caseConfigs.length) continue;
+      console.log(`- ${skill.name} #${testCase.id} ${caseConfigs.join(',')} · ${testCase.checks.length} checks · ${noGrade ? 0 : testCase.assertions?.length ?? 0} assertions`);
       for (let repetition = 1; repetition <= repetitions; repetition++) {
         queue.push({ skill, testCase, repetition, caseConfigs });
       }
     }
   }
+  if (!queue.length) throw new Error('No runnable cases match this selection');
+  console.log(`${queue.reduce((n, item) => n + item.caseConfigs.length, 0)} agent runs`);
+  await adapter.preflight(options);
+  if (dryRun) return;
 
+  // Reject stale packages before preparing the workspace.
+  execFileSync(process.execPath, [path.join(REPO, 'scripts', 'build.mjs'), '--check', adapter.package], { stdio: 'inherit' });
+  if (!existsSync(path.join(FIXTURE, 'node_modules'))) {
+    execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: FIXTURE, stdio: 'inherit' });
+  }
+  const it = await nextIteration();
+  const itDir = path.join(WORKSPACE, `iteration-${it}`);
+  await mkdir(itDir, { recursive: true });
+  for (const skill of skills) await cp(skill.dir, path.join(itDir, 'skills', skill.name), { recursive: true });
+
+  console.log(`iteration-${it}`);
   const runs = [];
   const meta = {
     client,
+    suite, jobs, no_grade: noGrade, budget_usd: adapter.measures.cost ? Number(budget) : null,
     iteration: it,
     created_at: new Date().toISOString(),
     model,
@@ -854,6 +882,7 @@ async function main() {
     runs_per_case: repetitions,
     also_install: alsoInstall,
   };
+  const onResult = () => { meta.first_result_ms ??= Date.now() - started; };
   let cursor = 0;
   await Promise.all(
     Array.from({ length: Math.min(jobs, queue.length) }, async () => {
@@ -861,7 +890,7 @@ async function main() {
         const { skill, testCase, repetition, caseConfigs } = queue[cursor++];
         console.log(`> ${skill.name} #${testCase.id} run ${repetition}`);
         try {
-          runs.push(...(await runCase(skill, testCase, itDir, repetition, caseConfigs)));
+          runs.push(...(await runCase(skill, testCase, itDir, repetition, caseConfigs, onResult)));
         } catch (error) {
           await writeBenchmark(await loadRuns(itDir), itDir, { ...meta, interrupted: true });
           throw error;
@@ -870,6 +899,7 @@ async function main() {
     }),
   );
 
+  meta.elapsed_ms = Date.now() - started;
   await writeBenchmark(runs, itDir, meta);
   console.log(`\nwrote ${path.relative(REPO, itDir)}/benchmark.json`);
 }

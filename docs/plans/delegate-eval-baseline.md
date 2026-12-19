@@ -1,8 +1,8 @@
 # A reproducible baseline for delegate
 
-**Status** · Plan agreed on 2026-12-19. No implementation or new measurements yet.
+**Status** · Step 1 implemented and checked offline. No live measurements yet. The initial decisions suite covers cases 5, 25 and 26. The baseline uses A, B and C from step 4.
 
-Read [AGENTS.md](../../AGENTS.md), [the measurements](../measurements.md) and [the earlier plan](delegate-held-decisions.md). Work on `delegate-eval-baseline`. Start with step 1 below. Keep the behaviour under test fixed throughout this work. Get the user's go-ahead before spending tokens on live runs.
+Read [AGENTS.md](../../AGENTS.md), [the measurements](../measurements.md) and [the earlier plan](delegate-held-decisions.md). Work on `delegate-eval-baseline`. Continue with step 2 below. Keep the behaviour under test fixed throughout this work. Get the user's go-ahead before spending tokens on live runs.
 
 ## What we need to learn
 

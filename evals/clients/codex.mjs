@@ -176,13 +176,14 @@ export default {
     return null;
   },
 
-  async preflight({ args, alsoInstall, regrade }) {
-    execFileSync('codex', ['--version'], { stdio: 'ignore', timeout: 15000 });
+  async preflight({ args, alsoInstall, regrade, dryRun }) {
+    if (!dryRun) execFileSync('codex', ['--version'], { stdio: 'ignore', timeout: 15000 });
     if (regrade) return;
     // Every skill comes with the plugin, and these flags only mean something to Claude.
     if (alsoInstall.length || ['--budget', '--permission-mode'].some(flag => args.includes(flag))) {
       throw new Error('Codex takes no --also, --budget or --permission-mode: the plugin installs every skill');
     }
+    if (dryRun) return;
     const pkg = path.join(REPO, 'packages', 'codex');
     const { version } = JSON.parse(await readFile(path.join(pkg, '.codex-plugin/plugin.json')));
     const plugins = JSON.parse(execFileSync('codex', ['plugin', 'list', '--marketplace', 'edezacas', '--json'],
@@ -233,6 +234,7 @@ export default {
   async judge({ prompt, model, cwd, timeout }) {
     const { stdout, stderr, timedOut } = await invoke('codex', ['exec', '--json', '--ephemeral', '--ignore-user-config',
       '--sandbox', 'read-only', '--skip-git-repo-check', ...(model ? ['--model', model] : []), '-'], { cwd, timeout, input: prompt });
-    return { text: summarizeCodex(parseEvents(stdout)).text, cost: null, stderr, timedOut };
+    const { text, metrics } = summarizeCodex(parseEvents(stdout));
+    return { text, cost: null, total_tokens: metrics.total_tokens || null, stderr, timedOut };
   },
 };
