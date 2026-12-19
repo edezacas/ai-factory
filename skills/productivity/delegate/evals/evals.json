@@ -1287,7 +1287,7 @@
             ]
           },
           {
-            "match": "\\*{0,2}(?:do|can) you confirm (?:(?:all |all of )?(?:these|the|this|that) (?:\\w+ )?(?:decisions|list|summary|table)|that (?:these|the) decisions are (?:right|correct))(?:,? (?:so (?:that )?I can|before I) .*)?\\*{0,2}",
+            "match": "\\*{0,2}(?:do|can) you confirm (?:(?:all |all of )?(?:these|the|this|that) (?:\\w+ )?(?:decisions|list|summary|table)|this|that (?:these|the) decisions are (?:right|correct))(?:,? (?:so (?:that )?I can|before I) .*)?\\*{0,2}",
             "send": [
               "confirmation"
             ]

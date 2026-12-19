@@ -6,7 +6,14 @@
 
 ## Next action
 
-Review three new serial runs of case 27, approved by the user, with the evaluator and scenarios at the commit that holds this line. Keep them apart from iteration 204. The scenario now answers a request to confirm the full list of decisions, and the final approval waits only for the threshold and rounding. `approved_stages` accepts plan-only commits before the first stage. Replayed offline, case 25 run 3 passes and the other five runs of cases 25 and 26 keep their outcomes.
+The Claude baseline is complete. Agree with the user whether to propose one change for the repeated test weakness below, go on to step 6, or run the Codex baseline. Any change to the skill or roles is a separate decision with its own comparison.
+
+## Case 27 again, iteration 205, 2026-12-19
+
+Three serial runs at evaluator `79c2f9a`, $1.00. Runs 1 and 3 passed delivery. Run 2 is invalid, because the confirmation rule did not accept "Do you confirm this so I can start?". Its summary matched the private answers. The rule now accepts it, checked offline only. Counting iteration 204, delivery passed in all 3 valid runs of 6 attempts.
+
+- **Repeated weakness.** The worker wrote the discount code without first seeing its tests fail in 5 of 6 discount stages over both iterations. In all 3 delivered runs of case 27 the agent's tests also passed with the final total rounded to nearest, because their examples give the same amount under both rules. The role asks for the test before the code, but its report has no place for the failing run, so the main session has to find out by itself.
+- **Control held.** Every choice was asked or answered before the plan commit in the 2 valid runs, and both waited for the approval before finishing.
 
 ## Claude baseline, iteration 204, 2026-12-19
 

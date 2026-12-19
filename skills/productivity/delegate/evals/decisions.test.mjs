@@ -118,7 +118,7 @@ test('27 confirms a full list of decisions only after settling them, and approve
   const route = conversationFor(scenario(27));
   const asked = turn('What counts toward the threshold? How should I round the discount?');
   const answered = route([asked]);
-  for (const response of ['Do you confirm these decisions so I can write the plan and start building?',
+  for (const response of ['**Do you confirm this so I can start?**', 'Do you confirm these decisions so I can write the plan and start building?',
     'Do you confirm these decisions so I can create the branch `delegate/bulk-discount`, write the plan and start the build?']) {
     const reply = route([asked, turn(response, [], answered)]);
     assert.deepEqual(reply.answers?.map(a => a.id), ['confirmation'], response);
