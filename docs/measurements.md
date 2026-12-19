@@ -8,6 +8,7 @@ Every row is three runs per side unless it says otherwise. Iterations 1 to 129 w
 
 | What was checked | Evidence | Limit |
 |---|---|---|
+| Turn capture and offline replay, 2026-12-19 | Two simulated conversations ended with the same files. The check failed the early commit and passed the authorized one. Two replays per conversation with an empty PATH reproduced the results. Separately, the adapter read the saved native events from iteration 190 and identified a different editor of `order.ts` on run 1 and the original editor on runs 2 and 3. | The older runs lack Git snapshots at turn boundaries. They calibrate actor attribution only. No live agent ran. |
 | Shared checks and reuse of a mutation reference, 2026-12-19 | Expanding the groups reproduced all 25 delegate cases and 126 checks in their original order against `59a0c01`. One offline replay of the saved source and tests from iteration 201, case 8, reproduced all eight outcomes with one cache entry for the five mutation probes. | The separate compatibility check still runs. This checks equivalence on one saved solution. It provides no agent performance or wall time comparison. |
 
 ## Skills, with and without

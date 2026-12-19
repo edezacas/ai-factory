@@ -115,3 +115,54 @@ test('event-only summaries infer packaged roles only for default spawns with a r
   assert.match(text, /- worker /);
   assert.match(text, /- default .*Read task.md/);
 });
+
+test('turn evidence separates native worker edits from encrypted instructions and cumulative usage', async t => {
+  const { home, save, activity } = await sessions(t);
+  const { default: client } = await import('./codex.mjs');
+  const start = turn_id => ({ type: 'task_started', turn_id });
+  const call = (name, args) => ({ type: 'function_call', namespace: 'collaboration', name,
+    arguments: JSON.stringify({ ...args, message: 'gAAAAsecret' }) });
+  await save('main', { id: 'main', cwd: home }, start('one'),
+    call('spawn_agent', { task_name: 'build' }), activity('started', 'w', '/root/build'),
+    start('two'), call('followup_task', { target: 'build' }), activity('interacted', 'w', '/root/build'),
+    { type: 'item_completed', item: { type: 'CommandExecution',
+      command: ['bash', '-lc', "sed -i 's/a/order.ts/' PROGRESS.md"], exit_code: 0 } });
+  const edit = file => ({ type: 'item_completed', item: { type: 'FileChange', status: 'completed', changes: { [file]: {} } } });
+  await save('w', { id: 'w', cwd: home, source: { subagent: { thread_spawn: { parent_thread_id: 'main' } } } },
+    {}, {}, edit('first.ts'), {}, edit('order.ts'),
+    { type: 'token_count', info: { total_token_usage: { input_tokens: 123 } } });
+  const rows = await codexEvidence(home, home, 'main');
+  const events = [{ type: 'turn.completed', usage: { input_tokens: 300, cached_input_tokens: 200 } }];
+  const { actors, usage } = client.observe({ events, rows, number: 2 });
+  assert.equal(usage.cumulative.input_tokens, 300);
+  assert.equal(usage.actors.find(a => a.id === 'w').total_token_usage.input_tokens, 123);
+  assert.deepEqual(actors.edits.filter(e => e.path.endsWith('.ts')), [{ path: 'order.ts', worker: 'w' }]);
+  assert.equal(actors.messages[0].message, null);
+  assert.match(actors.unknown.join(' '), /encrypted/);
+  assert.equal(actors.delegated, false);
+  assert.equal(client.observe({ events, rows: [], number: 1 }).actors.delegated, null);
+  assert.equal(client.observe({ events, rows, number: 3 }).actors.delegated, null);
+  const first = client.observe({ events, rows: rows.filter(r => Number(r.timestamp) < 4), number: 1 });
+  assert.equal(first.actors.delegated, true);
+  assert.deepEqual(first.actors.edits, [{ path: 'first.ts', worker: 'w' }]);
+  assert.equal(first.actors.launches[0].worker, 'w');
+});
+
+test('incomplete records never turn a known child into evidence of no delegation', async t => {
+  const { home, save, activity } = await sessions(t);
+  const { default: client } = await import('./codex.mjs');
+  await save('main', { id: 'main', cwd: home }, { type: 'task_started', turn_id: 'one' },
+    activity('started', 'worker', '/root/build'));
+  const rows = await codexEvidence(home, home, 'main');
+  const events = [{ type: 'turn.completed' }];
+  const { actors } = client.observe({ events, rows, number: 1 });
+  assert.equal(actors.delegated, true);
+  assert.equal(actors.launches[0].worker, 'worker');
+  assert.match(actors.unknown.join(' '), /worker/);
+  assert.match(await client.activity(events, home), /records were not found/);
+  assert.match(codexActivityOf([], events), /records were not found/);
+  const { appendFile } = await import('node:fs/promises');
+  await appendFile(home + '/sessions/log-main.jsonl', '\n{"incomplete"');
+  const truncated = await codexEvidence(home, home, 'main');
+  assert.equal(client.observe({ events, rows: truncated, number: 1 }).actors.delegated, null);
+});

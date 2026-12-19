@@ -51,7 +51,7 @@ function launches(parent, evidence) {
 // The activity in the common shape, from the native records codexEvidence() saved. Without
 // them only the main thread's events are left, and subagent activity is unknown.
 export function codexActivityOf(evidence, events = []) {
-  if (!evidence) {
+  if (!evidence?.length) {
     const done = items(events);
     return formatActivity({
       subagents: done.filter(i => i.type === 'collab_tool_call' && i.tool === 'spawn_agent')
@@ -118,8 +118,14 @@ export async function codexEvidence(home, cwd, thread) {
   const files = await readdir(root, { recursive: true }).catch(() => []);
   const evidence = [];
   const children = new Set();
-  await collect(thread);
-  for (const id of children) await collect(id);
+  try {
+    await collect(thread);
+    for (const id of children) await collect(id);
+  } catch (error) {
+    // A rollout can still be flushing or disappear while a turn is ending.
+    if (error instanceof SyntaxError || error.code === 'ENOENT') return [];
+    throw error;
+  }
   const roles = new Map(launches(evidence.filter(r => r.actor === 'parent'), evidence)
     .filter(s => s.child && s.role !== s.type).map(s => [s.child, s.role]));
   for (const row of evidence) {
@@ -138,6 +144,7 @@ export async function codexEvidence(home, cwd, thread) {
     const actor = id === thread ? 'parent' : meta.agent_role ?? 'unknown child';
     for (const {timestamp, payload: p} of rows) {
       const add = data => evidence.push({timestamp, id, actor, path: spawn?.agent_path, ...data});
+      if (p.type === 'token_count' && p.info) add({ usage: p.info });
       if (id === thread && p.type === 'task_started') add({turn: p.turn_id});
       if (id !== thread && p.type === 'task_complete') add({report: p.last_agent_message});
       if (p.type === 'function_call' && p.namespace === 'collaboration') {
@@ -157,7 +164,41 @@ export async function codexEvidence(home, cwd, thread) {
   }
 }
 
+// The native file grows across resumes. Never attribute old edits to a later reply.
+function observe({ events, rows, number }) {
+  const starts = rows.filter(r => r.turn);
+  const known = starts.length === number;
+  const current = known ? rows.slice(rows.lastIndexOf(starts.at(-1))) : [];
+  const parent = current.filter(r => r.actor === 'parent');
+  const unknown = known ? [] : ['Native records missing or turn boundaries do not match.'];
+  const spawned = launches(parent, current);
+  const launchesSeen = spawned.map(s => ({ worker: s.child ?? null, role: s.role, prompt: s.prompt, model: s.model }));
+  for (const r of parent.filter(r => r.kind === 'started')) {
+    if (!launchesSeen.some(s => s.worker === r.child)) launchesSeen.push({ worker: r.child, model: r.model, prompt: null });
+    if (!rows.some(row => row.id === r.child)) unknown.push('No activity recorded for worker ' + r.child);
+  }
+  const messages = parent.filter(r => ['followup_task', 'send_message'].includes(r.tool))
+    .map(r => ({ target: r.target, message: message(r.message) }));
+  for (const item of items(events).filter(i => i.type === 'collab_tool_call')) {
+    if (item.tool === 'spawn_agent' && !known) {
+      launchesSeen.push({ worker: item.receiver_thread_ids?.[0] ?? null, role: item.agent_type, prompt: message(item.prompt) });
+    }
+  }
+  if (launchesSeen.some(s => s.prompt == null) || messages.some(m => m.message == null)) unknown.push(ENCRYPTED);
+  const edits = current.filter(r => r.changes && r.status === 'completed')
+    .flatMap(r => Object.keys(r.changes).map(file => ({ path: relative(file), worker: r.actor === 'parent' ? 'main' : r.id })));
+  const delegated = launchesSeen.length ? true : known && events.some(e => e.type === 'turn.completed') ? false : null;
+  return {
+    actors: { delegated, launches: launchesSeen, edits, messages, unknown },
+    usage: {
+      cumulative: events.findLast(e => e.type === 'turn.completed')?.usage ?? null,
+      actors: current.filter(r => r.usage).map(r => ({ id: r.id, actor: r.actor, timestamp: r.timestamp, ...r.usage })),
+    },
+  };
+}
+
 export default {
+  observe,
   name: 'codex',
   package: 'codex',
   // A null model is the profile's for the agent, and Codex's own default for the judge.
@@ -210,7 +251,8 @@ export default {
     const thread = codexThread(events, session);
     const failure = events.find(e => e.type === 'turn.failed')?.error?.message || turn.err?.message ||
       summarizeCodex(events).metrics.run_error || (!thread && 'Missing or changed Codex thread id');
-    return { ...turn, session: thread, failure: failure || null };
+    const rows = await codexEvidence(codexHome, cwd, thread);
+    return { ...turn, rows, session: thread, failure: failure || null };
   },
 
   // Codex sessions remain in the active profile.
@@ -219,9 +261,8 @@ export default {
   summarize: summarizeCodex,
 
   // The session records hold what exec --json leaves out: subagents, their models and edits.
-  async afterRun({ stdout, workdir, dir }) {
-    const thread = parseEvents(stdout).find(e => e.type === 'thread.started')?.thread_id;
-    const evidence = await codexEvidence(codexHome, workdir, thread);
+  async afterRun({ lastTurn, dir }) {
+    const evidence = lastTurn.rows;
     await writeFile(path.join(dir, 'native-tools.json'), JSON.stringify(evidence, null, 2) + '\n');
   },
 

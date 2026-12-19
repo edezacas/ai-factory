@@ -259,7 +259,37 @@ async function install(from, to, workdir) {
 
 export { summarize, activityOf };
 
+function observe({ events, cwd }) {
+  const main = toolCalls(events.filter(e => !e.parent_tool_use_id));
+  const launches = main.filter(c => ['Agent', 'Task'].includes(c.name))
+    .map(c => ({ call: c.id, role: c.input?.subagent_type, prompt: c.input?.prompt ?? null }));
+  const messages = main.filter(c => c.name === 'SendMessage')
+    .map(c => ({ target: c.input?.to, message: c.input?.message ?? null }));
+  const successful = new Set(events.filter(e => e.type === 'user' && Array.isArray(e.message?.content))
+    .flatMap(e => e.message.content).filter(c => c.type === 'tool_result' && !c.is_error).map(c => c.tool_use_id));
+  const edits = [];
+  const actors = new Map();
+  for (const { type, message, parent_tool_use_id: call } of events) {
+    if (type !== 'assistant') continue;
+    actors.set(message.id, { call, model: message.model, usage: message.usage ?? null });
+    for (const c of message.content ?? []) {
+      if (!['Edit', 'Write'].includes(c.name) || !successful.has(c.id)) continue;
+      const file = c.input.file_path;
+      edits.push({ path: path.isAbsolute(file) ? path.relative(cwd, file) : file, worker: call ? null : 'main', call });
+    }
+  }
+  const result = events.findLast(e => e.type === 'result');
+  const delegated = launches.length ? true : actors.size && result?.subtype === 'success' ? false : null;
+  const unknown = ['A parent tool call identifies a launch, not a persistent worker across turns.'];
+  if (delegated === null) unknown.push('No complete assistant trace.');
+  return {
+    actors: { delegated, launches, messages, edits, unknown },
+    usage: { cumulative: result?.modelUsage ?? null, cost_usd: result?.total_cost_usd ?? null, actors: [...actors.values()] },
+  };
+}
+
 export default {
+  observe,
   name: 'claude',
   package: 'claude-code',
   defaults: { model: 'claude-sonnet-5-5', judgeModel: 'claude-opus-5-5', configs: 'with,without', permissionMode: 'dontAsk' },

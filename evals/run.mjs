@@ -7,6 +7,7 @@
 //
 //   evals/workspace/iteration-N/<skill>/eval-<id>-<slug>/
 //     with_skill/run-K/{outputs,events.jsonl,transcript.md,timing.json,grading.json,baseline.json}
+//     with_skill/run-K/{evidence.json,history.pack,process.json}
 //     without_skill/{...}
 //   evals/workspace/iteration-N/benchmark.json
 //
@@ -26,6 +27,7 @@
 //   node evals/run.mjs --only ask-me --also tdd  # another skill installed, to see them compete
 //   node evals/run.mjs --no-grade               # no judge: enough to measure activation
 
+import { recordRun } from './evidence.mjs';
 import { expandChecks, cleanEnv, mapValues, parseEvents } from './lib.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, cp, writeFile, readFile, readdir, rm } from 'node:fs/promises';
@@ -606,18 +608,27 @@ async function gradeCase(testCase, config, response, files, dir, baseline) {
 // out, a turn fails, or the case's `until` command exits 0 in the workdir. A case with
 // long turns, such as several stages between checkpoints, sets its own `timeout_s` per turn.
 // The adapter keeps the session until finish(), so every turn resumes the same one.
-async function converse(testCase, cwd) {
+async function converse(testCase, cwd, record, skillName) {
   const replies = testCase.replies ?? [];
   const turns = [];
   let session = null;
-  for (const input of [promptOf(testCase), ...replies.map(message)]) {
-    const timeout = testCase.timeout_s ? testCase.timeout_s * 1000 : RUN_TIMEOUT_MS;
-    const turn = await adapter.turn({ cwd, input, session, timeout, model, permissionMode, budget });
-    turns.push(turn);
-    session = turn.session;
-    if (turn.failure || (testCase.until && untilReached(testCase.until, cwd))) break;
+  try {
+    for (const input of [promptOf(testCase), ...replies.map(message)]) {
+      const timeout = testCase.timeout_s ? testCase.timeout_s * 1000 : RUN_TIMEOUT_MS;
+      const turn = await adapter.turn({ cwd, input, session, timeout, model, permissionMode, budget });
+      const events = parseEvents(turn.stdout);
+      const { text: response, metrics } = adapter.summarize(events, skillName);
+      const observed = adapter.observe({ events, cwd, rows: turn.rows, number: turns.length + 1 });
+      await record.observe({ input, response, session: turn.session, failure: turn.failure,
+        duration_ms: turn.durationMs, timed_out: turn.timedOut, tool_calls: metrics.tool_calls, ...observed });
+      turns.push({ ...turn, input, response });
+      session = turn.session;
+      if (turn.failure || (testCase.until && untilReached(testCase.until, cwd))) break;
+    }
+  } finally {
+    await adapter.finish(cwd);
   }
-  await adapter.finish(cwd);
+  await record.finish();
   return turns;
 }
 
@@ -650,18 +661,16 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs, onResult
     const outputsDir = path.join(dir, 'outputs');
     await mkdir(outputsDir, { recursive: true });
 
+    const record = await recordRun(workdir, dir, testCase.process);
     const started = Date.now();
-    const turns = await converse(testCase, workdir);
+    const turns = await converse(testCase, workdir, record, skill.name);
     const stdout = turns.map((t) => t.stdout).join('');
     const stderr = turns.map((t) => t.stderr).join('');
     const timedOut = turns.some((t) => t.timedOut);
-    const summarizeTurn = adapter.summarize;
-    const { text: lastText, metrics } = summarizeTurn(parseEvents(stdout), skill.name);
+    const { metrics } = adapter.summarize(parseEvents(stdout), skill.name);
     metrics.replies_sent = turns.length - 1;
     // The judge reads every turn, with the reply that started it.
-    const text = turns.length > 1
-      ? turns.map((t, i) => (i ? `--- user: ${message(testCase.replies[i - 1])} ---\n\n` : '') + summarizeTurn(parseEvents(t.stdout)).text).join('\n\n')
-      : lastText;
+    const text = turns.map((t, i) => (i ? `--- user: ${t.input} ---\n\n` : '') + t.response).join('\n\n');
     await writeFile(path.join(dir, 'events.jsonl'), stdout);
     if (stderr.trim()) await writeFile(path.join(dir, 'stderr.log'), stderr);
 
@@ -671,7 +680,7 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs, onResult
     await writeFile(path.join(dir, 'transcript.md'), text + '\n');
     await writeFile(path.join(dir, 'timing.json'), JSON.stringify(timing, null, 2) + '\n');
     const files = await collectOutputs(workdir, outputsDir, expected);
-    await adapter.afterRun({ stdout, workdir, dir });
+    await adapter.afterRun({ stdout, workdir, dir, lastTurn: turns.at(-1) });
     const checksStarted = Date.now();
     const checks = await runChecks(testCase, workdir, skill.dir);
     timing.checks_ms = Date.now() - checksStarted;

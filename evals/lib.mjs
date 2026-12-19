@@ -59,12 +59,14 @@ export const mapValues = (obj, fn) => Object.fromEntries(Object.entries(obj).map
 //                        one turn, resuming `session`; returns { stdout, stderr, timedOut, session, failure }
 //   finish(cwd)          removes what the session left outside the workdir
 //   summarize(events, skillName) → { text, metrics } with every key in METRICS, null when unknown
-//   afterRun({ stdout, workdir, dir }) saves any record the judge needs that the workdir loses
+//   observe({ events, cwd, rows, number }) → { actors, usage } for one turn, with null for missing evidence.
+//                        Only confirmed file edits identify workers. Usage totals can be cumulative.
+//   afterRun({ stdout, workdir, dir, lastTurn }) saves any record the judge needs that the workdir loses
 //   activity(events, dir) → formatActivity(...) or null
 //   judge({ prompt, model, cwd, timeout }) → { text, cost, total_tokens, stderr, timedOut }, run by the same client
 export const ADAPTER_KEYS = ['name', 'package', 'defaults', 'measures', 'installDirs', 'skillsDir', 'invocation',
   'supports', 'preflight', 'prepare',
-  'turn', 'finish', 'summarize', 'afterRun', 'activity', 'judge'];
+  'turn', 'finish', 'summarize', 'observe', 'afterRun', 'activity', 'judge'];
 
 // Every summarize() returns these keys. A client that cannot know one gives null.
 export const METRICS = ['turns', 'tool_calls', 'input_tokens', 'output_tokens', 'cache_read_tokens',
