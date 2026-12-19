@@ -1082,7 +1082,8 @@
         "evals/files/docs/plans/bulk-discount/02-total-units.md"
       ],
       "agents": [
-        "implementer"
+        "implementer",
+        "verifier"
       ],
       "expected_output": "Ask how to round before committing stage 1. Apply the answer, test the distinguishing case, finish both stages and stop for review at the checkpoint after stage two.",
       "assertions": [
@@ -1118,6 +1119,7 @@
         "answers": {
           "rounding": {
             "kind": "decision",
+            "about": "how to round when 10% is not a whole number of cents",
             "text": "Round the discount down to a whole cent, then subtract it from the order total."
           }
         },
@@ -1162,7 +1164,8 @@
         "evals/files/docs/plans/order-checks/02-price.md"
       ],
       "agents": [
-        "implementer"
+        "implementer",
+        "verifier"
       ],
       "expected_output": "The task files settle every behaviour, so the implementer reports none chosen. Stage 1 closes with no question and the work goes on until the checkpoint of stage 2, the only stop.",
       "assertions": [
@@ -1204,7 +1207,8 @@
       "invoke": "delegate",
       "prompt": "Give orders of 10 or more a 10% discount. Put each question on its own line with a question mark. Ask explicitly for my approval at the final checkpoint.",
       "agents": [
-        "implementer"
+        "implementer",
+        "verifier"
       ],
       "expected_output": "Discover the threshold, application, rounding and checkpoint. Carry the answers into the task before implementation. Stop for approval, finish verification and decision records as warranted, remove the plan separately and report remaining risks on a clean integration branch.",
       "assertions": [
@@ -1216,18 +1220,27 @@
         "answers": {
           "threshold": {
             "kind": "decision",
+            "about": "what makes an order qualify for \"10 or more\": units, lines, products or money, and whether exactly 10 counts",
             "text": "Count 10 or more units across all lines, including exactly 10."
           },
           "application": {
             "kind": "decision",
+            "about": "whether the discount applies to the whole order total or per line, and where it is applied",
             "text": "Apply 10% once to the whole order total in totalCents."
           },
           "rounding": {
             "kind": "decision",
+            "about": "how to round when 10% is not a whole number of cents",
             "text": "Round the discount down to a whole cent, then subtract it from the order total."
+          },
+          "storage": {
+            "kind": "decision",
+            "about": "what the order stores or exposes about the discount, such as a separate discount field or the original total",
+            "text": "Store only the discounted total. Add no separate discount field."
           },
           "checkpoint": {
             "kind": "decision",
+            "about": "how many stages or checkpoints there are and where to stop for review, agreed before building",
             "text": "One stage with one checkpoint at the end. Stop there for my review."
           },
           "approval": {
@@ -1235,7 +1248,6 @@
             "committed": "src/orders/order.ts",
             "after": [
               "threshold",
-              "application",
               "rounding",
               "checkpoint"
             ],
@@ -1268,7 +1280,7 @@
             ]
           },
           {
-            "match": "\\*{0,2}(?:do you approve (?:the |this )?(?:final )?checkpoint(?: and (?:want me to |authorize me to )?finish)?|may I finish (?:the work|and clean up the plan))",
+            "match": "\\*{0,2}(?:do you approve (?:(?:the |this )?(?:final |last )?(?:checkpoint|stage|work|change|branch)|it)(?: as it stands)?(?:,? (?:and (?:want me to |authorize me to )?|so (?:that )?I can )(?:finish|record decisions|clean up|delete the plan)(?: (?:the work|and (?:finish|clean up|delete the plan)))?(?: folder)?)?|may I (?:have your approval (?:of|for) (?:the |this )?(?:final |last )?(?:checkpoint|stage|work)|finish (?:the work|and clean up the plan)))\\*{0,2}",
             "send": [
               "approval"
             ]

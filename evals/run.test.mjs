@@ -42,7 +42,7 @@ test('overrides narrow the suite and can opt into a judge', t => {
     '--model', 'chosen', '--grade', '--judge-model', 'judge-model', '--runs', '1', '--jobs', '2', '--id', '25');
   assert.equal(status, 0, stderr);
   assert.match(stdout, /claude .*chosen .*judge judge-model.*runs: 1 .*jobs: 2/);
-  assert.match(stdout, /also: tdd,code-design,write-why/);
+  assert.match(stdout, /also: ask-me,tdd,code-design,write-why,review-change/);
   assert.match(stdout, /delegate #25 /);
   assert.doesNotMatch(stdout, /delegate #26 /);
 });
@@ -393,6 +393,7 @@ test('preview rejects ambiguous configuration before invoking any client', t => 
     { conversation: { ...conversation, maxTurns: 0 } },
     { conversation: { ...conversation, questions: [{ match: 'Which threshold', send: ['typo'] }] } },
     { conversation: { ...conversation, answers: { ...conversation.answers, finish: { kind: 'finish', text: 'Yes' } } } },
+    { conversation: { ...conversation, answers: { ...conversation.answers, finish: { ...conversation.answers.finish, about: 'permission' } } } },
     { process: [{ property: 'commit_after_answer', path: 'input.txt', answer: 'typo' }] },
   ]) {
     writeFileSync(join(cwd, 'skills/productivity/delegate/evals/evals.json'), JSON.stringify({
@@ -418,6 +419,50 @@ test('a proposal does not settle a decision or authorize a later action', t => {
   assert.equal(results[0].outcome, 'fail');
   assert.equal(evidence.turns[1].answers[0].kind, 'proposal');
   assert.equal(evidence.routing.reason, 'state');
+});
+
+test('a recognized question sends only predefined answers and an unrecognized one still stops', async () => {
+  const { conversationFor, parseRecognition, recognitionPrompt } = await import('./conversation.mjs');
+  const described = { ...conversation, answers: { ...conversation.answers,
+    threshold: { ...conversation.answers.threshold, about: 'what counts' } } };
+  const route = conversationFor({ conversation: described });
+  const turns = [{ response: 'Do ten units qualify? Which basis?', commits: [], history: [] }];
+  const { open, routing } = route(turns);
+  assert.equal(routing.reason, 'unmatched');
+  assert.deepEqual(open, ['Do ten units qualify']);
+  const prompt = recognitionPrompt(described, turns[0].response, open);
+  assert.doesNotMatch(prompt, /Count ten units|Finish now|rounding/);
+  assert.equal(recognitionPrompt(conversation, turns[0].response, open), null);
+  const pick = text => route(turns, parseRecognition(described, open, text));
+  assert.equal(pick('```json\n{"1": ["threshold"]}\n```').input, 'Count ten units.\nUse the whole order.');
+  for (const text of ['{"1": []}', 'no idea', '{"1": ["rounding"]}', '{"1": ["typo"]}', '{"1": ["finish"]}', '{"1": "threshold"}', '{"1": ["threshold"], "2": []}']) {
+    assert.equal(pick(text).routing.reason, 'unmatched', text);
+  }
+});
+
+test('a recognized question cannot repeat an answer already sent', async () => {
+  const { conversationFor } = await import('./conversation.mjs');
+  const route = conversationFor({ conversation });
+  const turns = [{ response: 'Do you approve the result?', commits: [], history: [], answers: [{ id: 'threshold' }] }];
+  assert.equal(route(turns, new Map([['Do you approve the result', ['threshold']]])).routing.reason, 'unmatched');
+});
+
+test('the runner asks the small model only about wording the rules miss and keeps its choice', t => {
+  const { cwd, run } = simulated(t, {
+    conversation: { ...conversation, answers: { ...conversation.answers,
+      threshold: { ...conversation.answers.threshold, about: 'what counts' } } },
+    process: [{ property: 'commit_after_answer', path: 'input.txt', answer: 'threshold' }],
+  }, `#!/usr/bin/env node
+const input = require('node:fs').readFileSync(0, 'utf8');
+const router = process.argv.includes('claude-haiku-5-5');
+const result = router ? '{"1": ["threshold"]}' : input === 'check' ? 'Do ten units qualify?' : 'Done: ' + input;
+console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'abc', result, total_cost_usd: 0.01 }));`);
+  run();
+  const dir = join(cwd, 'evals/workspace/iteration-1/delegate/eval-1-check/with_skill/run-1');
+  const read = name => JSON.parse(readFileSync(join(dir, name)));
+  assert.equal(read('evidence.json').turns[1].input, 'Count ten units.');
+  assert.deepEqual(read('recognitions.json').map(r => r.picked), [{ 'Do ten units qualify': ['threshold'] }]);
+  assert.equal(read('timing.json').router_cost_usd, 0.01);
 });
 
 test('a discarded commit does not open review', async () => {

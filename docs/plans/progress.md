@@ -2,19 +2,33 @@
 
 **Last updated** · 2026-12-19 · Branch `delegate-eval-baseline` · [Evaluation plan](delegate-eval-baseline.md)
 
-**Resume at step 5 — establish the Codex baseline.** The user deferred live runs to 2026-12-20. No live evaluation has run for this plan. Get explicit approval before spending quota. The last commit is `e12ae6f`. Steps 3 and 4 are verified in the working tree, including new untracked evaluator and test files.
+**Resume at step 5 — establish the Claude baseline.** On 2026-12-19 the user put Claude before Codex and approved three smoke runs. Steps 3 and 4 are committed in `f239e35`, not pushed.
 
 ## Next action
 
-Review `git status -sb` and pin the evaluator and scenario revisions before measuring. Check the isolated Codex profile, CLI, plugin, actor settings, permissions, timeouts and dependencies against [step 5](delegate-eval-baseline.md#5-establish-the-codex-baseline). The preview below is offline. Removing `--dry-run` schedules nine real agent runs, serially, without a judge.
+Review the nine baseline runs, approved by the user on 2026-12-19, with the evaluator and scenarios at the commit that holds this line. They run serially on Opus 5.5 with `bypassPermissions` and no judge. Report them as [step 5](delegate-eval-baseline.md#5-establish-the-claude-baseline) asks. Case 27 no longer needs the application answer before the final approval, and its check still fails when the question is not asked. The suite installs the verifier and `review-change`.
 
-## Step 5 preflight, 2026-12-19
+## Second smoke on Claude, 2026-12-19
 
-Offline only, no agent has run.
+Iteration 203, cases 25 and 27 once each, $0.81 for the agents and under $0.01 for question recognition. These runs do not count. A small model now recognizes decision questions that no rule matches, `ask-me` is installed with the suite and case 27 has a private answer about the stored total. All 115 offline tests pass.
 
-- **Ready.** The skills, roles, client inputs and Codex package have no changes against `bfaf50b` outside the evals. The installed plugin 0.23.0 is enabled and identical to the repository package. The 111 offline tests, 4 calibrations, preview, package and whitespace checks pass. Codex CLI 0.179.0, Node 26.15.1, TypeScript 5.9.3, Vitest 3.2.7. The default profile sets `gpt-6.3-astra` with high effort. Each turn has 300 s.
-- **Blocked, profile.** The default Codex profile is not isolated. It enables an unrelated plugin, carries unrelated skills and runs hooks after tool use and on stop. Use a clean `CODEX_HOME`, which needs a login by the user. Skills under `~/.agents/skills` may still load from the home folder, so check that too.
-- **Blocked, revisions.** Steps 3 and 4 are uncommitted, so the evaluator and scenarios have no revision to pin.
+- **Case 25 completed.** Held stage, answer, both commits and the stop at the checkpoint. All four checks pass, 90 s, $0.46. `held_implementation` is `unknown` because the worker edited the code through the shell, which the client does not attribute. Check it by hand against the diff at turn 1.
+- **Case 27 stopped at the approval.** It asked four questions before planning, got the private answers, built one stage and asked for approval. The approval requires an earlier answer about applying the discount to the whole total, and the agent never asked that. It only stated it while explaining the threshold. The same happened in iteration 202. The run ends as a state stop with `delivery` invalid and the application check failed. 62 s, $0.34.
+- **Observed in delegate, one run each.** In case 27 the agent's tests miss two seeded mistakes, rounding the final total to nearest and rounding per line. In both runs the main session reported that the implementer had not seen the tests fail before writing the code.
+- **Verifier.** The plugin ships it and delegate offers it at the checkpoint, but the cases install only the implementer. In case 25 the agent noticed.
+
+## Step 5 smoke on Claude, 2026-12-19
+
+Iteration 202, one run per case in parallel, Opus 5.5, `bypassPermissions`, no judge, $0.80 in total. These runs do not count for the baseline.
+
+- **Case 26 passed.** Both stages were committed separately and it stopped at the agreed checkpoint. 44 s, $0.33.
+- **Case 25 is invalid, an evaluator failure.** It held the stage uncommitted and asked how to round, as expected. The wording did not match the rules. 32 s, $0.28.
+- **Case 27 is invalid, an evaluator failure.** It asked about the threshold, rounding, the stored total and the checkpoint before planning. The rules expect open questions and these were yes or no confirmations of a recommendation. The private answers are full statements, so they would still answer those questions. Only the stored total has no private answer. 12 s, $0.18.
+- **Missing companion.** In case 27 the agent said `ask-me` was not installed. The plugin ships it, but the suite installs only `tdd`, `code-design` and `write-why`.
+
+## Codex preflight, 2026-12-19
+
+Codex comes after Claude. The installed plugin 0.23.0 matches the repository package, which has no changes against `bfaf50b`. Codex CLI 0.179.0, default profile with `gpt-6.3-astra` and high effort. That profile is not isolated. It enables an unrelated plugin, unrelated skills and hooks. Use a clean `CODEX_HOME`, which needs a login by the user, and check whether skills under `~/.agents/skills` still load there.
 
 ## Completed and verified
 
@@ -25,7 +39,7 @@ Offline only, no agent has run.
 
 ## Remaining work and limits
 
-- After the baseline, probe recovery and failures (6). Keep the product fixed at `bfaf50b` (plugin 0.23.0, delegate 0.19.0). The [held-decisions plan](delegate-held-decisions.md) stays paused after its first step.
+- After the Claude baseline, run the Codex one. Then probe recovery and failures (6). Keep the product fixed at `bfaf50b` (plugin 0.23.0, delegate 0.19.0). The [held-decisions plan](delegate-held-decisions.md) stays paused after its first step.
 - The binary comparison rule remains open. Keep the existing evidence convention until the user agrees to a replacement. Set token budgets after measuring the baseline.
 
 ## Offline checks

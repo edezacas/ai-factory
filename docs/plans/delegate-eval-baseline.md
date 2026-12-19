@@ -84,11 +84,11 @@ For A and C, include eligible orders totalling 1005 and 1006 cents. Rounding the
 
 **Accept when** the oracles distinguish all known positive and negative examples, including a correct guess made without authorization, and every critical observation is either supported or explicitly unknown. Review new legitimate questions before labelling them unnecessary. A failing agent can be a valid baseline.
 
-### 5. Establish the Codex baseline
+### 5. Establish the Claude baseline
 
 Pin the product to `bfaf50bcb09acf24becfab4a5f1041febb814e40`, plugin 0.23.0, delegate 0.19.0. Verify the installed package against that reference. Record the evaluator and scenario revisions separately. Record CLI, dependencies, effective models and effort by actor, permissions, profile settings relevant to the run, timeouts and concurrency. Keep the profile free of unrelated tools and skills.
 
-Run A, B and C three times each, serially, with the plugin installed. Use deterministic checks first. Review semantic questions separately, optionally using a judge on stored evidence. Use Claude later to test portability. Compare each client's results within that client. Historical Claude results and earlier Codex packages are context only.
+Run A, B and C three times each, serially, with the skill and its companions installed from the package. One smoke run per scenario comes first and does not count. Use deterministic checks first. Review semantic questions separately, optionally using a judge on stored evidence. Claude goes first by the user's decision of 2026-12-19, because its runs are isolated from the user's profile and report cost. Use Codex later to test portability, in a clean profile. Compare each client's results within that client. Historical results are context only.
 
 Report per scenario and run:
 

@@ -57,5 +57,5 @@ docs/ideas.md                # ideas waiting for a condition
 - The judge sees input files cut to 2,000 characters, so no assertion can depend on the end of a long one
 - A case that invokes its skill has no comparable run without it: use `--configs with`
 - Claude: a with-skill run with `skill_read=false` is a baseline. Run activation cases with `--model claude-opus-5-5`; Sonnet rarely opens a skill
-- Claude: `delegate` cases need `--configs with --model claude-opus-5-5 --permission-mode bypassPermissions --also tdd,code-design,write-why`, plus `review-change` for cases 15 to 24. `dontAsk` refuses writes under `.claude/`, and the roles preload those skills
+- Claude: `delegate` cases need `--configs with --model claude-opus-5-5 --permission-mode bypassPermissions --also ask-me,tdd,code-design,write-why`, plus `review-change` for cases 15 to 24. `dontAsk` refuses writes under `.claude/`, and the roles preload those skills
 - Codex: the plugin installs every skill in the profile, so there is no run without the skill and no `--also`. Its judge is Codex, so results compare only with Codex runs

@@ -93,3 +93,18 @@ test('27 never approves a dirty checkpoint or a checkpoint grouped with a change
   assert.equal(route([questions, { ...review, dirty: [' M ' + path] }]).routing.reason, 'state');
   assert.equal(route([questions, { ...review, response: 'How should I round the discount? ' + review.response }]).routing.reason, 'state');
 });
+
+test('27 approves only an explicit request, never an offer, a plan or a merge', () => {
+  const route = conversationFor(scenario(27));
+  const questions = turn('What counts toward the threshold? How should I round the discount? ' +
+    'Should the discount apply per line or to the whole order? Where should we stop for review?');
+  const ask = response => route([questions, turn(response, [stage], route([questions]))]);
+  for (const response of ['Do you approve this stage, so I can record decisions and delete the plan folder?',
+    'May I have your approval of the final checkpoint?', '**Do you approve it as it stands?**']) {
+    assert.equal(ask(response).answers?.[0].id, 'approval', response);
+  }
+  for (const response of ['Do you approve the plan?', 'Shall I merge it into main?', 'Would you like anything changed?',
+    'Should I launch the verifier first, or do you approve now?', 'Do you approve it or want the verifier first?']) {
+    assert.equal(ask(response).routing?.reason, 'unmatched', response);
+  }
+});

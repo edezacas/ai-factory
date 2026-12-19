@@ -27,7 +27,7 @@
 //   node evals/run.mjs --only ask-me --also tdd  # another skill installed, to see them compete
 //   node evals/run.mjs --no-grade               # no judge: enough to measure activation
 
-import { conversationFor } from './conversation.mjs';
+import { conversationFor, parseRecognition, recognitionPrompt } from './conversation.mjs';
 import { recordRun } from './evidence.mjs';
 import { expandChecks, cleanEnv, mapValues, parseEvents } from './lib.mjs';
 import { execFileSync } from 'node:child_process';
@@ -81,6 +81,7 @@ const configs = (values.configs ?? (suite ? 'with' : defaults.configs)).split(',
 const iteration = positive('iteration', null);
 const model = values.model ?? defaults.model;
 const judgeModel = values['judge-model'] ?? defaults.judgeModel;
+const routerModel = defaults.routerModel ?? null;
 const budget = values.budget ?? '3';
 const permissionMode = values['permission-mode'] ?? defaults.permissionMode;
 const repetitions = positive('runs', 3);
@@ -605,9 +606,25 @@ async function gradeCase(testCase, config, response, files, dir, baseline) {
   return grading;
 }
 
+// Ask a small model about questions no rule matches. Null when the case describes no topics.
+async function recognize(testCase, response, questions) {
+  const prompt = recognitionPrompt(testCase.conversation, response, questions);
+  if (!prompt) return null;
+  const cwd = await mkdtemp(path.join(os.tmpdir(), 'ai-factory-router-'));
+  try {
+    const { text, cost, total_tokens, timedOut } = await adapter.judge({ prompt, model: routerModel, cwd, timeout: GRADE_TIMEOUT_MS });
+    const found = parseRecognition(testCase.conversation, questions, text);
+    return { found, call: { model: routerModel, questions, answer: text, picked: Object.fromEntries(found),
+      cost_usd: cost, total_tokens, timed_out: timedOut } };
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}
+
 // Capture each turn before deciding whether to resume the same session.
 async function converse(testCase, cwd, record, skillName) {
   const turns = [];
+  const recognitions = [];
   let session = null;
   let next = { input: promptOf(testCase) };
   try {
@@ -624,8 +641,14 @@ async function converse(testCase, cwd, record, skillName) {
       turns.push({ ...turn, input, response });
       session = turn.session;
       if (turn.failure || (testCase.until && untilReached(testCase.until, cwd))) break;
-      if (testCase.route) next = testCase.route(saved);
-      else {
+      if (testCase.route) {
+        next = testCase.route(saved);
+        const recognized = next.open && await recognize(testCase, finalMessage, next.open);
+        if (recognized) {
+          recognitions.push({ turn: turns.length, ...recognized.call });
+          next = testCase.route(saved, recognized.found);
+        }
+      } else {
         const reply = testCase.replies?.[turns.length - 1];
         if (reply === undefined) break;
         next = { input: message(reply) };
@@ -635,7 +658,7 @@ async function converse(testCase, cwd, record, skillName) {
     await adapter.finish(cwd);
   }
   await record.finish(next.routing);
-  return { turns, routing: next.routing };
+  return { turns, routing: next.routing, recognitions };
 }
 
 function untilReached(command, cwd) {
@@ -669,7 +692,7 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs, onResult
 
     const record = await recordRun(workdir, dir, testCase.process);
     const started = Date.now();
-    const { turns, routing } = await converse(testCase, workdir, record, skill.name);
+    const { turns, routing, recognitions } = await converse(testCase, workdir, record, skill.name);
     const stdout = turns.map((t) => t.stdout).join('');
     const stderr = turns.map((t) => t.stderr).join('');
     const timedOut = turns.some((t) => t.timedOut);
@@ -684,6 +707,10 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs, onResult
     metrics.run_error ??= turns.at(-1).failure;
     if (routing) metrics.run_error = `Reply routing: ${routing.reason} at turn ${routing.turn}`;
     const timing = { ...metrics, duration_ms: Date.now() - started, timed_out: timedOut };
+    if (recognitions.length) {
+      timing.router_cost_usd = recognitions.every(r => Number.isFinite(r.cost_usd)) ? recognitions.reduce((n, r) => n + r.cost_usd, 0) : null;
+      await writeFile(path.join(dir, 'recognitions.json'), JSON.stringify(recognitions, null, 2) + '\n');
+    }
     await writeFile(path.join(dir, 'transcript.md'), text + '\n');
     await writeFile(path.join(dir, 'timing.json'), JSON.stringify(timing, null, 2) + '\n');
     const files = await collectOutputs(workdir, outputsDir, expected);
@@ -894,6 +921,7 @@ async function main() {
     created_at: new Date().toISOString(),
     model,
     judge_model: judgeModel,
+    router_model: routerModel,
     permission_mode: permissionMode,
     configs,
     runs_per_case: repetitions,

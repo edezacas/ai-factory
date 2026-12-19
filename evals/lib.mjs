@@ -46,7 +46,8 @@ export const mapValues = (obj, fn) => Object.fromEntries(Object.entries(obj).map
 //
 // Each file in evals/clients/ (tests aside) is one client, and its default export is:
 //   name, package        its --client value and its folder in packages/
-//   defaults             { model, judgeModel, configs, permissionMode }; null model means the client's own default
+//   defaults             { model, judgeModel, configs, permissionMode }; null model means the client's own default.
+//                        Optional routerModel recognizes questions in a private conversation
 //   measures             { cost, skillRead }: what its runs can report
 //   installDirs          folders it installs into the workdir, never read as the agent's work
 //   skillsDir            where the workdir's installed skills live, for $SKILLS_DIR in cases; null if not in the workdir

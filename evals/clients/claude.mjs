@@ -292,9 +292,9 @@ export default {
   observe,
   name: 'claude',
   package: 'claude-code',
-  defaults: { model: 'claude-sonnet-5-5', judgeModel: 'claude-opus-5-5', configs: 'with,without', permissionMode: 'dontAsk' },
+  defaults: { model: 'claude-sonnet-5-5', judgeModel: 'claude-opus-5-5', routerModel: 'claude-haiku-5-5', configs: 'with,without', permissionMode: 'dontAsk' },
   suiteDefaults: skill => skill === 'delegate'
-    ? { model: 'claude-opus-5-5', also: 'tdd,code-design,write-why' }
+    ? { model: 'claude-opus-5-5', also: 'ask-me,tdd,code-design,write-why,review-change' }
     : {},
   // What the runs of this client can report.
   measures: { cost: true, skillRead: true },
