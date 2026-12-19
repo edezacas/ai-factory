@@ -99,3 +99,19 @@ test('missing worker activity or a missing user message cannot establish a held 
   assert.equal(check('held_implementation', [first, last]).outcome, 'unknown');
   assert.equal(check('held_implementation', [planning, { ...correction, input: null }]).outcome, 'unknown');
 });
+
+test('a later routing stop leaves an observed planning question before delegation intact', () => {
+  const turns = [planning, { ...correction, commits: [], response: 'What next?' }];
+  const checks = [{ property: 'held_implementation', path, reply, question }];
+  const result = replay({ turns, checks, routing: { reason: 'unmatched', turn: 2 } }).results[0];
+  assert.equal(result.outcome, 'not_exercised');
+  assert.equal(result.before_delegation, true);
+});
+
+test('the recorded answer IDs must agree with the input, even when grouped', () => {
+  const checks = [{ property: 'commit_after_answer', path, answer: 'rounding' }];
+  const answers = [{ id: 'rounding', text: reply }, { id: 'threshold', text: 'Ten.' }];
+  const assess = input => replay({ checks, turns: [planning, { ...correction, input, answers }] }).results[0];
+  assert.equal(assess('Ten.').outcome, 'invalid');
+  assert.equal(assess('Round down.\nTen.').outcome, 'pass');
+});

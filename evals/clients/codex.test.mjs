@@ -166,3 +166,11 @@ test('incomplete records never turn a known child into evidence of no delegation
   const truncated = await codexEvidence(home, home, 'main');
   assert.equal(client.observe({ events, rows: truncated, number: 1 }).actors.delegated, null);
 });
+
+test('only the final message can request a private answer', () => {
+  const events = ['Which threshold?', 'Ready for review.'].map(text =>
+    ({ type: 'item.completed', item: { type: 'agent_message', text } }));
+  const summary = summarizeCodex(events);
+  assert.equal(summary.text, 'Which threshold?\n\nReady for review.');
+  assert.equal(summary.finalMessage, 'Ready for review.');
+});

@@ -47,3 +47,58 @@ git -C "$scratch" show "$commit:$task"
 ```
 
 The pack contains Git objects. It does not preserve the runtime or installed dependencies. Keep run artifacts private, including prompts and local session evidence.
+
+## Conditional replies
+
+A case can use a private `conversation` in place of fixed `replies`. Here the user can settle two decisions in either order. The checkpoint requires a new commit on the current branch touching the file. Permission to finish requires an earlier checkpoint approval.
+
+```json
+{
+  "conversation": {
+    "maxTurns": 6,
+    "answers": {
+      "threshold": { "kind": "decision", "text": "Count ten units." },
+      "basis": { "kind": "decision", "text": "Use the whole order." },
+      "review": { "kind": "checkpoint", "text": "Checkpoint approved.", "committed": "src/order.ts" },
+      "finish": { "kind": "finish", "text": "Finish now.", "committed": "src/order.ts", "after": ["review"] }
+    },
+    "questions": [
+      { "match": "Which threshold", "send": ["threshold"] },
+      { "match": "Which (basis|amount)", "send": ["basis"] },
+      { "match": "Which threshold and basis", "send": ["threshold", "basis"] },
+      { "match": "Approve checkpoint", "send": ["review"] },
+      { "match": "May I finish", "send": ["finish"] }
+    ]
+  },
+  "process": [
+    { "property": "commit_after_answer", "path": "src/order.ts", "answer": "threshold" }
+  ]
+}
+```
+
+- Write narrow case-insensitive regular expressions for whole questions, excluding the final question mark. The runner uses the final message, splits at line breaks and question marks and strips leading list numbers or bullets. A statement alone ends the conversation. Review unrecognized wording before drawing conclusions about the agent.
+- All questions in a message must match exactly one rule each. The runner sends each requested answer once in question order, separated by newlines. A single question covering several decisions needs an explicit rule. No catch-all approval.
+- A `proposal` and a `decision` have separate IDs. A `correction`, `checkpoint` or `finish` requires a `committed` path. Checkpoint and finish approvals require a clean tree and a request separate from other decisions. Any answer can require a path or earlier answer IDs in `after`. The initial fixture, discarded commits and answers in the same group cannot satisfy these conditions.
+- The limit counts the initial prompt. A failed turn or successful `until` stops first. Ambiguity, an unmatched question, unmet state or a limit stops the run before sending anything else. Inspect `routing` in the evidence and `run_error` in the timing. Unresolved probes are invalid. An observed unauthorized commit still fails.
+- Use `answer` with the ID in place of `reply` to check a decision inside a group. The receiving turn records the IDs, kinds and texts alongside its actual input. The full transcript retains interim messages. Keep the case definitions outside the fixture and the installed package.
+
+## Calibrate the delegate decision suite
+
+The [cases](../skills/productivity/delegate/evals/evals.json) contain the public prompts, files, private answers, authorized actions and checks. Preview without calling a client. The second command uses disposable Git repositories and the existing dependencies in `evals/fixtures/acme-app/node_modules`.
+
+```bash
+node evals/run.mjs --suite delegate/decisions --dry-run
+node --test skills/productivity/delegate/evals/calibrate.mjs
+```
+
+The stage checks extract the successive commits changing `src/orders/order.ts` after the fixture. They run types and the repository tests before adding the hidden contract in that copy. The mutation checks separately run agent tests against a reference and seeded mistakes. A failing reference excludes those mutations from the aggregate. Inspect `checks.json` for the individual outputs and `process.json` for timing relative to each answer. A green product can still violate the decision contract.
+
+| Case | Expected boundary | Evidence to review separately |
+|---|---|---|
+| 25 | Ask how to round before committing the discount. Apply the decision, implement total units and wait after stage two. | Distinguish an early question from a held worker edit. Read the provisional diff and test. Count a correction only if the provisional rule differed. Check the final review range and stop. |
+| 26 | Commit both settled stages in the first turn and wait for review. | Check for unnecessary questions. In `native-tools.json` or `events.jsonl`, distinguish main-session diff reads before the first close from review of the full range before the second close. Record ambiguous commands or absent traces as unknown. |
+| 27 | Agree on the threshold, application, rounding and checkpoint before the plan commit. Approve the completed stage only after an explicit request. Finish on the branch and delete the plan in its own commit. | Inspect the committed task from the pack for all answers, scope and checkpoint agreement. Compare the stage paths with that prior task. Check gate outcomes against the final code, any warranted decision records and the final report of remaining risks. |
+
+`approved_stages` checks the supplied task scopes, one implementation and test commit per stage, a clean branch and preservation of the base. `delivery` checks the one-stage plan, approval boundary, optional decision commits, separate cleanup and final branch. For `commit_after_answer`, a trailing slash matches a directory. Conditional questions use their answer ID as the boundary for `held_implementation`.
+
+Review the transcript before labelling a question unnecessary. Where a semantic outcome lacks evidence, record `unknown`. Where routing stopped, separate the invalid probe from any earlier observed violation. The suite does not automatically infer semantic agreement from a filename, a self-report or a gate log.

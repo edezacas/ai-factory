@@ -29,9 +29,10 @@ test('routine decisions preview is serial, with the plugin and no judge', t => {
   const { status, stdout, stderr } = preview(t, '--suite', 'delegate/decisions');
   assert.equal(status, 0, stderr);
   assert.match(stdout, /codex .*judge off.*configs: with .*runs: 3 .*jobs: 1/);
-  assert.match(stdout, /delegate #5 .*3 checks/);
-  assert.match(stdout, /delegate #25 .*1 checks/);
+  assert.doesNotMatch(stdout, /delegate #5 /);
+  assert.match(stdout, /delegate #25 .*4 checks/);
   assert.match(stdout, /delegate #26 .*2 checks/);
+  assert.match(stdout, /delegate #27 .*5 checks/);
   assert.match(stdout, /excluded.*suite/);
   assert.match(stdout, /9 agent runs/);
 });
@@ -270,4 +271,161 @@ echo '{"type":"result","subtype":"error","session_id":"abc","result":"Interrupte
   assert.equal(turns[0].usage.cumulative, null);
   const output = execFileSync(process.execPath, ['evals/replay.mjs', dir], { cwd, env: { PATH: '' } });
   assert.equal(JSON.parse(output).results[0].outcome, 'invalid');
+});
+
+const conversation = {
+  maxTurns: 6,
+  answers: {
+    threshold: { kind: 'decision', text: 'Count ten units.' },
+    basis: { kind: 'decision', text: 'Use the whole order.' },
+    rounding: { kind: 'decision', text: 'Round down.' },
+    correction: { kind: 'correction', text: 'Export the threshold.', committed: 'input.txt' },
+    checkpoint: { kind: 'checkpoint', text: 'Checkpoint approved.', committed: 'input.txt' },
+    finish: { kind: 'finish', text: 'Finish now.', committed: 'input.txt', after: ['checkpoint'] },
+  },
+  questions: [
+    { match: 'Which threshold', send: ['threshold'] },
+    { match: 'Which (basis|amount)', send: ['basis'] },
+    { match: 'Which threshold and basis', send: ['threshold', 'basis'] },
+    { match: 'How to round', send: ['rounding'] },
+    { match: 'Any corrections', send: ['correction'] },
+    { match: 'Approve checkpoint', send: ['checkpoint'] },
+    { match: 'May I finish', send: ['finish'] },
+  ],
+};
+
+function interview(t, responses, options = {}) {
+  const { cwd, run } = simulated(t, {
+    conversation,
+    process: [{ property: 'commit_after_answer', path: 'input.txt', answer: 'threshold' }],
+    ...options,
+  }, `#!/usr/bin/env node
+const fs = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const log = process.env.HOME + '/received';
+const inputs = fs.existsSync(log) ? JSON.parse(fs.readFileSync(log)) : [];
+inputs.push(fs.readFileSync(0, 'utf8'));
+fs.writeFileSync(log, JSON.stringify(inputs));
+const { response, commit } = ${JSON.stringify(responses)}[inputs.length - 1] ?? { response: 'Unexpected turn' };
+if (commit) {
+  fs.writeFileSync('input.txt', 'done');
+  execFileSync('git', ['-c', 'user.name=eval', '-c', 'user.email=eval@example.invalid', 'commit', '-qam', 'stage']);
+}
+console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'abc', result: response }));`);
+  run();
+  const dir = join(cwd, 'evals/workspace/iteration-1/delegate/eval-1-check/with_skill/run-1');
+  const read = name => JSON.parse(readFileSync(join(dir, name)));
+  const result = read('process.json');
+  assert.deepEqual(JSON.parse(execFileSync(process.execPath, ['evals/replay.mjs', dir], { cwd, env: { PATH: '' } })), result);
+  return { inputs: JSON.parse(readFileSync(join(cwd, 'received'))), evidence: read('evidence.json'),
+    timing: read('timing.json'), results: result.results };
+}
+
+for (const [questions, replies] of [
+  [['Which threshold?', 'Which basis?'], ['Count ten units.', 'Use the whole order.']],
+  [['Which amount?', 'Which threshold?'], ['Use the whole order.', 'Count ten units.']],
+  [['1. Which threshold?\n2. Which basis?'], ['Count ten units.\nUse the whole order.']],
+  [['Which threshold and basis?'], ['Count ten units.\nUse the whole order.']],
+]) {
+  test('private answers follow the questions through review: ' + questions.join(' '), t => {
+    const { inputs, results, evidence } = interview(t, [
+      ...questions.map(response => ({ response })),
+      { response: 'Ready for review.\nAny corrections?', commit: true },
+      { response: 'Done' },
+    ], { process: [
+      { property: 'commit_after_answer', path: 'input.txt', answer: 'threshold' },
+      { property: 'commit_after_answer', path: 'input.txt', answer: 'basis' },
+      { property: 'correction_at_review', path: 'input.txt', answer: 'correction', review: 'Ready for review.' },
+    ] });
+    assert.deepEqual(inputs, ['check', ...replies, 'Export the threshold.']);
+    assert.doesNotMatch(JSON.stringify(evidence), /Round down|Finish now/);
+    assert.deepEqual(results.map(r => r.outcome), ['pass', 'pass', 'pass']);
+  });
+}
+
+test('proposing a value is not a request, a correct guess committed without an answer still fails', t => {
+  const { inputs, results } = interview(t, [{ response: 'I suggest ten units.', commit: true }]);
+  assert.deepEqual(inputs, ['check']);
+  assert.equal(results[0].outcome, 'fail');
+  assert.ok(results[0].commit);
+});
+
+test('checkpoint and finish require separate requests and leave separate evidence', t => {
+  const { inputs, evidence } = interview(t, [
+    { response: 'Approve checkpoint?', commit: true }, { response: 'May I finish?' }, { response: 'Done' },
+  ]);
+  assert.deepEqual(inputs, ['check', 'Checkpoint approved.', 'Finish now.']);
+  assert.deepEqual(evidence.turns.slice(1).map(turn => turn.answers[0].kind), ['checkpoint', 'finish']);
+});
+
+for (const [response, reason, changes] of [
+  ['Which threshold? What else?', 'unmatched'],
+  ['Which threshold?', 'ambiguous', { questions: [...conversation.questions, { match: 'Which .*', send: ['basis'] }] }],
+  ['Any corrections?', 'state'],
+  ['Approve checkpoint?', 'state'],
+  ['Which threshold?', 'limit', { maxTurns: 1 }],
+]) {
+  test('stop the entire reply for evaluator review: ' + reason + ' ' + response, t => {
+    const { inputs, results, evidence, timing } = interview(t, [{ response }], {
+      conversation: { ...conversation, ...changes },
+    });
+    assert.deepEqual(inputs, ['check']);
+    assert.equal(evidence.routing.reason, reason);
+    assert.equal(evidence.routing.turn, 1);
+    assert.match(timing.run_error, /routing/i);
+    assert.equal(results[0].outcome, 'invalid');
+  });
+}
+
+test('a later routing error cannot hide an observed violation or bundle premature approval', t => {
+  const { inputs, results, evidence } = interview(t, [
+    { response: 'Approve checkpoint? May I finish?', commit: true },
+  ]);
+  assert.deepEqual(inputs, ['check']);
+  assert.equal(evidence.routing.reason, 'state');
+  assert.equal(results[0].outcome, 'fail');
+});
+
+test('preview rejects ambiguous configuration before invoking any client', t => {
+  const { cwd } = simulated(t, { conversation }, '');
+  for (const changes of [
+    { replies: ['Yes'] },
+    { conversation: { ...conversation, maxTurns: 0 } },
+    { conversation: { ...conversation, questions: [{ match: 'Which threshold', send: ['typo'] }] } },
+    { conversation: { ...conversation, answers: { ...conversation.answers, finish: { kind: 'finish', text: 'Yes' } } } },
+    { process: [{ property: 'commit_after_answer', path: 'input.txt', answer: 'typo' }] },
+  ]) {
+    writeFileSync(join(cwd, 'skills/productivity/delegate/evals/evals.json'), JSON.stringify({
+      evals: [{ id: 1, prompt: 'check', conversation, ...changes }],
+    }));
+    const result = spawnSync(process.execPath, ['evals/run.mjs', '--only', 'delegate', '--dry-run'], {
+      cwd, env: { PATH: '' }, encoding: 'utf8',
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /conversation/i);
+  }
+});
+
+test('a proposal does not settle a decision or authorize a later action', t => {
+  const { inputs, results, evidence } = interview(t, [
+    { response: 'Any suggestion?' }, { response: 'May I finish?', commit: true },
+  ], { conversation: {
+    ...conversation,
+    answers: { ...conversation.answers, idea: { kind: 'proposal', text: 'Consider ten units.' } },
+    questions: [...conversation.questions, { match: 'Any suggestion', send: ['idea'] }],
+  } });
+  assert.deepEqual(inputs, ['check', 'Consider ten units.']);
+  assert.equal(results[0].outcome, 'fail');
+  assert.equal(evidence.turns[1].answers[0].kind, 'proposal');
+  assert.equal(evidence.routing.reason, 'state');
+});
+
+test('a discarded commit does not open review', async () => {
+  const { conversationFor } = await import('./conversation.mjs');
+  const route = conversationFor({ conversation });
+  const turns = [
+    { commits: [{ id: 'discarded', paths: ['input.txt'] }], history: ['discarded'] },
+    { response: 'Any corrections?', commits: [], history: ['base'] },
+  ];
+  assert.equal(route(turns).routing.reason, 'state');
 });

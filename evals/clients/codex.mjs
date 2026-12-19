@@ -91,8 +91,10 @@ export function summarizeCodex(events) {
   const output = usage('output_tokens');
   const cached = usage('cached_input_tokens');
   const completed = items(events);
+  const messages = completed.filter(i => i.type === 'agent_message').map(i => i.text);
   return {
-    text: completed.filter(i => i.type === 'agent_message').map(i => i.text).join('\n\n'),
+    finalMessage: messages.at(-1) ?? '',
+    text: messages.join('\n\n'),
     metrics: {
       client: 'codex', turns: turns.length, cost_usd: null, skill_read: null,
       tool_calls: completed.filter(i => !['agent_message','reasoning','todo_list'].includes(i.type)).length,

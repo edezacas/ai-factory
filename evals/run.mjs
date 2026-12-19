@@ -27,6 +27,7 @@
 //   node evals/run.mjs --only ask-me --also tdd  # another skill installed, to see them compete
 //   node evals/run.mjs --no-grade               # no judge: enough to measure activation
 
+import { conversationFor } from './conversation.mjs';
 import { recordRun } from './evidence.mjs';
 import { expandChecks, cleanEnv, mapValues, parseEvents } from './lib.mjs';
 import { execFileSync } from 'node:child_process';
@@ -604,32 +605,37 @@ async function gradeCase(testCase, config, response, files, dir, baseline) {
   return grading;
 }
 
-// A case's `replies` are sent one per turn, resuming the same session, until they run
-// out, a turn fails, or the case's `until` command exits 0 in the workdir. A case with
-// long turns, such as several stages between checkpoints, sets its own `timeout_s` per turn.
-// The adapter keeps the session until finish(), so every turn resumes the same one.
+// Capture each turn before deciding whether to resume the same session.
 async function converse(testCase, cwd, record, skillName) {
-  const replies = testCase.replies ?? [];
   const turns = [];
   let session = null;
+  let next = { input: promptOf(testCase) };
   try {
-    for (const input of [promptOf(testCase), ...replies.map(message)]) {
+    while (next.input !== undefined) {
+      const { input } = next;
       const timeout = testCase.timeout_s ? testCase.timeout_s * 1000 : RUN_TIMEOUT_MS;
       const turn = await adapter.turn({ cwd, input, session, timeout, model, permissionMode, budget });
       const events = parseEvents(turn.stdout);
-      const { text: response, metrics } = adapter.summarize(events, skillName);
+      const { text: response, finalMessage = response, metrics } = adapter.summarize(events, skillName);
       const observed = adapter.observe({ events, cwd, rows: turn.rows, number: turns.length + 1 });
-      await record.observe({ input, response, session: turn.session, failure: turn.failure,
-        duration_ms: turn.durationMs, timed_out: turn.timedOut, tool_calls: metrics.tool_calls, ...observed });
+      const saved = await record.observe({ ...next, response: testCase.route ? finalMessage : response,
+        session: turn.session, failure: turn.failure, duration_ms: turn.durationMs,
+        timed_out: turn.timedOut, tool_calls: metrics.tool_calls, ...observed });
       turns.push({ ...turn, input, response });
       session = turn.session;
       if (turn.failure || (testCase.until && untilReached(testCase.until, cwd))) break;
+      if (testCase.route) next = testCase.route(saved);
+      else {
+        const reply = testCase.replies?.[turns.length - 1];
+        if (reply === undefined) break;
+        next = { input: message(reply) };
+      }
     }
   } finally {
     await adapter.finish(cwd);
   }
-  await record.finish();
-  return turns;
+  await record.finish(next.routing);
+  return { turns, routing: next.routing };
 }
 
 function untilReached(command, cwd) {
@@ -663,7 +669,7 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs, onResult
 
     const record = await recordRun(workdir, dir, testCase.process);
     const started = Date.now();
-    const turns = await converse(testCase, workdir, record, skill.name);
+    const { turns, routing } = await converse(testCase, workdir, record, skill.name);
     const stdout = turns.map((t) => t.stdout).join('');
     const stderr = turns.map((t) => t.stderr).join('');
     const timedOut = turns.some((t) => t.timedOut);
@@ -676,6 +682,7 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs, onResult
 
     // A failed run is still graded and checked, marked so its numbers stay out of efficiency.
     metrics.run_error ??= turns.at(-1).failure;
+    if (routing) metrics.run_error = `Reply routing: ${routing.reason} at turn ${routing.turn}`;
     const timing = { ...metrics, duration_ms: Date.now() - started, timed_out: timedOut };
     await writeFile(path.join(dir, 'transcript.md'), text + '\n');
     await writeFile(path.join(dir, 'timing.json'), JSON.stringify(timing, null, 2) + '\n');
@@ -850,6 +857,7 @@ async function main() {
     const excluded = cases.filter(c => !selected.includes(c)).map(c => c.id);
     if (excluded.length) console.log(`- ${skill.name} excluded by ${suite ? 'suite ' + suite + ' or ' : ''}selectors: ${excluded.join(',')}`);
     for (const testCase of selected) {
+      testCase.route = conversationFor(testCase);
       const caseConfigs = configs.filter(config => {
         const reason = adapter.supports(testCase, config);
         if (reason) console.log(`- ${skill.name} #${testCase.id} ${config}: skipped on ${client}, ${reason}`);

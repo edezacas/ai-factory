@@ -16,6 +16,7 @@ node evals/run.mjs --suite delegate/decisions --dry-run  # preview without a cli
 node evals/run.mjs --only ask-me --cases 1 --runs 1  # smoke test; results in evals/workspace/iteration-N/
 node evals/run.mjs --regrade --iteration N  # re-grade without re-running
 node evals/replay.mjs "$run_dir"             # offline process checks, see evals/README.md
+node --test skills/productivity/delegate/evals/calibrate.mjs  # offline with acme-app dependencies
 node --test evals/clients/                  # adapter contract
 node --test skills/productivity/delegate/evals/scripts.test.mjs
 codex plugin marketplace add .              # once in a clean Codex eval profile
@@ -49,10 +50,10 @@ docs/ideas.md                # ideas waiting for a condition
 - Record every decision of the kit with the `write-why` skill, in `docs/decisions/<domain>/`; `docs/brief.md` holds no decisions
 
 ## Gotchas
-- `--suite delegate/decisions` selects 5, 25 and 26 with Codex, three runs each, serial, checks only. Narrow with `--id` or `--cases`, opt into semantic assertions with `--grade`. For Claude select `--client claude` and an explicit `--permission-mode`. Outside suites the default remains Claude with a judge.
+- `--suite delegate/decisions` selects 25, 26 and 27 with Codex, three runs each, serial, checks only. Narrow with `--id` or `--cases`, opt into semantic assertions with `--grade`. For Claude select `--client claude` and an explicit `--permission-mode`. Outside suites the default remains Claude with a judge.
 - A string in a case’s `checks` expands the matching `checkGroups` entry in place. Keep the reference before its mutants. The cache is local to one disposable workdir and assumes fixed dependencies.
 - Process checks use the turn evidence in [evals/README.md](evals/README.md). Replay prints JSON and preserves the original results. Missing worker identity is unknown.
-- Fixed `replies` cannot answer what the agent asks, so `ask-me` cases check one round
+- Use either fixed `replies` or a bounded `conversation` with private answers. Review routing failures separately. The `ask-me` cases still check one round
 - The judge sees input files cut to 2,000 characters, so no assertion can depend on the end of a long one
 - A case that invokes its skill has no comparable run without it: use `--configs with`
 - Claude: a with-skill run with `skill_read=false` is a baseline. Run activation cases with `--model claude-opus-5-5`; Sonnet rarely opens a skill

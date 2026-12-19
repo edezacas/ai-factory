@@ -74,8 +74,10 @@ export async function recordRun(cwd, dir, checks = []) {
     async observe(turn) {
       evidence.turns.push({ ...turn, ...await snapshot() });
       await save('evidence.json', evidence);
+      return evidence.turns;
     },
-    async finish() {
+    async finish(routing) {
+      evidence.routing = routing;
       evidence.complete = true;
       await save('evidence.json', evidence);
       await save('process.json', replay(evidence));

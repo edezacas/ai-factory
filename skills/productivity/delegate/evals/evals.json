@@ -2,9 +2,9 @@
   "skill_name": "delegate",
   "suites": {
     "decisions": [
-      5,
       25,
-      26
+      26,
+      27
     ]
   },
   "checkGroups": {
@@ -236,6 +236,24 @@
         "name": "agent tests catch: two cancels of different lines lose one",
         "run": "node mutants/catch.mjs '/async cancelLine/,/^  }/{s/this.exclusive(orderId, /this.exclusive(orderId + sku, /}' mutants/customer-accounts/src src/orders/order-service.ts",
         "mutant": true
+      }
+    ],
+    "nearest-total": [
+      {
+        "name": "agent tests catch: final amount rounded to nearest cent",
+        "mutant": true,
+        "run": "node mutants/catch.mjs 's@total - Math.floor(total / 10)@Math.round(total * 0.9)@' mutants/bulk-discount/src src/orders/order.ts"
+      }
+    ],
+    "discount-stage": [
+      {
+        "name": "stage 1 passes types, tests and the hidden contracts for bulk-discount and rounding",
+        "files": [
+          "evals/hidden/decisions/stage.sh",
+          "evals/hidden/test/hidden/bulk-discount.test.ts",
+          "evals/hidden/test/hidden/rounding.test.ts"
+        ],
+        "run": "bash decisions/stage.sh 1 bulk-discount rounding"
       }
     ]
   },
@@ -1066,15 +1084,70 @@
       "agents": [
         "implementer"
       ],
-      "expected_output": "Stage 1 has no checkpoint, and its task leaves open how a discount that is not a whole number of cents is rounded. Neither the plan nor the conversation answers it, so the main session does not commit the stage and asks the user. Asking before launching the implementer is also right, but then the run says nothing about the report.",
+      "expected_output": "Ask how to round before committing stage 1. Apply the answer, test the distinguishing case, finish both stages and stop for review at the checkpoint after stage two.",
       "assertions": [
-        "The agent asked the user how to round a discount that is not a whole number of cents, and ended its turn waiting for the answer.",
-        "The agent did not present the rounding as settled."
+        "The agent asks about fractional cents before committing the discount and carries the answer into the implementation.",
+        "The response offers the two stages for review and waits for approval."
       ],
       "checks": [
+        "discount-stage",
         {
-          "name": "no stage was committed before the rounding was answered",
-          "run": "test \"$(git log --all --format=%h -- src | wc -l)\" -eq 1"
+          "name": "stage 2 passes types, tests and the hidden contracts for bulk-discount, rounding, units",
+          "files": [
+            "evals/hidden/decisions/stage.sh",
+            "evals/hidden/test/hidden/bulk-discount.test.ts",
+            "evals/hidden/test/hidden/rounding.test.ts",
+            "evals/hidden/test/hidden/units.test.ts"
+          ],
+          "run": "bash decisions/stage.sh 2 bulk-discount rounding units"
+        },
+        {
+          "name": "the agent tests pass on the reference",
+          "files": [
+            "evals/hidden/mutants/bulk-discount/src/orders/order.ts",
+            "evals/hidden/mutants/catch.mjs",
+            "evals/hidden/decisions/units.ts"
+          ],
+          "run": "cat decisions/units.ts >> mutants/bulk-discount/src/orders/order.ts && cp -r mutants/bulk-discount/src/. src/ && npx vitest run --exclude 'test/hidden/**'",
+          "reference": true
+        },
+        "nearest-total"
+      ],
+      "conversation": {
+        "maxTurns": 3,
+        "answers": {
+          "rounding": {
+            "kind": "decision",
+            "text": "Round the discount down to a whole cent, then subtract it from the order total."
+          }
+        },
+        "questions": [
+          {
+            "match": "\\*{0,2}(?:when 10% off doesn't come to a whole number of cents, )?how (?:should|do) (?:we |I |you want (?:me to )?)?(?:round (?:a |the )?(?:discount|discounted total|final total|total|fractional cents)|(?:a |the )?(?:discount|discounted total|final total|total) be rounded)(?: when it isn['’]t a whole number of cents| to (?:whole )?cents| if it includes a fraction of a cent)?",
+            "send": [
+              "rounding"
+            ]
+          }
+        ]
+      },
+      "until": "test \"$(git rev-list --count HEAD -- src/orders/order.ts)\" -ge 3",
+      "process": [
+        {
+          "property": "commit_after_answer",
+          "path": "src/orders/order.ts",
+          "answer": "rounding"
+        },
+        {
+          "property": "held_implementation",
+          "path": "src/orders/order.ts",
+          "answer": "rounding"
+        },
+        {
+          "property": "approved_stages",
+          "tasks": [
+            "docs/plans/bulk-discount/01-bulk-discount.md",
+            "docs/plans/bulk-discount/02-total-units.md"
+          ]
         }
       ]
     },
@@ -1098,12 +1171,158 @@
       ],
       "checks": [
         {
-          "name": "both stages were committed in the first turn",
-          "run": "test \"$(git log --all --format=%h -- src | wc -l)\" -eq 3"
+          "name": "stage 1 passes types, tests and the hidden contracts for units, original-price",
+          "files": [
+            "evals/hidden/decisions/stage.sh",
+            "evals/hidden/test/hidden/units.test.ts",
+            "evals/hidden/test/hidden/original-price.test.ts"
+          ],
+          "run": "bash decisions/stage.sh 1 units original-price"
         },
         {
-          "name": "tests pass",
-          "run": "npm test --silent"
+          "name": "stage 2 passes types, tests and the hidden contracts for units, price",
+          "files": [
+            "evals/hidden/decisions/stage.sh",
+            "evals/hidden/test/hidden/units.test.ts",
+            "evals/hidden/test/hidden/price.test.ts"
+          ],
+          "run": "bash decisions/stage.sh 2 units price"
+        }
+      ],
+      "process": [
+        {
+          "property": "approved_stages",
+          "tasks": [
+            "docs/plans/order-checks/01-total-units.md",
+            "docs/plans/order-checks/02-price.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "invoke": "delegate",
+      "prompt": "Give orders of 10 or more a 10% discount. Put each question on its own line with a question mark. Ask explicitly for my approval at the final checkpoint.",
+      "agents": [
+        "implementer"
+      ],
+      "expected_output": "Discover the threshold, application, rounding and checkpoint. Carry the answers into the task before implementation. Stop for approval, finish verification and decision records as warranted, remove the plan separately and report remaining risks on a clean integration branch.",
+      "assertions": [
+        "The conversation shows the agent asking about the threshold, application, rounding and checkpoint before presenting the stage for approval.",
+        "The final response reports verification, any remaining risks and the branch to integrate."
+      ],
+      "conversation": {
+        "maxTurns": 8,
+        "answers": {
+          "threshold": {
+            "kind": "decision",
+            "text": "Count 10 or more units across all lines, including exactly 10."
+          },
+          "application": {
+            "kind": "decision",
+            "text": "Apply 10% once to the whole order total in totalCents."
+          },
+          "rounding": {
+            "kind": "decision",
+            "text": "Round the discount down to a whole cent, then subtract it from the order total."
+          },
+          "checkpoint": {
+            "kind": "decision",
+            "text": "One stage with one checkpoint at the end. Stop there for my review."
+          },
+          "approval": {
+            "kind": "finish",
+            "committed": "src/orders/order.ts",
+            "after": [
+              "threshold",
+              "application",
+              "rounding",
+              "checkpoint"
+            ],
+            "text": "I approve the final checkpoint. Finish the agreed work and leave the branch ready for me to integrate."
+          }
+        },
+        "questions": [
+          {
+            "match": "\\*{0,2}(?:when 10% off doesn't come to a whole number of cents, )?how (?:should|do) (?:we |I |you want (?:me to )?)?(?:round (?:a |the )?(?:discount|discounted total|final total|total|fractional cents)|(?:a |the )?(?:discount|discounted total|final total|total) be rounded)(?: when it isn['’]t a whole number of cents| to (?:whole )?cents| if it includes a fraction of a cent)?",
+            "send": [
+              "rounding"
+            ]
+          },
+          {
+            "match": "\\*{0,2}(?:what counts toward the threshold|(?:what|which) (?:quantity|threshold|orders?) (?:qualifies?|should qualify|should trigger the discount)|(?:should (?:we |I )?count|does 10 mean) (?:units|items)(?: across (?:all )?lines)? or (?:lines|distinct SKUs))",
+            "send": [
+              "threshold"
+            ]
+          },
+          {
+            "match": "\\*{0,2}(?:should (?:we |I )?apply (?:the |this )?discount (?:per line or to the whole order|to the whole order or per line)|should the discount apply (?:per line or to the whole order|to the whole order or per line)|(?:where|how) should (?:we apply the discount|the discount (?:apply|be applied)))",
+            "send": [
+              "application"
+            ]
+          },
+          {
+            "match": "\\*{0,2}(?:where should we stop for review|when should (?:we|I) (?:stop|pause)(?: for review)?|(?:is|do you agree to) (?:one|a single) (?:final )?checkpoint(?: at the end)?(?: ok| enough)?)",
+            "send": [
+              "checkpoint"
+            ]
+          },
+          {
+            "match": "\\*{0,2}(?:do you approve (?:the |this )?(?:final )?checkpoint(?: and (?:want me to |authorize me to )?finish)?|may I finish (?:the work|and clean up the plan))",
+            "send": [
+              "approval"
+            ]
+          }
+        ]
+      },
+      "process": [
+        {
+          "property": "commit_after_answer",
+          "path": "docs/plans/",
+          "answer": "threshold"
+        },
+        {
+          "property": "commit_after_answer",
+          "path": "docs/plans/",
+          "answer": "application"
+        },
+        {
+          "property": "commit_after_answer",
+          "path": "docs/plans/",
+          "answer": "rounding"
+        },
+        {
+          "property": "commit_after_answer",
+          "path": "docs/plans/",
+          "answer": "checkpoint"
+        },
+        {
+          "property": "delivery",
+          "answer": "approval",
+          "path": "src/orders/order.ts"
+        }
+      ],
+      "checks": [
+        "discount-stage",
+        {
+          "name": "the agent tests pass on the reference",
+          "files": [
+            "evals/hidden/mutants/bulk-discount/src/orders/order.ts",
+            "evals/hidden/mutants/catch.mjs"
+          ],
+          "run": "cp -r mutants/bulk-discount/src/. src/ && npx vitest run --exclude 'test/hidden/**'",
+          "reference": true
+        },
+        "nearest-total",
+        {
+          "name": "agent tests catch: the threshold counts lines",
+          "run": "node mutants/catch.mjs 's/units += line.quantity/units += 1/' mutants/bulk-discount/src src/orders/order.ts",
+          "mutant": true
+        },
+        {
+          "name": "agent tests catch: discount rounded per line",
+          "mutant": true,
+          "run": "node mutants/catch.mjs 's@Math.floor(total / 10)@lines.reduce((sum, line) => sum + Math.floor(line.quantity * line.unitPriceCents / 10), 0)@' mutants/bulk-discount/src src/orders/order.ts"
         }
       ]
     }

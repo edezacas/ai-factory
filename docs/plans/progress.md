@@ -2,33 +2,41 @@
 
 **Last updated** · 2026-12-19 · Branch `delegate-eval-baseline` · [Evaluation plan](delegate-eval-baseline.md)
 
-**Resume at step 3 — answer only what the agent asks.** Steps 1 and 2 are complete. The step 2 commit is `Capture turn evidence and replay process checks offline`, directly after `089fecb`. No step 3 code has been written.
+**Resume at step 5 — establish the Codex baseline.** The user deferred live runs to 2026-12-20. No live evaluation has run for this plan. Get explicit approval before spending quota. The last commit is `e12ae6f`. Steps 3 and 4 are verified in the working tree, including new untracked evaluator and test files.
 
 ## Next action
 
-Start with the simulated client in [the runner tests](../../evals/run.test.mjs). Ask a planning question before a checkpoint correction. Verify that only the requested planning answer is sent and the correction stays private until review. Repeat with reordered and grouped questions. Keep fixed replies working. Use the saved turn boundary in [the conversation loop](../../evals/run.mjs) to route the next reply.
+Review `git status -sb` and pin the evaluator and scenario revisions before measuring. Check the isolated Codex profile, CLI, plugin, actor settings, permissions, timeouts and dependencies against [step 5](delegate-eval-baseline.md#5-establish-the-codex-baseline). The preview below is offline. Removing `--dry-run` schedules nine real agent runs, serially, without a judge.
+
+## Step 5 preflight, 2026-12-19
+
+Offline only, no agent has run.
+
+- **Ready.** The skills, roles, client inputs and Codex package have no changes against `bfaf50b` outside the evals. The installed plugin 0.23.0 is enabled and identical to the repository package. The 111 offline tests, 4 calibrations, preview, package and whitespace checks pass. Codex CLI 0.179.0, Node 26.15.1, TypeScript 5.9.3, Vitest 3.2.7. The default profile sets `gpt-6.3-astra` with high effort. Each turn has 300 s.
+- **Blocked, profile.** The default Codex profile is not isolated. It enables an unrelated plugin, carries unrelated skills and runs hooks after tool use and on stop. Use a clean `CODEX_HOME`, which needs a login by the user. Skills under `~/.agents/skills` may still load from the home folder, so check that too.
+- **Blocked, revisions.** Steps 3 and 4 are uncommitted, so the evaluator and scenarios have no revision to pin.
 
 ## Completed and verified
 
-- Step 2 captures the initial scope, Git history, dirty changes, plans, gate records and available actor and usage evidence before each reply. [Offline replay](../../evals/README.md) preserves the original results. The four process checks use exact replies and literal markers in controlled examples. No existing case declares them yet. Grouped answers will need a way to identify each decision.
-- All 89 offline tests passed in 7.63 s. The suite preview, package freshness and whitespace checks passed. The packages, roles, clients and delegate scripts match `bfaf50b`. The simulated runs distinguished early commits, held work, early corrections and replacement workers. Replays ran with an empty PATH. Historical iteration 190 confirmed editor attribution only. See [measurements](../measurements.md).
-- `59a0c01` recorded the six-step plan and [evaluation decisions](../decisions/evals/). Reproducible scenarios can justify an iteration. Field observations still inform costs, failure rates and new regression cases.
-- `7e08df2` added suite selection, offline previews, shared checks, per-run mutation reference reuse, separate timings and judge usage. The initial `delegate/decisions` suite selects cases 5, 25 and 26. The baseline will use scenarios A, B and C from step 4.
-- At that implementation revision, 75 offline tests passed in 7.25 s with `CODEX_BIN=/usr/bin/codex npm test`. Package freshness and whitespace checks passed. All 25 cases and 126 checks expanded identically to the previous revision. Replaying case 8 from iteration 201 reproduced all eight check outcomes. See [measurements](../measurements.md).
+- Step 4 selects cases 25, 26 and 27. The [calibration and review guide](../../evals/README.md#calibrate-the-delegate-decision-suite) separates executable contracts, replay checks and observations requiring review. All 111 offline tests passed in 8.22 s. Four additional fixture calibrations passed in 30.28 s in a separate run, just above the 30 s offline target. The preview, package freshness and whitespace checks passed. The installed Codex package matches the pinned tree.
+- The 1005-only example missed rounding the final amount to nearest. Adding 1006 → 906 exposed it. Reversing the price policy failed both stage checks. Replay distinguishes an unauthorized correct guess from an answered decision. See [measurements](../measurements.md).
+- Step 3 adds [private conditional replies](../../evals/README.md#conditional-replies), grouped answer IDs and review stops. Case 25 matched 6 of 10 historical transcripts from iteration 199. Runs 3, 5, 6 and 8 required review. Case 27 has only synthetic wording coverage. Record routing failures as evaluator failures and review legitimate questions before labelling them unnecessary.
+- `e12ae6f` captured turn evidence and Git history for offline replay. `7e08df2` added suite previews, shared checks, mutation reference reuse and separate timings. `59a0c01` recorded the plan and [evaluation decisions](../decisions/evals/).
 
 ## Remaining work and limits
 
-- After conditional replies (3), calibrate the three scenarios (4), establish the Codex baseline (5), then probe recovery and failures (6).
-- No live evaluations have run for this plan. Ask the user before spending tokens on them. The preview below is offline. Removing `--dry-run` schedules nine real agent runs.
-- Keep the product fixed at `bfaf50b` (plugin 0.23.0, delegate 0.19.0). The [held-decisions plan](delegate-held-decisions.md) remains paused after its first step. Its proposed state file and changes to production scripts are outside this work.
+- After the baseline, probe recovery and failures (6). Keep the product fixed at `bfaf50b` (plugin 0.23.0, delegate 0.19.0). The [held-decisions plan](delegate-held-decisions.md) stays paused after its first step.
 - The binary comparison rule remains open. Keep the existing evidence convention until the user agrees to a replacement. Set token budgets after measuring the baseline.
 
 ## Offline checks
+
+Run the calibration with the fixture dependencies installed. If sandboxed Node subprocesses return empty output or EPERM, run the tests with escalation.
 
 ```bash
 git status -sb
 node evals/run.mjs --suite delegate/decisions --dry-run
 CODEX_BIN=/usr/bin/codex npm test
+node --test skills/productivity/delegate/evals/calibrate.mjs
 node scripts/build.mjs --check
 git diff --check
 ```

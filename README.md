@@ -201,7 +201,7 @@ With Node 20.11 or later, preview the delegate decision cases offline. This prin
 node evals/run.mjs --suite delegate/decisions --dry-run
 ```
 
-Removing `--dry-run` spends Codex quota. The suite runs cases 5, 25 and 26 three times each, one at a time, with the installed plugin. Its checks cover repository state and tests. Add `--grade` to judge the conversation. To run just one attempt, add `--id 25 --runs 1`.
+Removing `--dry-run` spends Codex quota. The suite runs cases 25, 26 and 27 three times each, one at a time, with the installed plugin. It checks the stage commits and tests. [Replay and calibration](evals/README.md) cover private replies, decision boundaries and delivery. Add `--grade` to judge the conversation. To run just one attempt, add `--id 25 --runs 1`.
 
 Individual cases outside suites still use Claude Code and its judge by default. This command uses your Claude Code account.
 
