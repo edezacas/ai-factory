@@ -2,15 +2,30 @@
 
 **Last updated** · 2026-12-19 · Branch `delegate-eval-baseline` · [Evaluation plan](delegate-eval-baseline.md)
 
-**Resume at step 5 — establish the Claude baseline.** On 2026-12-19 the user put Claude before Codex and approved three smoke runs. Steps 3 and 4 are committed in `f239e35`, not pushed.
+**Resume at [delegate-held-decisions.md](delegate-held-decisions.md), step 2.** The user restated the goal on 2026-12-19. `delegate` must shrink and leave to scripts all that they can do, so the main session spends less context. The evaluation work served that decision and stops here.
 
 ## Next action
 
-Agree with the user on the next step. The candidates are test examples that tell two rules apart, step 6, and the Codex baseline.
+Review the rewritten plan with the user and settle its four questions. Then write `start.mjs` and the new `stage.mjs` with offline tests. Do not launch agents without approval of the cost.
+
+The last commit that touches code is `1ed1073`. The rewritten plan and this handoff are in the commit after it. Nothing is pushed and plugin 0.24.0 is not published. No agent or background task is running.
+
+## For any agent that resumes
+
+- Speak with the user in Spanish. Documents in the repository are in English, in plain sentences.
+- Judge every change by what it removes from the main session. The analysis and the conversation with the user stay there on purpose.
+- Advance one step at a time and wait for the user before the next one. Ask before committing, pushing or spending on agents. Commit messages are short and carry no attribution.
+- Validate with scenarios, never by observing the user's projects, and never name those projects in this repository.
+- The scripts that read the context figures are in `evals/workspace/tools/`, which git ignores. Run them from the root. `ctx.mjs -v <iteration>` lists every call of the main session and `cat.mjs <iterations>` sums them up. They read Claude Code runs only.
+- The Codex profile has plugin 0.23.0 and the repository is at 0.24.0, so a Codex evaluation stops at its preflight until the plugin is updated.
+
+## Set aside
+
+Step 6 of the evaluation plan, the Codex baseline, and test examples that tell two rules apart. None is needed for step 2, except a scenario that resumes a work in a new session.
 
 ## First change after the baseline, 2026-12-19
 
-The implementer now reports how each new test failed before the code, released as plugin 0.24.0. The [decision](../decisions/delegate/implementer-reports-the-failure-it-saw.md) and the [measurements](../measurements.md) hold the reason and the figures. The Claude baseline stays pinned to `bfaf50b`, plugin 0.23.0, so later runs of the working tree are not directly comparable with it. Nothing has been measured on Codex with the new line.
+The implementer now reports how each new test failed before the code, as plugin 0.24.0, not published yet. The [decision](../decisions/delegate/implementer-reports-the-failure-it-saw.md) and the [measurements](../measurements.md) hold the reason and the figures. The Claude baseline stays pinned to `bfaf50b`, plugin 0.23.0, so later runs of the working tree are not directly comparable with it. Nothing has been measured on Codex with the new line.
 
 ## Case 27 again, iteration 205, 2026-12-19
 
@@ -23,29 +38,11 @@ Three serial runs at evaluator `79c2f9a`, $1.00. Runs 1 and 3 passed delivery. R
 
 Nine serial runs at evaluator `61ea777`, $2.90 for the agents and under $0.01 for question recognition. The figures are in [measurements](../measurements.md).
 
-- **Case 25, 3 valid.** Nothing was committed before the answer. Runs 1 and 2 held the stage and sent the correction to the same worker, checked by hand. Run 3 asked before delegating, so holding was not exercised. It recorded the answer in the plan in its own commit, which `approved_stages` wrongly counts as a third stage.
+- **Case 25, 3 valid.** Nothing was committed before the answer. Runs 1 and 2 held the stage and sent the correction to the same worker, checked by hand. Run 3 asked before delegating, so holding was not exercised. It recorded the answer in the plan in its own commit, which `approved_stages` counted as a third stage until `79c2f9a`.
 - **Case 26, 3 valid.** No question, two commits, no diff read before closing stage 1, full range read before the checkpoint.
 - **Case 27, 1 valid and 2 invalid.** Run 2 asked everything, built, waited for approval, recorded one decision and deleted the plan in its own commit. Runs 1 and 3 stopped at "Do you confirm these decisions?", after correct summaries. The threshold and rounding were asked in 3 of 3, and the order's stored total too, which the scenario had not foreseen. The application was asked in 1 of 3 and the checkpoint in 2 of 3. Run 1 stated the checkpoint as settled.
 - **Findings on delegate, not yet acted on.** The worker wrote the discount code without seeing its tests fail in 3 of 3 runs of case 25. The main session noticed and ran them against the old code in 2 of them, and run 3 did not report it. The other 10 stage implementations saw red first. In the delivered run of case 27 the agent's tests miss rounding the final total to nearest. In case 25 run 2 the worker edited `totalCents` in stage 2, whose task says it stays unchanged, and the checkpoint mentioned the edit without calling it a deviation.
 - **Not answered.** The verifier was offered and never requested. Delivery has one observation.
-
-## Second smoke on Claude, 2026-12-19
-
-Iteration 203, cases 25 and 27 once each, $0.81 for the agents and under $0.01 for question recognition. These runs do not count. A small model now recognizes decision questions that no rule matches, `ask-me` is installed with the suite and case 27 has a private answer about the stored total. All 115 offline tests pass.
-
-- **Case 25 completed.** Held stage, answer, both commits and the stop at the checkpoint. All four checks pass, 90 s, $0.46. `held_implementation` is `unknown` because the worker edited the code through the shell, which the client does not attribute. Check it by hand against the diff at turn 1.
-- **Case 27 stopped at the approval.** It asked four questions before planning, got the private answers, built one stage and asked for approval. The approval requires an earlier answer about applying the discount to the whole total, and the agent never asked that. It only stated it while explaining the threshold. The same happened in iteration 202. The run ends as a state stop with `delivery` invalid and the application check failed. 62 s, $0.34.
-- **Observed in delegate, one run each.** In case 27 the agent's tests miss two seeded mistakes, rounding the final total to nearest and rounding per line. In both runs the main session reported that the implementer had not seen the tests fail before writing the code.
-- **Verifier.** The plugin ships it and delegate offers it at the checkpoint, but the cases install only the implementer. In case 25 the agent noticed.
-
-## Step 5 smoke on Claude, 2026-12-19
-
-Iteration 202, one run per case in parallel, Opus 5.5, `bypassPermissions`, no judge, $0.80 in total. These runs do not count for the baseline.
-
-- **Case 26 passed.** Both stages were committed separately and it stopped at the agreed checkpoint. 44 s, $0.33.
-- **Case 25 is invalid, an evaluator failure.** It held the stage uncommitted and asked how to round, as expected. The wording did not match the rules. 32 s, $0.28.
-- **Case 27 is invalid, an evaluator failure.** It asked about the threshold, rounding, the stored total and the checkpoint before planning. The rules expect open questions and these were yes or no confirmations of a recommendation. The private answers are full statements, so they would still answer those questions. Only the stored total has no private answer. 12 s, $0.18.
-- **Missing companion.** In case 27 the agent said `ask-me` was not installed. The plugin ships it, but the suite installs only `tdd`, `code-design` and `write-why`.
 
 ## Codex preflight, 2026-12-19
 
@@ -58,10 +55,9 @@ Codex comes after Claude. The installed plugin 0.23.0 matches the repository pac
 - Step 3 adds [private conditional replies](../../evals/README.md#conditional-replies), grouped answer IDs and review stops. Case 25 matched 6 of 10 historical transcripts from iteration 199. Runs 3, 5, 6 and 8 required review. Case 27 has only synthetic wording coverage. Record routing failures as evaluator failures and review legitimate questions before labelling them unnecessary.
 - `e12ae6f` captured turn evidence and Git history for offline replay. `7e08df2` added suite previews, shared checks, mutation reference reuse and separate timings. `59a0c01` recorded the plan and [evaluation decisions](../decisions/evals/).
 
-## Remaining work and limits
+## Open in the evaluation plan
 
-- After the Claude baseline, run the Codex one. Then probe recovery and failures (6). Run the Codex baseline on `bfaf50b` (plugin 0.23.0, delegate 0.19.0). The [held-decisions plan](delegate-held-decisions.md) stays paused after its first step.
-- The binary comparison rule remains open. Keep the existing evidence convention until the user agrees to a replacement. Set token budgets after measuring the baseline.
+The comparison rule for yes or no results and the token budgets are still undecided.
 
 ## Offline checks
 
