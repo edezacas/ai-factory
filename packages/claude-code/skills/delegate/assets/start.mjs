@@ -40,9 +40,9 @@ const gateFailed = !dirty && !works.length && hasGate
   && spawnSync(process.execPath, [asset('gate.mjs')], { stdio: 'inherit' }).status !== 0;
 
 if (works.length || !dirty) {
-  console.log(`
-run the gate: node "${asset('gate.mjs')}"
-close a stage: node "${asset('stage.mjs')}" [--affected] <task file> "<commit message>" [<main|user> "<reason>"]`);
+  console.log(`\nusage, to run the gate: node "${asset('gate.mjs')}"`);
+  // Without arguments stage.mjs only prints its usage.
+  console.log(spawnSync(process.execPath, [asset('stage.mjs')], { encoding: 'utf8' }).stderr.trim());
 }
 if (!works.length && !dirty && !gateFailed) {
   for (const name of ['PLAN.md', 'task.md', 'PROGRESS.md']) {

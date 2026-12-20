@@ -40,8 +40,10 @@ New `assets/start.mjs`, run once on load. It replaces the separate lookups and g
 ### `stage.mjs` writes `PROGRESS.md`
 
 - The main session passes only what a script cannot know, which is each decision with who took it, the behaviour accepted and by whom, and what is left to test.
+- It passes them as lines on standard input, because the shell would run anything in backticks inside a quoted argument.
 - The script fills in the rest. It takes the stage name, its checkpoint and the next stage from the table in `PLAN.md`, and the base and the review range from git.
 - After the commit it prints the commit, the next step and, at a checkpoint, the range to review.
+- It ignores `--affected` when the user reviews after the stage, so `SKILL.md` no longer has to say when to leave it out. A fix of a closed checkpoint runs the whole gate too.
 - It refuses to close a stage after two failed rounds until the main session passes the user's answer, and then counts from zero. A failed round is a failed gate or scope check when closing the stage. Corrections asked by the user or the main session do not count, and neither do configuration errors such as an unreadable `harness.json`.
 - When a stage is held for a question, one short call records the question in `PROGRESS.md`, so that another session knows a decision is missing.
 - It keeps the `review` lines of `.harness/log.jsonl` with `main` or `user`, which `tune` and case 14 read.

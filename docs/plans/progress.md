@@ -6,7 +6,7 @@
 
 ## Next action
 
-The user settled the design of step 2 on 2026-12-20 and the plan holds the answers. Write the new `stage.mjs` with offline tests, without changing `SKILL.md`, and review it with the user. `start.mjs` is done and `SKILL.md` does not use it yet. Do not launch agents without approval of the cost.
+The user settled the design of step 2 on 2026-12-20 and the plan holds the answers. Change `SKILL.md` and the `PLAN.md` template to use the scripts. `start.mjs` and the new `stage.mjs` are done, with offline tests, and `SKILL.md` uses neither yet. Until then `stage.mjs` commits a `PROGRESS.md` edited by hand as it is, which is what the current skill does. Remove that path with the change. Do not launch agents without approval of the cost.
 
 The branch is pushed up to `3913bb1`, and plugin 0.24.0 is not published. No agent or background task is running.
 
