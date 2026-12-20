@@ -23,7 +23,7 @@ behaviour <user|main>: <chosen behaviour and why it was accepted>
 untested: <what no test covers>
 review <main|user>: <reason sent back>
 answer: <user's answer after two failed rounds>
-<Git trailers, such as Co-Authored-By, one per line>
+<a Git trailer, only if your instructions for commits ask for one>
 EOF
 usage, to hold a stage:
 ${self} --hold "<task file>" <<'EOF'
