@@ -6,9 +6,9 @@
 
 ## Next action
 
-The user settled the design of step 2 on 2026-12-20 and the plan holds the answers. Write `start.mjs` with offline tests and review it with the user before the new `stage.mjs`. Do not launch agents without approval of the cost.
+The user settled the design of step 2 on 2026-12-20 and the plan holds the answers. Write the new `stage.mjs` with offline tests, without changing `SKILL.md`, and review it with the user. `start.mjs` is done and `SKILL.md` does not use it yet. Do not launch agents without approval of the cost.
 
-The last commit that touches code is `1ed1073`. The branch is pushed up to `3913bb1`, and plugin 0.24.0 is not published. No agent or background task is running.
+The branch is pushed up to `3913bb1`, and plugin 0.24.0 is not published. No agent or background task is running.
 
 ## For any agent that resumes
 

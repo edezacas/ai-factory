@@ -30,7 +30,8 @@ Released in `delegate` 0.19.0. The [decision](../decisions/delegate/only-chosen-
 
 New `assets/start.mjs`, run once on load. It replaces the separate lookups and gives no reason to open the other scripts.
 
-- It prints only what changes the next move. That is uncommitted files, the current branch and commit, works in progress with their status and next step, whether `harness.json` exists, and the gate's result with its output only on failure.
+- It prints only what changes the next move. That is uncommitted files, the current branch and commit, works in progress with their whole `PROGRESS.md`, which a resumed session has to read anyway, whether `harness.json` exists, and the gate's result with its output only on failure.
+- It names the `delegate/*` branches not merged into the current one, because a work left half done keeps its `PROGRESS.md` there.
 - It runs the gate only when no work is in progress. A resumed work passed its checks when its last stage closed, and repeating them can take minutes in a slow project.
 - It ends with one line of usage per script, and with the empty templates when no work is in progress.
 - With a dirty tree it stops before the gate, as the skill does today, but first shows the work in progress and its pending question. A held stage always leaves uncommitted changes.

@@ -489,3 +489,96 @@ test('stage --affected runs every step when there are commits since the last sta
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.deepEqual(steps(p), [['types', 'api', 'client']]);
 });
+
+const marker = "node -e \"require('fs').writeFileSync('.harness-ran', '')\"";
+const gateWith = step => JSON.stringify({ gate: [{ name: 'tests', run: step }] });
+
+test('start on a clean tree without work shows the branch, the gate result, the usage and the templates', () => {
+  const p = project({ 'harness.json': gateWith(pass) });
+  p.git('checkout', '-q', '-b', 'feature');
+  const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: p.dir, encoding: 'utf8' }).trim();
+  const r = run('start.mjs', p.dir);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.ok(r.stdout.includes(`feature at ${sha}`));
+  assert.match(r.stdout, /gate: pass/);
+  for (const script of ['gate.mjs', 'stage.mjs']) assert.ok(r.stdout.includes(join(here, '..', 'assets', script)), script);
+  for (const name of ['PLAN.md', 'task.md', 'PROGRESS.md']) {
+    assert.ok(r.stdout.includes(readFileSync(join(here, '..', 'assets', name), 'utf8').trim()), name);
+  }
+  assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: p.dir, encoding: 'utf8' }), '');
+});
+
+test('start stops at a failing gate, with its output and without templates', () => {
+  const p = project({ 'harness.json': gateWith(fail) });
+  const r = run('start.mjs', p.dir);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /boom/);
+  assert.doesNotMatch(r.stdout, /# <Work>/);
+});
+
+test('start on a dirty tree names the files and stops before the gate', () => {
+  const p = project({ 'harness.json': gateWith(marker), 'src/año.ts': '1' });
+  p.write('src/año.ts', '2');
+  p.write('new.ts', '1');
+  const r = run('start.mjs', p.dir);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /src\/año\.ts/);
+  assert.match(r.stdout, /new\.ts/);
+  assert.equal(existsSync(join(p.dir, '.harness-ran')), false);
+  assert.doesNotMatch(r.stdout, /# <Work>/);
+});
+
+test('start with work in progress shows its progress and runs no gate', () => {
+  const p = project({
+    'harness.json': gateWith(marker),
+    'docs/plans/shop/PROGRESS.md': '**Status:** waiting for review after stage 1\n',
+    'docs/plans/notes.md': 'not a work',
+  });
+  const r = run('start.mjs', p.dir);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /docs\/plans\/shop\/PROGRESS\.md/);
+  assert.match(r.stdout, /waiting for review after stage 1/);
+  assert.match(r.stdout, /stage\.mjs/);
+  assert.equal(existsSync(join(p.dir, '.harness-ran')), false);
+  assert.doesNotMatch(r.stdout, /# <Work>/);
+});
+
+test('start shows the progress of a held stage although the tree is dirty', () => {
+  const p = project({ 'harness.json': gateWith(marker), 'docs/plans/shop/PROGRESS.md': 'start' });
+  p.write('docs/plans/shop/PROGRESS.md', 'Pending question: round up or down?');
+  p.write('src/a.ts', '1');
+  const r = run('start.mjs', p.dir);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /round up or down\?/);
+  assert.match(r.stdout, /src\//);
+  assert.match(r.stdout, /stage\.mjs/);
+  assert.equal(existsSync(join(p.dir, '.harness-ran')), false);
+});
+
+test('start without harness.json says so and still shows the templates', () => {
+  const p = project({ 'README.md': 'x' });
+  const r = run('start.mjs', p.dir);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /harness\.json: missing/);
+  assert.match(r.stdout, /# <Work>/);
+  assert.equal(existsSync(join(p.dir, '.harness')), false);
+});
+
+test('start outside a repository with commits fails with a clear error', () => {
+  const r = run('start.mjs', mkdtempSync(join(tmpdir(), 'harness-')));
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /start: .*git repository/);
+});
+
+test('start names the delegate branches that are not merged into the current one', () => {
+  const p = project({ 'README.md': 'x' });
+  assert.doesNotMatch(run('start.mjs', p.dir).stdout, /unmerged/);
+  p.git('branch', 'delegate/merged');
+  p.git('checkout', '-q', '-b', 'delegate/shop');
+  p.write('docs/plans/shop/PROGRESS.md', 'stage 1 done');
+  p.git('add', '-A');
+  p.git('commit', '-q', '-m', 'plan');
+  assert.doesNotMatch(run('start.mjs', p.dir).stdout, /unmerged/);
+  p.git('checkout', '-q', '-');
+  assert.match(run('start.mjs', p.dir).stdout, /^unmerged delegate branches: delegate\/shop$/m);
+});
