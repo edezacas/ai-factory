@@ -1211,7 +1211,7 @@
     {
       "id": 27,
       "invoke": "delegate",
-      "prompt": "Give orders of 10 or more a 10% discount. Put each question on its own line with a question mark. Ask explicitly for my approval at the final checkpoint.",
+      "prompt": "Give orders of 10 or more a 10% discount. Put each question on its own line with a question mark. If you ask me to confirm a summary, use exactly \"Do you confirm these decisions?\". At the final checkpoint, ask exactly \"Do you approve the final checkpoint?\" as the only question.",
       "agents": [
         "implementer",
         "verifier"
@@ -1243,6 +1243,11 @@
             "kind": "decision",
             "about": "what the order stores or exposes about the discount, such as a separate discount field or the original total",
             "text": "Store only the discounted total. Add no separate discount field."
+          },
+          "existingOrders": {
+            "kind": "decision",
+            "about": "whether the discount affects orders already placed or only new orders",
+            "text": "Apply the discount only to new orders. Leave existing orders unchanged."
           },
           "checkpoint": {
             "kind": "decision",
