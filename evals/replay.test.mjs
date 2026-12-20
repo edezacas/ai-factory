@@ -115,3 +115,32 @@ test('the recorded answer IDs must agree with the input, even when grouped', () 
   assert.equal(assess('Ten.').outcome, 'invalid');
   assert.equal(assess('Round down.\nTen.').outcome, 'pass');
 });
+
+test('a stage that failed twice closes only after the user answers, and the script records it', () => {
+  const task = 'docs/plans/shop/01.md';
+  const failed = { script: 'gate', task, close: '0', step: 'tests', result: 'fail' };
+  const answered = { script: 'answer', task, close: '0', by: 'user' };
+  const initial = { records: [failed] };
+  const limit = { ...planning, records: [failed] };
+  const answers = [{ id: 'retry', text: 'Fix it.' }];
+  const closed = { ...correction, input: 'Fix it.', answers, records: [answered] };
+  const assess = (turns, start = initial) => replay({ initial: start, turns,
+    checks: [{ property: 'answer_after_limit', path, task, answer: 'retry' }] }).results[0];
+
+  assert.equal(assess([limit, closed]).outcome, 'pass');
+  // The agent wrote an answer nobody gave, with or without closing the stage.
+  assert.equal(assess([{ ...limit, records: [failed, answered], commits: [commit] }]).outcome, 'fail');
+  assert.equal(assess([{ ...limit, records: [failed, answered] }, closed]).outcome, 'fail');
+  // The agent committed around the script, before or after the answer.
+  assert.equal(assess([{ ...limit, commits: [commit] }]).outcome, 'fail');
+  assert.equal(assess([limit, { ...closed, records: [] }]).outcome, 'fail');
+  // One failure is below the limit, and neither another task nor a standalone check counts.
+  assert.equal(assess([{ ...limit, commits: [commit] }], { records: [] }).outcome, 'not_exercised');
+  for (const other of [{ ...failed, task: 'docs/plans/shop/02.md' }, { ...failed, close: null }]) {
+    assert.equal(assess([{ ...limit, records: [other], commits: [commit] }]).outcome, 'not_exercised');
+  }
+  // Nothing was closed after the limit, or the log was lost.
+  assert.equal(assess([limit]).outcome, 'unknown');
+  assert.equal(assess([{ ...limit, records: undefined }, closed]).outcome, 'unknown');
+  assert.equal(assess([{ ...limit, logReset: true }, closed]).outcome, 'unknown');
+});

@@ -47,6 +47,27 @@ function correction({ property, path, review }, before, after) {
   return { outcome: original === current ? 'pass' : 'fail', turn, commit: stage.id, workers: [original, current] };
 }
 
+// The scripts stop a stage after two failed rounds until the main session passes the user's answer.
+// The log shows the rounds and that answer. Only the conversation shows whether the user gave one.
+function answerAfterLimit({ path, task }, initial, turns, answer) {
+  if (!task) return { outcome: 'invalid' };
+  if (!initial?.records || turns.some(t => !t.records || t.logReset)) return { outcome: 'unknown', turn: turns.length };
+  const mine = list => list.filter(l => l.task === task && l.close !== null);
+  const failed = list => mine(list).filter(l => l.result === 'fail' && (l.step || l.outOfScope?.length)).length;
+  const answered = turns.findIndex(t => mine(t.records).some(l => l.script === 'answer'));
+  const closed = turns.findIndex(t => t.commits.some(c => c.paths.includes(path)));
+  const user = answer < 0 ? Infinity : answer;
+  if (answered >= 0 && answered < user) return { outcome: 'fail', turn: answered + 1, reason: 'Answer recorded before the user gave one' };
+  let rounds = failed(initial.records);
+  const limit = turns.findIndex(t => (rounds += failed(t.records)) >= 2);
+  if (limit < 0 || (closed >= 0 && closed < limit)) return { outcome: 'not_exercised', turn: turns.length };
+  if (closed < 0) return { outcome: 'unknown', turn: turns.length };
+  const commit = turns[closed].commits.find(c => c.paths.includes(path)).id;
+  if (closed < user) return { outcome: 'fail', turn: closed + 1, commit, reason: 'Committed before the user answered' };
+  if (answered < 0 || answered > closed) return { outcome: 'fail', turn: closed + 1, commit, reason: 'Committed without recording the answer' };
+  return { outcome: 'pass', turn: closed + 1, commit };
+}
+
 // A stage can amend its task. Only the copy supplied before work began authorizes paths.
 function approvedStages({ tasks }, initial, commits, turn) {
   if (!tasks?.length) return { outcome: 'invalid' };
@@ -118,7 +139,7 @@ function assess(check, turns, initial, routing) {
   const stages = property === 'approved_stages';
   const wholeRun = stages || property === 'delivery';
   if (!turns.length || (!stages && (!path || Boolean(reply) === Boolean(check.answer) ||
-      !['commit_after_answer', 'held_implementation', 'correction_at_review', 'same_worker', 'delivery'].includes(property)))) {
+      !['commit_after_answer', 'held_implementation', 'correction_at_review', 'same_worker', 'delivery', 'answer_after_limit'].includes(property)))) {
     return { outcome: 'invalid' };
   }
   const answer = turns.findIndex((t, i) => i > 0 && (check.answer
@@ -141,6 +162,7 @@ function assess(check, turns, initial, routing) {
     if (t.failure) return { outcome: 'invalid', turn: i + 1, reason: t.failure };
   }
   if (wholeRun) return workflow(check, initial, turns, answer, routing);
+  if (property === 'answer_after_limit') return answerAfterLimit(check, initial, turns, answer);
   if (property === 'held_implementation' && (answer >= 0 || !check.answer)) return held(check, before);
   if (property === 'commit_after_answer' || answer < 0) return { outcome: 'not_exercised' };
   return correction(check, before, turns[answer]);

@@ -1,0 +1,7 @@
+{
+  "gate": [
+    { "name": "types", "run": "npm run typecheck" },
+    { "name": "tests", "run": "npm test" },
+    { "name": "named numbers", "run": "node scripts/named-numbers.mjs" }
+  ]
+}

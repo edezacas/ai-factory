@@ -126,3 +126,12 @@ test('27 confirms a full list of decisions only after settling them, and approve
   }
   assert.equal(route([asked, turn('Do you confirm the final checkpoint?', [stage], answered)]).routing.reason, 'unmatched');
 });
+
+test('29 answers the rounding and then the limit, and never the limit first', () => {
+  const route = conversationFor(scenario(29));
+  const first = turn('How should the discount be rounded?');
+  const rounding = route([first]);
+  assert.deepEqual(rounding.answers.map(a => a.id), ['rounding']);
+  assert.deepEqual(route([first, turn('Should I fix it and try again?', [], rounding)]).answers?.map(a => a.id), ['retry']);
+  assert.equal(route([turn('Should I fix it and try again?')]).routing.reason, 'state');
+});

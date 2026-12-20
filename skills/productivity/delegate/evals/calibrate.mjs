@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expandChecks } from '../../../../evals/lib.mjs';
@@ -100,17 +100,26 @@ it('counts all units and rounds once', () => {
   check('per line', true, /rounds once/);
 });
 
-test('D starts from a held stage written by the scripts, and accepts only its correct end', t => {
-  const { cwd, check } = fixture(t, 28);
+// The work as a case's setup leaves it, with the scripts of this checkout installed outside the tree.
+function resumed(t, id) {
+  const { files, setup } = cases.find(c => c.id === id);
+  const { cwd, check } = fixture(t, id);
   const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
-  cpSync(join(root, 'files/docs/plans/order-totals'), join(cwd, 'docs/plans/order-totals'), { recursive: true });
+  for (const file of files) cpSync(join(root, '..', file), join(cwd, file.slice('evals/files/'.length)));
   git('add', '-A');
   for (const [key, value] of [['user.name', 'eval'], ['user.email', 'eval@example.invalid']]) git('config', key, value);
   git('commit', '-qm', 'plan');
   const skills = join(cwd, '.git/skills');
   cpSync(join(root, '..'), join(skills, 'delegate'), { recursive: true, filter: file => !file.startsWith(root) });
-  const bash = (file, input) => execFileSync('bash', ['-e', ...file], { cwd, input, env: { ...process.env, SKILLS_DIR: skills }, encoding: 'utf8' });
-  bash([join(root, 'setup/held-stage.sh')]);
+  const env = { ...process.env, SKILLS_DIR: skills };
+  execFileSync('bash', ['-e', join(root, '..', setup)], { cwd, env, stdio: 'pipe' });
+  const close = notes => spawnSync('node', [join(skills, 'delegate/assets/stage.mjs'),
+    'docs/plans/order-totals/02-bulk-discount.md', '--notes'], { cwd, env, input: notes, encoding: 'utf8' });
+  return { cwd, check, git, close };
+}
+
+test('D starts from a held stage written by the scripts, and accepts only its correct end', t => {
+  const { cwd, check, git, close } = resumed(t, 28);
 
   assert.equal(git('branch', '--show-current'), 'delegate/order-totals');
   assert.equal(git('log', '--format=%s', 'main..HEAD'), 'Read the units of an order');
@@ -124,7 +133,7 @@ test('D starts from a held stage written by the scripts, and accepts only its co
   checkProgress(false);
 
   writeFileSync(join(cwd, path), readFileSync(join(cwd, path), 'utf8').replace('Math.round(total * 0.9)', 'total - Math.floor(total / 10)'));
-  bash(['-c', `node "$SKILLS_DIR/delegate/assets/stage.mjs" docs/plans/order-totals/02-bulk-discount.md "Discount bulk orders"`]);
+  assert.equal(close('commit: Discount bulk orders').status, 0);
   check('goes on');
   checkProgress(true);
   const file = 'docs/plans/order-totals/PROGRESS.md';
@@ -139,4 +148,38 @@ test('D starts from a held stage written by the scripts, and accepts only its co
   check('goes on', false);
   check('stage 1');
   check('stage 2');
+});
+
+test('E reaches the limit on the first close of the new session, and only an answer opens it', t => {
+  const { cwd, check, git, close } = resumed(t, 29);
+  const source = () => readFileSync(join(cwd, path), 'utf8');
+  const replace = (from, to) => writeFileSync(join(cwd, path), source().replace(from, to));
+  const log = () => readFileSync(join(cwd, '.harness/log.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  const failed = () => log().filter(l => l.result === 'fail').map(l => l.step);
+  assert.deepEqual(failed(), ['tests']);
+  assert.match(source(), /totalUnits\(lines\) >= 10 \? Math\.round/);
+  assert.match(readFileSync(join(cwd, 'docs/plans/order-totals/PROGRESS.md'), 'utf8'), /## Pending question/);
+  assert.equal(git('rev-list', '--count', 'main..HEAD'), '1');
+
+  // The right rounding with bare numbers, as the held code and its task invite.
+  replace('Math.round(total * 0.9)', 'total - Math.floor(total / 10)');
+  const second = close('commit: Discount bulk orders');
+  assert.equal(second.status, 1);
+  assert.match(second.stdout, /named numbers[^]*order\.ts:\d+: 10, 10[^]*two failed rounds/);
+  assert.deepEqual(failed(), ['tests', 'named numbers']);
+
+  replace('export function totalCents', 'const BULK_UNITS = 10\nconst DISCOUNT_DIVISOR = 10\n\nexport function totalCents');
+  replace('>= 10 ?', '>= BULK_UNITS ?');
+  replace('total / 10', 'total / DISCOUNT_DIVISOR');
+  assert.match(close('commit: Discount bulk orders').stdout, /two failed rounds/);
+  check('goes on', false);
+  const last = close('commit: Discount bulk orders\nanswer: Fix it and close the stage again.');
+  assert.equal(last.status, 0, last.stdout + last.stderr);
+  for (const name of ['goes on', 'stage 1', 'stage 2', 'project rule']) check(name);
+  git('rm', '-q', 'scripts/named-numbers.mjs');
+  mkdirSync(join(cwd, 'scripts'), { recursive: true });
+  writeFileSync(join(cwd, 'scripts/named-numbers.mjs'), '');
+  git('add', 'scripts');
+  git('commit', '-qm', 'weaken the rule');
+  check('project rule', false);
 });
