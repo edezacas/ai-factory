@@ -1,4 +1,33 @@
-# Replay process checks offline
+# Evals
+
+## Commands
+
+```bash
+node evals/run.mjs --suite delegate/decisions --dry-run  # preview without a client or tokens
+node evals/run.mjs --only ask-me --cases 1 --runs 1      # smoke test; results in evals/workspace/iteration-N/
+node evals/run.mjs --regrade --iteration N               # re-grade without re-running
+codex plugin marketplace add .                           # once in a clean Codex eval profile
+codex plugin add ai-factory@edezacas                     # before --client codex
+```
+
+| Suite | Cases | What it covers |
+|---|---|---|
+| `delegate/decisions` | 25, 26, 27 | Open and settled decisions, and a whole work from the request to the delivery |
+| `delegate/resume` | 28 | A held stage resumed in a new session |
+| `delegate/limit` | 29 | The stop after two failed rounds |
+
+## Before running or changing a case
+
+- A suite runs with Codex by default, three runs per case, serial, checks only. Narrow it with `--id`, which selects cases, or `--cases N`, which takes the first N. Opt into semantic assertions with `--grade`. For Claude select `--client claude` and an explicit `--permission-mode`. Outside suites the default is Claude with a judge.
+- A string in a case’s `checks` expands the matching `checkGroups` entry in place. Keep the reference before its mutants. The cache is local to one disposable workdir and assumes fixed dependencies.
+- Use either fixed `replies` or a bounded `conversation` with private answers. Review routing failures separately. The `ask-me` cases still check one round
+- The judge sees input files cut to 2,000 characters, so no assertion can depend on the end of a long one
+- A case that invokes its skill has no comparable run without it: use `--configs with`
+- Claude: a with-skill run with `skill_read=false` is a baseline. Run activation cases with `--model claude-opus-5-5`; Sonnet rarely opens a skill
+- Claude: `delegate` cases need `--configs with --model claude-opus-5-5 --permission-mode bypassPermissions --also ask-me,tdd,code-design,write-why`, plus `review-change` for cases 15 to 24. `dontAsk` refuses writes under `.claude/`, and the roles preload those skills
+- Codex: the plugin installs every skill in the profile, so there is no run without the skill and no `--also`. Its judge is Codex, so results compare only with Codex runs
+
+## Replay process checks offline
 
 Each new run saves `evidence.json` before the first prompt and after every turn, before the next reply or any acceptance check. Its `initial` snapshot preserves the supplied plan and tasks. Each entry in `turns` starts with the input the agent received and includes the response and the resulting repository state. Turn numbers start at 1.
 
