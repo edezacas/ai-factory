@@ -257,6 +257,17 @@ async function copyUncommitted(testCase, workdir, skillDir, expected) {
   }
 }
 
+// A case's `setup` is a Bash script that runs in the workdir once everything is installed, for a
+// start that plain files cannot give, such as a work left half done on its own branch.
+async function runSetup(testCase, workdir, skillDir, expected) {
+  if (!testCase.setup) return;
+  const author = { NAME: 'eval', EMAIL: 'eval@example.invalid' };
+  const env = { ...caseEnv() };
+  for (const role of ['AUTHOR', 'COMMITTER']) for (const key in author) env[`GIT_${role}_${key}`] = author[key];
+  execFileSync('bash', ['-e', path.join(skillDir, testCase.setup)], { cwd: workdir, env, timeout: CHECK_TIMEOUT_MS, stdio: 'pipe' });
+  for (const { full, rel } of await walk(workdir)) expected.set(rel, await readFile(full, 'utf8'));
+}
+
 // -------------------------------------------------------------- grading
 
 // An assertion is either a string or { text, guardrail: true }. Guardrails encode a
@@ -687,6 +698,7 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs, onResult
     initGit(workdir);
     await adapter.prepare(workdir, { skill, config, testCase, also: await Promise.all(alsoInstall.map(findSkill)) });
     await copyUncommitted(testCase, workdir, skill.dir, expected);
+    await runSetup(testCase, workdir, skill.dir, expected);
     const outputsDir = path.join(dir, 'outputs');
     await mkdir(outputsDir, { recursive: true });
 

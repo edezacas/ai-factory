@@ -256,6 +256,30 @@ echo '{"type":"result","subtype":"success","session_id":"abc","result":"OK"}'`);
   assert.equal(git('show', last.head + ':input.txt'), 'ready');
 });
 
+test('the setup script of a case leaves a branch, commits and local work before the first turn', t => {
+  const { cwd, run } = simulated(t, {
+    setup: 'evals/setup.sh',
+    process: [{ property: 'commit_after_answer', path: 'input.txt', reply: 'Continue' }],
+  }, `#!/bin/sh
+cat >/dev/null
+echo '{"type":"result","subtype":"success","session_id":"abc","result":"OK"}'`);
+  writeFileSync(join(cwd, 'skills/productivity/delegate/evals/setup.sh'), `
+git switch -qc work
+mkdir -p docs/plans/test && echo done > docs/plans/test/PROGRESS.md
+git add docs && git commit -qm 'stage 1'
+echo held > input.txt
+test -d "$SKILLS_DIR/delegate"
+`);
+  run();
+  const dir = join(cwd, 'evals/workspace/iteration-1/delegate/eval-1-check/with_skill/run-1');
+  const { initial, turns: [turn] } = JSON.parse(readFileSync(join(dir, 'evidence.json')));
+  assert.equal(initial.branch, 'work');
+  assert.equal(initial.plans['docs/plans/test/PROGRESS.md'], 'done\n');
+  assert.deepEqual(turn.commits, []);
+  assert.match(turn.diff, /\+held/);
+  assert.equal(existsSync(join(dir, 'outputs/input.txt')), false);
+});
+
 test('a failed turn is preserved without consuming another reply or treating missing usage as zero', t => {
   const { cwd, run } = simulated(t, {
     replies: ['Continue'],

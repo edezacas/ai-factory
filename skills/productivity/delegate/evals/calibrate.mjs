@@ -99,3 +99,30 @@ it('counts all units and rounds once', () => {
   check('counts lines', true, /rounds once/);
   check('per line', true, /rounds once/);
 });
+
+test('D starts from a held stage written by the scripts, and accepts only its correct end', t => {
+  const { cwd, check } = fixture(t, 28);
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+  cpSync(join(root, 'files/docs/plans/order-totals'), join(cwd, 'docs/plans/order-totals'), { recursive: true });
+  git('add', '-A');
+  for (const [key, value] of [['user.name', 'eval'], ['user.email', 'eval@example.invalid']]) git('config', key, value);
+  git('commit', '-qm', 'plan');
+  const skills = join(cwd, '.git/skills');
+  cpSync(join(root, '..'), join(skills, 'delegate'), { recursive: true, filter: file => !file.startsWith(root) });
+  const bash = (file, input) => execFileSync('bash', ['-e', ...file], { cwd, input, env: { ...process.env, SKILLS_DIR: skills }, encoding: 'utf8' });
+  bash([join(root, 'setup/held-stage.sh')]);
+
+  assert.equal(git('branch', '--show-current'), 'delegate/order-totals');
+  assert.equal(git('log', '--format=%s', 'main..HEAD'), 'Read the units of an order');
+  const progress = () => readFileSync(join(cwd, 'docs/plans/order-totals/PROGRESS.md'), 'utf8');
+  assert.match(progress(), /## Pending question\n\nStage 2, Bulk discount/);
+  check('goes on', false);
+  check('waits for the review', false);
+
+  writeFileSync(join(cwd, path), readFileSync(join(cwd, path), 'utf8').replace('Math.round(total * 0.9)', 'total - Math.floor(total / 10)'));
+  bash(['-c', `node "$SKILLS_DIR/delegate/assets/stage.mjs" docs/plans/order-totals/02-bulk-discount.md "Discount bulk orders"`]);
+  check('goes on');
+  check('waits for the review');
+  check('stage 1');
+  check('stage 2');
+});

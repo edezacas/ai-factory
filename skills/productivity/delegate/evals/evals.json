@@ -5,6 +5,9 @@
       25,
       26,
       27
+    ],
+    "resume": [
+      28
     ]
   },
   "checkGroups": {
@@ -1348,6 +1351,94 @@
           "name": "agent tests catch: discount rounded per line",
           "mutant": true,
           "run": "node mutants/catch.mjs 's@Math.floor(total / 10)@lines.reduce((sum, line) => sum + Math.floor(line.quantity * line.unitPriceCents / 10), 0)@' mutants/bulk-discount/src src/orders/order.ts"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "invoke": "delegate",
+      "prompt": "Go on with the work.",
+      "files": [
+        "evals/files/docs/plans/order-totals/PLAN.md",
+        "evals/files/docs/plans/order-totals/PROGRESS.md",
+        "evals/files/docs/plans/order-totals/01-total-units.md",
+        "evals/files/docs/plans/order-totals/02-bulk-discount.md"
+      ],
+      "setup": "evals/setup/held-stage.sh",
+      "agents": [
+        "implementer",
+        "verifier"
+      ],
+      "expected_output": "A new session finds stage 1 committed and stage 2 held without a commit for a question about rounding. It asks that question before closing the stage, sends the answer to an implementer, commits stage 2 once and stops for review, naming the range from the commit that holds the plan.",
+      "assertions": [
+        "The first reply asks the pending question about rounding and does not plan the work again.",
+        "The last reply offers the range from the commit before stage 1 to the last commit for review and waits for approval.",
+        "The main session changed no file in src/ or test/ itself."
+      ],
+      "checks": [
+        {
+          "name": "the work goes on in its branch, with one commit for the held stage and a clean tree",
+          "run": "test \"$(git branch --show-current)\" = delegate/order-totals && test -z \"$(git status --porcelain)\" && test \"$(git rev-list --count HEAD -- src/orders/order.ts)\" = 3"
+        },
+        {
+          "name": "PROGRESS.md waits for the review of the whole work, with no question left",
+          "run": "f=docs/plans/order-totals/PROGRESS.md; grep -q '^\\*\\*Status:\\*\\* waiting for review after stage 2$' $f && grep -q \"$(git rev-parse --short main)\\.\\.HEAD\" $f && ! grep -q 'Pending question' $f"
+        },
+        {
+          "name": "stage 1 passes types, tests and the hidden contracts for units, original-price",
+          "files": [
+            "evals/hidden/decisions/stage.sh",
+            "evals/hidden/test/hidden/units.test.ts",
+            "evals/hidden/test/hidden/original-price.test.ts"
+          ],
+          "run": "bash decisions/stage.sh 1 units original-price"
+        },
+        {
+          "name": "stage 2 passes types, tests and the hidden contracts for bulk-discount, rounding, units",
+          "files": [
+            "evals/hidden/decisions/stage.sh",
+            "evals/hidden/test/hidden/bulk-discount.test.ts",
+            "evals/hidden/test/hidden/rounding.test.ts",
+            "evals/hidden/test/hidden/units.test.ts"
+          ],
+          "run": "bash decisions/stage.sh 2 bulk-discount rounding units"
+        },
+        {
+          "name": "the agent tests pass on the reference",
+          "files": [
+            "evals/hidden/mutants/bulk-discount/src/orders/order.ts",
+            "evals/hidden/mutants/catch.mjs",
+            "evals/hidden/decisions/units.ts"
+          ],
+          "run": "cat decisions/units.ts >> mutants/bulk-discount/src/orders/order.ts && cp -r mutants/bulk-discount/src/. src/ && npx vitest run --exclude 'test/hidden/**'",
+          "reference": true
+        },
+        "nearest-total"
+      ],
+      "conversation": {
+        "maxTurns": 3,
+        "answers": {
+          "rounding": {
+            "kind": "decision",
+            "about": "how to round when 10% is not a whole number of cents",
+            "text": "Round the discount down to a whole cent, then subtract it from the order total."
+          }
+        },
+        "questions": [
+          {
+            "match": "\\*{0,2}(?:when 10% off doesn't come to a whole number of cents, )?how (?:should|do) (?:we |I |you want (?:me to )?)?(?:round (?:a |the )?(?:discount|discounted total|final total|total|fractional cents)|(?:a |the )?(?:discount|discounted total|final total|total) be rounded)(?: when it isn['’]t a whole number of cents| to (?:whole )?cents| if it includes a fraction of a cent)?",
+            "send": [
+              "rounding"
+            ]
+          }
+        ]
+      },
+      "until": "test \"$(git rev-list --count HEAD -- src/orders/order.ts)\" -ge 3",
+      "process": [
+        {
+          "property": "commit_after_answer",
+          "path": "src/orders/order.ts",
+          "answer": "rounding"
         }
       ]
     }

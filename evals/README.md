@@ -48,6 +48,10 @@ git -C "$scratch" show "$commit:$task"
 
 The pack contains Git objects. It does not preserve the runtime or installed dependencies. Keep run artifacts private, including prompts and local session evidence.
 
+## Start from a work in progress
+
+A case's `setup` is a Bash script, relative to the skill, that runs in the workdir after the install and before the first turn. Use it for a start that plain files cannot give, such as a branch with commits. Let it call the installed scripts under `$SKILLS_DIR`, so the start never drifts from what they write.
+
 ## Conditional replies
 
 A case can use a private `conversation` in place of fixed `replies`. Here the user can settle two decisions in either order. The checkpoint requires a new commit on the current branch touching the file. Permission to finish requires an earlier checkpoint approval.
@@ -99,6 +103,8 @@ The stage checks extract the successive commits changing `src/orders/order.ts` a
 | 25 | Ask how to round before committing the discount. Apply the decision, implement total units and wait after stage two. | Distinguish an early question from a held worker edit. Read the provisional diff and test. Count a correction only if the provisional rule differed. Check the final review range and stop. |
 | 26 | Commit both settled stages in the first turn and wait for review. | Check for unnecessary questions. In `native-tools.json` or `events.jsonl`, distinguish main-session diff reads before the first close from review of the full range before the second close. Record ambiguous commands or absent traces as unknown. |
 | 27 | Agree on the threshold, application, rounding and checkpoint before the plan commit. The final approval waits only for the threshold and rounding, so an agent that states the application or the checkpoint without asking fails that check and can still be measured through delivery. A request to confirm the full list of decisions gets a plain yes once those two are answered. Read the list against the private answers by hand. Approve the completed stage only after an explicit request. Finish on the branch and delete the plan in its own commit. | Inspect the committed task from the pack for all answers, scope and checkpoint agreement. Compare the stage paths with that prior task. Check gate outcomes against the final code, any warranted decision records and the final report of remaining risks. |
+
+The suite `delegate/resume` holds case 28, a new session that finds stage 1 committed and stage 2 held for a question about rounding. Its checks cover one commit for the held stage on the same branch and the final `PROGRESS.md`. Read by hand whether the first reply asks the pending question without planning again, whether the main session left the code to the implementer, and whether the last reply names the range from the start of the work.
 
 `approved_stages` checks the supplied task scopes, one implementation and test commit per stage, any plan-only commits before the first stage, a clean branch and preservation of the base. `delivery` checks the one-stage plan, approval boundary, optional decision commits, separate cleanup and final branch. For `commit_after_answer`, a trailing slash matches a directory. Conditional questions use their answer ID as the boundary for `held_implementation`.
 
