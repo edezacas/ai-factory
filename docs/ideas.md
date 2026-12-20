@@ -4,9 +4,8 @@ None of these is work to do. Each waits for its condition, and when it is met it
 
 ## delegate
 
-- **Running the gate steps in parallel**, if closing is still a substantial wait with `--affected`. They compete for the CPU, which could make tests fail at random.
+- **Running the gate steps in parallel**, if closing a stage is still a substantial wait, although only the steps of the changed paths run. They compete for the CPU, which could make tests fail at random.
 - **Scripts without a permission prompt outside auto mode**, if a real run in another mode is slowed by the prompts. A plugin cannot ship permission rules, so the likely way is a `bin/` folder in the plugin plus an allow rule the user adds once. The implementer's gate commands would still prompt.
-- **A session bootstrap header in `PROGRESS.md`**, if a real session fails to resume from it.
 - **A `SubagentStop` hook running the scripts**, if a run shows the main session skipping them.
 - **A JSON feature list as the source of state**, if a run shows the model corrupting `PLAN.md` or `PROGRESS.md`.
 - **A tester that never sees the implementation**, if tests appear written after the code. It forces the interface to be fixed before the code, which pulls against `code-design`.
@@ -47,4 +46,3 @@ None of these is work to do. Each waits for its condition, and when it is met it
   - `ask-me` assumes a user who answers, so the run asks in the issue's comments only what blocks it, and assumes and lists the rest.
   - The correction loop with the verifier becomes required, with a limit of rounds, and at the limit the run comments on the issue and stops.
   - It is not a layer over `delegate`, whose checkpoints end the turn. Parallel stages belong here, each in its own worktree.
-- **Tests for `evals/run.mjs`**, if the runner fails again in a way a test would have caught. Its functions would first have to be split from its start-up.
