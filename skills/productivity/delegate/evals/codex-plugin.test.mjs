@@ -92,7 +92,12 @@ test('install the Codex plugin from a Git marketplace and close stages without r
   for (const dir of ['api', 'client', dirname(task)]) mkdirSync(join(project, dir), { recursive: true });
   write(task, '## Files\n- `api/index.mjs`\n');
   write('docs/plans/feature/client.md', '## Files\n- `client/check.mjs`\n');
-  write('docs/plans/feature/PROGRESS.md', 'In progress');
+  write('docs/plans/feature/PLAN.md', `| # | Stage | What changes | Task file | Checkpoint |
+|---|---|---|---|---|
+| 1 | API | api | \`api.md\` | no |
+| 2 | Client | client | \`client.md\` | yes |
+`);
+  write('docs/plans/feature/PROGRESS.md', readFileSync(join(skill, 'assets/PROGRESS.md'), 'utf8'));
   write('client/check.mjs', 'process.exit(0)');
   write('harness.json', JSON.stringify({ gate: [
     { name: 'api', run: 'node --version', paths: ['api'] },
@@ -107,11 +112,11 @@ test('install the Codex plugin from a Git marketplace and close stages without r
   run('gate.mjs');
   write('api/index.mjs', 'export const value = 1;\n');
   write('api/accidental.txt', 'outside scope');
-  assert.throws(() => run('stage.mjs', '--affected', task, 'API'), err =>
+  assert.throws(() => run('stage.mjs', task, 'API'), err =>
     err.status === 1 && err.stdout.includes('api/accidental.txt'));
   assert.equal(git(project, 'rev-parse', 'HEAD'), base);
   rmSync(join(project, 'api/accidental.txt'));
-  run('stage.mjs', '--affected', task, 'API');
+  run('stage.mjs', task, 'API');
   const apiCommit = git(project, 'rev-parse', 'HEAD');
   write('client/check.mjs', 'process.exit(1)');
   const checkpoint = 'docs/plans/feature/client.md';

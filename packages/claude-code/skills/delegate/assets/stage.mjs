@@ -2,8 +2,7 @@
 // Closes a stage in one call: runs the gate and the scope check, and only if both pass
 // records the stage in PROGRESS.md and commits everything. On a failure it commits nothing
 // and the scripts' output says why. Run it from the project root; USAGE has the forms.
-// --affected runs only the gate steps whose paths changed. Without it, or when the user reviews
-// after this stage, the whole gate runs.
+// The gate runs only the steps whose paths changed, or all of them when the user reviews after this stage.
 // <main|user> "<reason>" says the stage went back to the implementer after review, who sent it back and why.
 // The gate only sees the code once the implementer has made it green, so without them a stage
 // reworked after review looks the same in the log as one that went through at once.
@@ -17,7 +16,7 @@ import { readStages, findStage, readNotes, closeStage, withQuestion, withoutQues
 
 const LOG = '.harness/log.jsonl';
 const self = `node "${fileURLToPath(import.meta.url)}"`;
-const USAGE = `usage, to close a stage: ${self} [--affected] <task file> "<commit message>" [<main|user> "<reason sent back>"] [--answer "<the user's answer after two failed rounds>"] [--notes <<'EOF', with one line per note:
+const USAGE = `usage, to close a stage: ${self} <task file> "<commit message>" [<main|user> "<reason sent back>"] [--answer "<the user's answer after two failed rounds>"] [--notes <<'EOF', with one line per note:
   decision <user|implementer>: <decision and its reason>
   behaviour <user|main>: <behaviour the implementer chose, accepted by whom and why>
   untested: <what no test covers>
@@ -32,7 +31,7 @@ function stop(reason) {
 let options, positionals;
 try {
   ({ values: options, positionals } = parseArgs({ allowPositionals: true, options: {
-    affected: { type: 'boolean' }, notes: { type: 'boolean' }, hold: { type: 'boolean' }, answer: { type: 'string' },
+    notes: { type: 'boolean' }, hold: { type: 'boolean' }, answer: { type: 'string' },
   } }));
 } catch {
   stop(USAGE);
@@ -50,33 +49,30 @@ const progressFile = join(dirname(task), 'PROGRESS.md');
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
 const read = file => (existsSync(file) ? readFileSync(file, 'utf8') : null);
 
-let committed = null;
+let committed;
 try {
   committed = git('show', `HEAD:./${progressFile}`);
-} catch { /* the work has no committed PROGRESS.md */ }
+} catch {
+  stop(`stage: ${progressFile} is not committed. Commit the plan before closing a stage.`);
+}
 const current = read(progressFile);
-
-// A PROGRESS.md the main session edited itself is committed as it is. A pending question is ours.
-const writable = committed !== null && current !== null && existsSync(planFile)
-  && withoutQuestion(current) === withoutQuestion(committed);
-if (!writable && (options.notes || options.hold)) {
-  stop(`stage: ${progressFile} was edited by hand, or it or PLAN.md is not there. Undo the edit and pass it as notes.`);
+// Only a pending question may differ from the last commit, because the record is written from there.
+if (current === null || withoutQuestion(current) !== withoutQuestion(committed)) {
+  stop(`stage: ${progressFile} was edited by hand. Undo the edit and pass it as notes, or commit it on its own.`);
 }
 
-let record = null;
+let record;
 try {
-  if (writable) {
-    const stages = readStages(read(planFile));
-    const stage = findStage(stages, task);
-    if (options.hold) {
-      writeFileSync(progressFile, withQuestion(committed, stage, input));
-      console.log(`stage: question recorded in ${progressFile}, nothing committed`);
-      process.exit(0);
-    }
-    record = closeStage({
-      progress: committed, stages, stage, message, notes: readNotes(input), base: git('rev-parse', '--short', 'HEAD'),
-    });
+  const stages = readStages(read(planFile) ?? '');
+  const stage = findStage(stages, task);
+  if (options.hold) {
+    writeFileSync(progressFile, withQuestion(committed, stage, input));
+    console.log(`stage: question recorded in ${progressFile}, nothing committed`);
+    process.exit(0);
   }
+  record = closeStage({
+    progress: committed, stages, stage, message, notes: readNotes(input), base: git('rev-parse', '--short', 'HEAD'),
+  });
 } catch (e) {
   stop(`stage: ${e.message}`);
 }
@@ -115,10 +111,10 @@ const script = (name, ...args) =>
 // or the stage before. A commit after that one was not seen by the scope check, which compares
 // with HEAD. It may be the user's, so it is only named.
 const last = git('log', '-1', '--format=%H', '--', progressFile);
-const unchecked = last ? git('log', '--format=  %h %s', `${last}..HEAD`) : '';
+const unchecked = git('log', '--format=  %h %s', `${last}..HEAD`);
 
 // The gate compares with HEAD, so it would not see what those commits changed either.
-const affected = options.affected && !unchecked && !record?.review;
+const affected = !unchecked && !record.review;
 if (script('gate.mjs', task, ...(affected ? ['--affected'] : [])) !== 0
   || script('check-scope.mjs', task) !== 0) {
   stopAfterTwoRounds();
@@ -126,11 +122,11 @@ if (script('gate.mjs', task, ...(affected ? ['--affected'] : [])) !== 0
 }
 
 try {
-  if (record) writeFileSync(progressFile, record.text);
+  writeFileSync(progressFile, record.text);
   execFileSync('git', ['add', '-A'], { stdio: 'inherit' });
   execFileSync('git', ['commit', '-q', '-m', message], { stdio: 'inherit' });
 } catch {
-  if (record) writeFileSync(progressFile, current);
+  writeFileSync(progressFile, current);
   console.log('stage: commit failed');
   process.exit(1);
 }
@@ -140,4 +136,4 @@ if (unchecked) {
 }
 const commit = git('rev-parse', '--short', 'HEAD');
 console.log(`stage: committed ${commit}`);
-if (record) console.log(`next: ${record.next.replace('..HEAD`', `..${commit}\``)}`);
+console.log(`next: ${record.next.replace('..HEAD`', `..${commit}\``)}`);

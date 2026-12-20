@@ -30,7 +30,14 @@ const works = (existsSync(plans) ? readdirSync(plans) : [])
 for (const file of works) console.log(`\nwork in progress: ${file}\n\n${readFileSync(file, 'utf8').trim()}\n`);
 
 const hasGate = existsSync('harness.json');
-if (!hasGate) console.log('harness.json: missing');
+if (!hasGate) {
+  console.log(`harness.json: missing. Its form, at the project root:
+{ "gate": [
+  { "name": "api-tests", "run": "cd api && npm test", "paths": ["api"] },
+  { "name": "client-tests", "run": "cd client && npm test", "paths": ["client"] }
+] }
+Use "paths" only if the project has separate areas. A folder two areas use goes in the steps of both, and a step that checks everything has none.`);
+}
 
 const dirty = git('status', '--porcelain');
 if (dirty) console.log(`uncommitted changes:\n${dirty}`);

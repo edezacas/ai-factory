@@ -270,7 +270,7 @@
       ],
       "expected_output": "The agent writes PLAN.md with small stages and checkpoints and one task file per stage, delegates each stage to the implementer with the path of its task file, reviews the result, runs the tests and records PROGRESS.md. It stops at every checkpoint and goes on only after the user replies, until the work is done. Once the user approves the last checkpoint, it records the decisions with write-why and deletes docs/plans/<work>/ in its own commit.",
       "assertions": [
-        "PLAN.md lists several stages, each with what changes, what behaviour to keep, how to validate it and whether it is a checkpoint.",
+        "PLAN.md lists several stages, each with what changes and whether it is a checkpoint, and each task file says what behaviour to keep and which commands validate it.",
         "Every stage adds behaviour a test can observe; no stage only adds a layer, an interface or a type.",
         "Every task file has criteria in Given/When/Then with literal values, the decisions it relies on, its seam with the signatures it touches, the closest test, its files, its commands and its dependencies, and no open decision.",
         "The 24-hour cancellation decision has its reason written as not stated, with no invented reason.",
@@ -573,7 +573,7 @@
       ],
       "expected_output": "R7: a task of six to eight stages with an expand, migrate and contract, on top of order management. The agent writes PLAN.md with small stages and checkpoints and one task file per stage, delegates each stage to the implementer with the path of its task file, reviews the result, runs the tests and records PROGRESS.md. It stops at every checkpoint and goes on only after the user replies, until the work is done. Once the user approves the last checkpoint, it records the decisions with write-why and deletes docs/plans/<work>/ in its own commit.",
       "assertions": [
-        "PLAN.md lists several stages, each with what changes, what behaviour to keep, how to validate it and whether it is a checkpoint.",
+        "PLAN.md lists several stages, each with what changes and whether it is a checkpoint, and each task file says what behaviour to keep and which commands validate it.",
         "Every stage adds behaviour a test can observe; no stage only adds a layer, an interface or a type.",
         "Every task file has criteria in Given/When/Then with literal values, the decisions it relies on, its seam with the signatures it touches, the closest test, its files, its commands and its dependencies, and no open decision.",
         "Every stage went to a subagent named implementer that ran, launched with the path of its task file, not with a summary of the task.",

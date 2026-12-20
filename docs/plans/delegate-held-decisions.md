@@ -1,6 +1,6 @@
 # delegate: move the bookkeeping to scripts and shrink the skill
 
-**Status:** rewritten on 2026-12-19 with the user's goal. Step 1 is adopted. Step 2 was agreed with the user on 2026-12-20 and is being built. Step 3 is dropped. Current state and next action are in [progress.md](progress.md).
+**Status:** rewritten on 2026-12-19 with the user's goal. Step 1 is adopted. Step 2 is built as `delegate` 0.20.0, plugin 0.25.0, and not measured with agents yet. Step 3 is dropped. Current state and next action are in [progress.md](progress.md).
 
 ## Goal
 
@@ -43,7 +43,7 @@ New `assets/start.mjs`, run once on load. It replaces the separate lookups and g
 - It passes them as lines on standard input, because the shell would run anything in backticks inside a quoted argument.
 - The script fills in the rest. It takes the stage name, its checkpoint and the next stage from the table in `PLAN.md`, and the base and the review range from git.
 - After the commit it prints the commit, the next step and, at a checkpoint, the range to review.
-- It ignores `--affected` when the user reviews after the stage, so `SKILL.md` no longer has to say when to leave it out. A fix of a closed checkpoint runs the whole gate too.
+- It runs the affected steps of the gate, or all of them when the user reviews after the stage, so the `--affected` option of this script is gone. A fix of a closed checkpoint runs the whole gate too.
 - It refuses to close a stage after two failed rounds until the main session passes the user's answer, and then counts from zero. A failed round is a failed gate or scope check when closing the stage. Corrections asked by the user or the main session do not count, and neither do configuration errors such as an unreadable `harness.json`.
 - When a stage is held for a question, one short call records the question in `PROGRESS.md`, so that another session knows a decision is missing.
 - It keeps the `review` lines of `.harness/log.jsonl` with `main` or `user`, which `tune` and case 14 read.
@@ -81,7 +81,7 @@ Build the start script and the stage script as separate commits, so that each ca
 
 ## Measure
 
-Compare plugin 0.24.0 with the change in cases 25, 26 and 27 on Claude Code, same version and both sides at once. Iteration 208 is the only case 25 evidence on 0.24.0, so the reference needs new runs.
+Compare plugin 0.24.0 with 0.25.0 in cases 25, 26 and 27 on Claude Code, same version and both sides at once. Iteration 208 is the only case 25 evidence on 0.24.0, so the reference needs new runs.
 
 - **Primary:** growth of the main session's context and its number of calls.
 - **Also:** main session cost after the first delegation, total cost and time.

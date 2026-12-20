@@ -204,15 +204,25 @@ test('--hold without a question fails with usage', () => {
   assert.equal(p.read(), progress);
 });
 
-test('a PROGRESS.md edited by hand is committed as it is, and refused together with notes', () => {
+test('a PROGRESS.md edited by hand is refused and left alone, until it is committed on its own', () => {
   const p = work();
-  p.write(PROGRESS, 'written by hand\n');
-  assert.equal(p.close(1, ['--notes'], 'untested: x').status, 2);
-  assert.equal(p.read(), 'written by hand\n');
+  const edited = progress.replace('- nothing', '- the old browser');
+  p.write(PROGRESS, edited);
+  assert.match(p.close(1).stderr, /edited by hand/);
   assert.equal(p.run(['--hold', 'docs/plans/shop/01.md'], 'Why?').status, 2);
-  assert.equal(p.read(), 'written by hand\n');
+  assert.equal(p.read(), edited);
+  p.git('commit', '-qm', 'note', PROGRESS);
   ok(p.close(1));
-  assert.equal(p.read(), 'written by hand\n');
+  assert.match(p.read(), /- the old browser/);
+});
+
+test('a plan that is not committed stops the close', () => {
+  const p = work();
+  p.git('rm', '-q', '--cached', PROGRESS);
+  p.git('commit', '-qm', 'forget');
+  const r = p.close(1);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /not committed/);
 });
 
 test('the old table of PLAN.md works, with its columns found by name', () => {
@@ -241,9 +251,9 @@ test('a plan, a progress file or notes it cannot use stop the close before the g
   }
 });
 
-test('--affected is ignored when the stage ends in a review', () => {
+test('the whole gate runs when the stage ends in a review, and the affected steps otherwise', () => {
   const gate = [{ name: 'src', run: 'true', paths: ['src'] }, { name: 'docs', run: 'true', paths: ['other'] }];
   const p = work({ 'harness.json': JSON.stringify({ gate }) });
-  for (const n of [1, 2, 2]) ok(p.close(n, ['--affected']));
+  for (const n of [1, 2, 2]) ok(p.close(n));
   assert.deepEqual(failures(p).filter(l => l.script === 'gate').map(l => l.steps), [['src'], ['src', 'docs'], ['src', 'docs']]);
 });

@@ -8,9 +8,9 @@
 
 Each stage leaves the repo green, adds behaviour a test can observe and is one commit.
 
-| # | Stage | Task file | What changes | Behaviour to keep | Validation | Checkpoint |
-|---|-------|-----------|--------------|-------------------|------------|------------|
-| 1 | <name> | `docs/plans/<work>/<task>.md` | <one line> | <one line> | <command or test> | yes / no |
+| # | Stage | What changes | Task file | Checkpoint |
+|---|-------|--------------|-----------|------------|
+| 1 | <name> | <one line> | `docs/plans/<work>/<task>.md` | yes / no |
 
 Checkpoints, confirmed with the user: <stages>. At least after the first stage, before anything hard to reverse, and at the end.
 

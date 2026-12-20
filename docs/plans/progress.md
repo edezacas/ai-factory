@@ -6,9 +6,9 @@
 
 ## Next action
 
-The user settled the design of step 2 on 2026-12-20 and the plan holds the answers. Change `SKILL.md` and the `PLAN.md` template to use the scripts. `start.mjs` and the new `stage.mjs` are done, with offline tests, and `SKILL.md` uses neither yet. Until then `stage.mjs` commits a `PROGRESS.md` edited by hand as it is, which is what the current skill does. Remove that path with the change. Do not launch agents without approval of the cost.
+The user settled the design of step 2 on 2026-12-20 and the plan holds the answers. Compare plugin 0.25.0 with 0.24.0 as the plan says, after agreeing with the user on the smallest useful saving, the number of runs and the cost. `delegate` 0.20.0 uses `start.mjs` and `stage.mjs`, checked only offline. A resumed work that continues from `PROGRESS.md` alone still needs its scenario. Do not launch agents without approval of the cost.
 
-The branch is pushed up to `3913bb1`, and plugin 0.24.0 is not published. No agent or background task is running.
+The branch is pushed up to `3913bb1`, and neither plugin 0.24.0 nor 0.25.0 is published. No agent or background task is running.
 
 ## For any agent that resumes
 
@@ -17,11 +17,11 @@ The branch is pushed up to `3913bb1`, and plugin 0.24.0 is not published. No age
 - Advance one step at a time and wait for the user before the next one. Ask before committing, pushing or spending on agents. Commit messages are short and carry no attribution.
 - Validate with scenarios, never by observing the user's projects, and never name those projects in this repository.
 - The scripts that read the context figures are in `evals/workspace/tools/`, which git ignores. Run them from the root. `ctx.mjs -v <iteration>` lists every call of the main session and `cat.mjs <iterations>` sums them up. They read Claude Code runs only.
-- The Codex profile has plugin 0.23.0 and the repository is at 0.24.0, so a Codex evaluation stops at its preflight until the plugin is updated.
+- The Codex profile has plugin 0.23.0 and the repository is at 0.25.0, so a Codex evaluation stops at its preflight until the plugin is updated.
 
 ## Set aside
 
-Step 6 of the evaluation plan, the Codex baseline, and test examples that tell two rules apart. None is needed for step 2, except a scenario that resumes a work in a new session.
+Step 6 of the evaluation plan, the Codex baseline, and test examples that tell two rules apart. None is needed for the comparison, except a scenario that resumes a work in a new session.
 
 ## First change after the baseline, 2026-12-19
 

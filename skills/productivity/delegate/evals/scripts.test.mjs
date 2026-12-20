@@ -34,6 +34,15 @@ function log(dir) {
   return readFileSync(join(dir, '.harness/log.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
 }
 
+const planned = (dir, task) => ({
+  [`${dir}PLAN.md`]: `| # | Stage | What changes | Task file | Checkpoint |
+|---|---|---|---|---|
+| 1 | One | a | \`${dir}${task}\` | no |
+| 2 | Two | b | \`${dir}last.md\` | yes |
+`,
+  [`${dir}PROGRESS.md`]: '**Status:** in progress\n\n## Done\n\n- Nothing yet.\n\n## Left to test\n\n- nothing\n\n## Next step\n\nBuild stage 1.\n',
+});
+
 const pass = 'node -e "process.exit(0)"';
 const fail = 'node -e "console.log(\'boom\'); process.exit(3)"';
 
@@ -182,7 +191,7 @@ test('check-scope allows the PROGRESS.md next to the task file', () => {
 function stageProject(gate) {
   return project({
     'harness.json': JSON.stringify({ gate: [{ name: 'tests', run: gate }] }),
-    'docs/plans/w/01.md': task, 'docs/plans/w/PROGRESS.md': 'p', 'src/a.ts': 'a', 'src/c.ts': 'c',
+    ...planned('docs/plans/w/', '01.md'), 'docs/plans/w/01.md': task, 'src/a.ts': 'a', 'src/c.ts': 'c',
   });
 }
 const head = (p) => p.git('rev-parse', 'HEAD').toString().trim();
@@ -231,7 +240,6 @@ test('stage commits the stage with its message when the gate and the scope pass'
   const p = stageProject(pass);
   p.write('src/a.ts', 'a2');
   p.write('src/b.ts', 'b');
-  p.write('docs/plans/w/PROGRESS.md', 'p2');
   const r = run('stage.mjs', p.dir, 'docs/plans/w/01.md', 'stage 1: a and b');
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.equal(p.git('log', '-1', '--format=%s').toString().trim(), 'stage 1: a and b');
@@ -277,7 +285,6 @@ test('stage names the commits made since the last stage, which the scope check d
   p.write('src/c.ts', 'c2');
   p.git('add', '-A');
   p.git('commit', '-q', '-m', 'by the implementer');
-  p.write('docs/plans/w/PROGRESS.md', 'p2');
   const r = run('stage.mjs', p.dir, 'docs/plans/w/01.md', 'stage 1');
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, new RegExp(`WARNING.*${last.slice(0, 7)}[^]*by the implementer`));
@@ -287,23 +294,11 @@ test('stage names the commits made since the last stage, which the scope check d
 test('stage gives no warning when nobody committed since the last stage', () => {
   const p = stageProject(pass);
   p.write('src/a.ts', 'a2');
-  p.write('docs/plans/w/PROGRESS.md', 'p2');
   assert.equal(run('stage.mjs', p.dir, 'docs/plans/w/01.md', 'stage 1').status, 0);
   p.write('src/b.ts', 'b');
-  p.write('docs/plans/w/PROGRESS.md', 'p3');
   const r = run('stage.mjs', p.dir, 'docs/plans/w/01.md', 'stage 2');
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.doesNotMatch(r.stdout, /WARNING/);
-});
-
-test('stage runs as before when the work has no committed PROGRESS.md', () => {
-  const p = project({ 'harness.json': JSON.stringify({ gate: [{ name: 'tests', run: pass }] }), 'tasks/01.md': task, 'src/a.ts': 'a' });
-  p.write('src/a.ts', 'a2');
-  p.git('add', '-A');
-  p.git('commit', '-q', '-m', 'unrelated');
-  p.write('src/b.ts', 'b');
-  const r = run('stage.mjs', p.dir, 'tasks/01.md', 'stage 1');
-  assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
 test('stage without a message fails with usage and commits nothing', () => {
@@ -319,6 +314,7 @@ test('stage without a message fails with usage and commits nothing', () => {
 const fixProject = () => {
   const p = project({
     'harness.json': JSON.stringify({ gate: [{ name: 'tests', run: pass }] }),
+    ...planned('', 'task.md'),
     'task.md': '## Files\n- `src/a.ts`\n',
     'src/a.ts': 'one\n',
   });
@@ -382,7 +378,7 @@ const areaGate = {
 };
 const areaProject = (config = areaGate) => project({
   'harness.json': JSON.stringify(config),
-  'docs/plans/w/01.md': '## Files\n- `api/a.php`\n- `client/b.ts`\n', 'docs/plans/w/PROGRESS.md': 'p',
+  'docs/plans/w/01.md': '## Files\n- `api/a.php`\n- `client/b.ts`\n', ...planned('docs/plans/w/', '01.md'),
   'api/a.php': 'a', 'client/b.ts': 'b', 'i18n/es.yaml': 'x', 'package.json': '{}',
 });
 const steps = p => log(p.dir).filter(l => l.script === 'gate').map(l => l.steps);
@@ -454,38 +450,30 @@ test('gate fails with a clear error when paths is not a list', () => {
   assert.equal(log(p.dir)[0].result, 'fail');
 });
 
-test('stage --affected closes the stage with only the affected steps', () => {
+test('stage closes the stage with only the affected steps', () => {
   const p = areaProject();
   p.write('api/a.php', 'a2');
-  p.write('docs/plans/w/PROGRESS.md', 'p2');
-  const r = run('stage.mjs', p.dir, '--affected', 'docs/plans/w/01.md', 'stage 1');
+  const r = run('stage.mjs', p.dir, 'docs/plans/w/01.md', 'stage 1');
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.equal(p.git('log', '-1', '--format=%s').toString().trim(), 'stage 1');
   assert.deepEqual(steps(p), [['types', 'api']]);
 });
 
-test('stage --affected still logs who sent the stage back', () => {
+test('stage runs the affected steps and still logs who sent the stage back', () => {
   const p = areaProject();
   p.write('api/a.php', 'a2');
-  const r = run('stage.mjs', p.dir, 'docs/plans/w/01.md', 'fix: a', 'main', 'wrong total', '--affected');
+  const r = run('stage.mjs', p.dir, 'docs/plans/w/01.md', 'fix: a', 'main', 'wrong total');
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.equal(log(p.dir).at(-1).reason, 'wrong total');
   assert.deepEqual(steps(p), [['types', 'api']]);
 });
 
-test('stage without --affected runs every step', () => {
-  const p = areaProject();
-  p.write('api/a.php', 'a2');
-  assert.equal(run('stage.mjs', p.dir, 'docs/plans/w/01.md', 'stage 1').status, 0);
-  assert.deepEqual(steps(p), [['types', 'api', 'client']]);
-});
-
-test('stage --affected runs every step when there are commits since the last stage', () => {
+test('stage runs every step when there are commits since the last stage', () => {
   const p = areaProject();
   p.write('client/b.ts', 'b2');
   p.git('commit', '-qam', 'by the implementer');
   p.write('api/a.php', 'a2');
-  const r = run('stage.mjs', p.dir, '--affected', 'docs/plans/w/01.md', 'stage 1');
+  const r = run('stage.mjs', p.dir, 'docs/plans/w/01.md', 'stage 1');
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.deepEqual(steps(p), [['types', 'api', 'client']]);
 });
