@@ -6,7 +6,7 @@
 
 ## Next action
 
-The user settled the design of step 2 on 2026-12-20 and the plan holds the answers. Compare plugin 0.25.1 with 0.24.0 as the plan says, after agreeing with the user on the smallest useful saving, the number of runs and the cost. `delegate` 0.20.0 uses `start.mjs` and `stage.mjs`, checked only offline. The short test, iteration 209, passed every process check and 10 of 11 product checks, and no run opened the source of the scripts. The context grew about as much as before, because every run read `PROGRESS.md`, the status and the log again after closing. 0.20.1, plugin 0.25.1, tells it not to and is not measured yet. A resumed work that continues from `PROGRESS.md` alone still needs its scenario. Do not launch agents without approval of the cost.
+The user settled the design of step 2 on 2026-12-20 and the plan holds the answers. Agree with the user whether to skip the $9 comparison, and then prepare the scenario of a work resumed in a new session from `PROGRESS.md` alone. `delegate` 0.20.1, plugin 0.25.1, ran each case once in iteration 210. It did what the scripts ask and stopped checking a closed stage again. The [measurements](../measurements.md) hold the figures of both short tests. Do not launch agents without approval of the cost.
 
 The branch is pushed up to `3913bb1`, and neither plugin 0.24.0 nor 0.25.1 is published. No agent or background task is running.
 
