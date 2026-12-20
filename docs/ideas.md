@@ -15,6 +15,7 @@ None of these is work to do. Each waits for its condition, and when it is met it
 - **A worktree per work**, the first time the user needs to work in the repo while `delegate` runs, or to run two works at once. Plain `git worktree add` in a sibling folder.
 - **`Explore` returning code fragments instead of only locations**, if a real work shows the main session's cost before the plan dominating while no implementer explores beyond its task file.
 - **A rule on what the main session may touch when it tries the tests**, if it commits its own edit of code or a test again, in an eval or a real work. Seen once, in case 1 on 0.17.0. Seeding an error and restoring it is useful and stays.
+- **Shorter reports from the implementer**, if a larger scenario shows them weighing on the main session. They were 1 to 3 % of its context in the small ones.
 
 ## Verifier
 
@@ -30,6 +31,14 @@ None of these is work to do. Each waits for its condition, and when it is met it
 - **Rewriting records that a change contradicts, or a periodic pass that finds stale ones**, if stale records show up in use. It can live in `tune` or in its own skill.
 - **A `tune` pass over the logs of several projects**, which could tell a kit failure from a project one with evidence, when a second project has a log of at least ten stages and two projects log the same failure. The smallest form gives `tune` the paths of the logs and changes no script.
 - **A `tidy` skill**, if the agent is seen leaving code dirty after green, and only after trying `/simplify` and a stronger Refactor step in `tdd`.
+
+## Evals
+
+- **More recovery cases for `delegate`**, when a change touches what they cover. They are resuming right after the plan commit or at a waiting checkpoint, a file outside the task, a failing base, and a fixture with two areas for selective gates and late failures.
+- **The Codex baseline of cases 25 to 27**, when `delegate` is next used or changed for Codex. Update the plugin in a clean `CODEX_HOME` first, because the default profile loads unrelated plugins, skills and hooks.
+- **A rule for comparing yes or no results**, before a decision depends on such a difference between two versions. Agree it with the user.
+- **Token budgets per evaluation mode**, if the cost of routine runs becomes a problem.
+- **Test examples that tell two rounding rules apart**, if a real work ships a wrong rule that its own tests accepted. In the discount cases the agent's examples often give the same amount under both rules.
 
 ## The kit
 
