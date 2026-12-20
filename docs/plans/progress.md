@@ -6,9 +6,9 @@
 
 ## Next action
 
-The user settled the design of step 2 on 2026-12-20 and the plan holds the answers. The user decided to skip the $9 comparison, because the change stays whether it saves 10 % or nothing. Case 28, suite `delegate/resume`, is ready and calibrated offline. It resumes a work with a held stage from `PROGRESS.md` alone. Run it three times, about $1.20, once the user approves the cost. `delegate` 0.20.1, plugin 0.25.1, ran each case once in iteration 210. It did what the scripts ask and stopped checking a closed stage again. The [measurements](../measurements.md) hold the figures of both short tests. Do not launch agents without approval of the cost.
+The user settled the design of step 2 on 2026-12-20 and the plan holds the answers. The user decided to skip the $9 comparison, because the change stays whether it saves 10 % or nothing. Case 28, suite `delegate/resume`, resumes a held stage from `PROGRESS.md` alone and passed in 3 of 3 runs, iteration 211. Step 2 is done. The next decision is the user's, whether to merge and publish plugin 0.25.1. On 2026-12-20 they chose to push only the branch. `delegate` 0.20.1, plugin 0.25.1, ran each case once in iteration 210. It did what the scripts ask and stopped checking a closed stage again. The [measurements](../measurements.md) hold the figures of both short tests. Do not launch agents without approval of the cost.
 
-The branch is pushed up to `3913bb1`, and neither plugin 0.24.0 nor 0.25.1 is published. No agent or background task is running.
+The branch is pushed and not merged, and neither plugin 0.24.0 nor 0.25.1 is published. No agent or background task is running.
 
 ## For any agent that resumes
 

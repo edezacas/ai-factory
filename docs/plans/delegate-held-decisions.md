@@ -1,6 +1,6 @@
 # delegate: move the bookkeeping to scripts and shrink the skill
 
-**Status:** rewritten on 2026-12-19 with the user's goal. Step 1 is adopted. Step 2 is built as `delegate` 0.20.0, plugin 0.25.0, and not measured with agents yet. Step 3 is dropped. Current state and next action are in [progress.md](progress.md).
+**Status:** rewritten on 2026-12-19 with the user's goal. Step 1 is adopted. Step 2 is done as `delegate` 0.20.1, plugin 0.25.1. Its saving is not proven and the change stays. Step 3 is dropped. Current state and next action are in [progress.md](progress.md).
 
 ## Goal
 
