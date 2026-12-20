@@ -280,6 +280,37 @@ test -d "$SKILLS_DIR/delegate"
   assert.equal(existsSync(join(dir, 'outputs/input.txt')), false);
 });
 
+test('a Codex setup can run the scripts in the verified plugin without installing into the workdir', t => {
+  const { cwd } = simulated(t, { setup: 'evals/setup.sh' }, '');
+  const pkg = join(cwd, 'packages/codex');
+  const profile = join(cwd, 'test profile');
+  mkdirSync(join(pkg, '.codex-plugin'), { recursive: true });
+  mkdirSync(join(pkg, 'skills/delegate/assets'), { recursive: true });
+  writeFileSync(join(pkg, '.codex-plugin/plugin.json'), '{"version":"1.0.0"}');
+  writeFileSync(join(pkg, 'skills/delegate/assets/start.mjs'), 'console.log("ready")');
+  cpSync(pkg, join(profile, 'plugins/cache/edezacas/ai-factory/1.0.0'), { recursive: true });
+  writeFileSync(join(cwd, 'skills/productivity/delegate/evals/setup.sh'), `
+test ! -d .claude
+node "$SKILLS_DIR/delegate/assets/start.mjs" > from-plugin
+`);
+  writeFileSync(join(cwd, 'codex'), `#!/bin/sh
+case "$1" in
+  --version) echo test ;;
+  plugin) echo '{"installed":[{"pluginId":"ai-factory@edezacas","version":"1.0.0","enabled":true}]}' ;;
+  exec)
+    cat >/dev/null
+    grep -qx ready from-plugin || exit 1
+    echo '{"type":"thread.started","thread_id":"test"}'
+    echo '{"type":"turn.completed","usage":{}}' ;;
+esac`, { mode: 0o755 });
+  const result = spawnSync(process.execPath, ['evals/run.mjs', '--suite', 'delegate/decisions', '--runs', '1'], {
+    cwd, env: { PATH: cwd + ':' + process.env.PATH, HOME: cwd, CODEX_HOME: profile }, encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const dir = join(cwd, 'evals/workspace/iteration-1/delegate/eval-1-check/with_skill/run-1');
+  assert.equal(JSON.parse(readFileSync(join(dir, 'timing.json'))).run_error, null);
+});
+
 test('a failed turn is preserved without consuming another reply or treating missing usage as zero', t => {
   const { cwd, run } = simulated(t, {
     replies: ['Continue'],

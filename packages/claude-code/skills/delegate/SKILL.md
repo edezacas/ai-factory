@@ -5,7 +5,7 @@ name: delegate
 description: An ordered way to do any coding task with agents, large or small. The main session clarifies and plans, the implementer subagent builds each stage from a task file, scripts check every stage and the work stops at agreed checkpoints. Invoked by name only, with the task as argument. Do not use it for a question.
 metadata:
   author: edezacas
-  version: "0.20.1"
+  version: "0.20.2"
 ---
 
 Do any task with agents in order: clarify, plan, build in stages, check with scripts, stop at the agreed checkpoints.
@@ -23,8 +23,8 @@ Read [the dispatch instructions](references/dispatch.md) for the installed skill
 
 Run `node "<skill-dir>/assets/start.mjs"` from the project root, with `<skill-dir>` replaced by the installed directory above. It shows the state of the project, the result of the gate, how to call the other scripts and the templates of the plan. That is all you need from them, so do not open their source, copy them into the project or write their path in a project file.
 
-1. **Work in progress:** resume it from the `PROGRESS.md` shown, on its branch. If it has a pending question, the uncommitted changes are the held stage, so settle the question first.
-2. **Any other uncommitted changes:** say what they are and stop.
+1. **Uncommitted changes:** say what they are and stop, except for a held stage. Check its diff against its task first. Stop for unrelated or uncertain edits, or an interrupted close.
+2. **Work in progress:** resume on its branch from the `PROGRESS.md` shown. Settle a pending question first. If the original implementer is unavailable, update its task with the answer and send that task to a fresh implementer.
 3. **An unmerged branch** that looks like this task: ask the user whether to resume it there.
 4. **The gate fails:** ask the user what to do and never plan on top of it.
 5. **No `harness.json`:** propose one from the project's test and type commands as a decision of the analysis. Once the user confirms, write it and run the gate.
@@ -62,10 +62,11 @@ One stage at a time, never two in parallel.
 2. **Review.** Hold the commit and read the diff if a script failed, or if the report says `stopped` or has anything under `Behaviour chosen` or `Open`. Otherwise read only the internal decisions. Open the diff if one looks wrong or is really behaviour, and if none does, close the stage.
 3. **Judge** what you held. If the plan or the conversation already answers it, decide yourself. If not, record the question with `--hold` and ask the user before closing the stage, even if the choice looks sensible.
 4. **Send back** what is wrong or must change by resuming the same subagent, with the script's output or the reason.
-5. **Close** with `stage.mjs`, after section 4 if the stage has a checkpoint. Its notes carry every decision, the behaviour the implementer chose and what is left to test, because another session must be able to continue from `PROGRESS.md` alone.
+5. **Close** with `stage.mjs`, after section 4 at a checkpoint or when correcting a pending review. Use the quoted heredoc shown on load. Include every decision, the behaviour the implementer chose and what is left to test.
    - Say who sent the stage back and why, in one English sentence, when you or the user did and no script had failed.
    - What it prints is all you need to go on. Do not read `PROGRESS.md`, the status or the log of git to check it.
-   - If it fails, nothing is committed: go back to review.
+   - If a check fails, go back to review. After two failed rounds, ask the user before trying again. Include their answer in the notes.
+   - Stop for leftover changes or an interrupted commit. Check what Git recorded before retrying.
    - If it warns of commits made since the last stage, read their diff. The scope check did not see them.
 
 ## 4. Checkpoint

@@ -25,7 +25,7 @@ function finish(result, outOfScope, code) {
   if (!existsSync('.harness/.gitignore')) writeFileSync('.harness/.gitignore', '*\n');
   appendFileSync(LOG, JSON.stringify({
     ts: new Date().toISOString(), script: 'check-scope', version: VERSION, result, task, base, outOfScope,
-    durationMs: Date.now() - start,
+    durationMs: Date.now() - start, close: process.env.DELEGATE_CLOSE ?? null,
   }) + '\n');
   process.exit(code);
 }
@@ -49,14 +49,14 @@ const allowed = new Set([...section.matchAll(/`([^`]+)`/g)].map(m => m[1].trim()
 // Git names files from the project root, so the task file is named that way however it was passed.
 const taskPath = relative('.', task).split(sep).join('/');
 allowed.add(taskPath);
-// The main session updates the work's PROGRESS.md before it commits the stage.
+// A held question can change the progress file before the close.
 allowed.add(posix.join(posix.dirname(taskPath), 'PROGRESS.md'));
 
 // Names as they are on disk, not escaped, and from this folder even when the repo starts above it.
 const git = (...args) =>
   execFileSync('git', ['-c', 'core.quotePath=false', ...args], { encoding: 'utf8' }).split('\n').filter(Boolean);
 const changed = new Set([
-  ...git('diff', '--name-only', '--relative', base),
+  ...git('diff', ...(process.env.DELEGATE_CLOSE ? ['--cached'] : []), '--name-only', '--no-renames', '--relative', base),
   ...git('ls-files', '--others', '--exclude-standard'),
 ]);
 const outOfScope = [...changed].filter(f => !allowed.has(f));

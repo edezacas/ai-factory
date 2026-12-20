@@ -243,6 +243,7 @@ export default {
         throw new Error('Installed plugin differs from packages/codex: ' + file);
       }
     }
+    this.setupSkillsDir = path.resolve(installed, 'skills');
   },
 
   async prepare() {},

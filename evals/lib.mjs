@@ -51,6 +51,7 @@ export const mapValues = (obj, fn) => Object.fromEntries(Object.entries(obj).map
 //   measures             { cost, skillRead }: what its runs can report
 //   installDirs          folders it installs into the workdir, never read as the agent's work
 //   skillsDir            where the workdir's installed skills live, for $SKILLS_DIR in cases; null if not in the workdir
+//   setupSkillsDir       optional directory verified in preflight, for setup scripts only
 //   invocation(skill, text) the message that invokes a skill by name, as a user of this client types it
 //   suiteDefaults(skill)  optional client settings for a named suite
 //   supports(testCase, config) null, or why this client cannot run the case in that config

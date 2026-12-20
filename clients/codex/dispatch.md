@@ -13,4 +13,4 @@ Pass the listed fields directly to `spawn_agent`. Omit `model` or `reasoning_eff
 
 Use agent type `default`. Give the child only the task input and this instruction, substituting the absolute path for its role: "Read <role file> first and follow its complete developer_instructions, including the embedded skills. Stop and report if you cannot read it."
 
-Retain the implementer identifier until the stage closes. Resume that same child with the failed gate or scope output and any user authorization specific to the correction. If it reports that it cannot safely correct the failure, stop and ask the user. Leave the correction to the implementer.
+Retain the implementer identifier until the stage closes. Resume that same child with the failed gate or scope output and any user authorization specific to the correction. In a new session without that child, launch a fresh implementer with the updated task path. If it reports that it cannot safely correct the failure, stop and ask the user. Leave the correction to the implementer.

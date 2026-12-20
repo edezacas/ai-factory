@@ -54,7 +54,8 @@ it('adds up the lines', () => {
 ## Commands
 
 - This task's tests: `npx vitest run test/orders/order.test.ts`
-- Before finishing, each step of the project's gate: `npm run typecheck`, `npm test`
+- Existing tests of the code this task touches: `npx vitest run test/orders`
+- Fast checks before reporting: `npm run typecheck`
 
 ## Depends on
 

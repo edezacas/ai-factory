@@ -5,21 +5,31 @@ import { basename } from 'node:path';
 const cells = line => line.split(/(?<!\\)\|/).slice(1, -1).map(c => c.trim());
 
 export function readStages(plan) {
-  const rows = plan.split('\n').filter(l => l.trim().startsWith('|')).map(l => cells(l.trim()));
+  const rows = plan.split('\n').map(l => l.trim().startsWith('|') ? cells(l.trim()) : []);
   const columns = ['#', 'Stage', 'Task file', 'Checkpoint'];
   const start = rows.findIndex(r => columns.every(c => r.includes(c)));
   if (start < 0) throw new Error(`PLAN.md has no table with the columns ${columns.join(', ')}`);
   const header = rows[start];
-  return rows.slice(start + 2).map(row => {
+  const stages = [];
+  if (!rows[start + 1]?.every(c => /^:?-+:?$/.test(c)) || rows[start + 1].length !== header.length)
+    throw new Error('PLAN.md: missing stage table separator');
+  for (const row of rows.slice(start + 2)) {
+    if (!row.length) break;
     if (row.length !== header.length) throw new Error(`PLAN.md: the row "${row.join(' | ')}" needs ${header.length} cells`);
     const [number, name, file, checkpoint] = columns.map(c => row[header.indexOf(c)]);
     if (!/^(yes|no)$/i.test(checkpoint)) throw new Error(`PLAN.md: Checkpoint of stage ${number} must be yes or no, not "${checkpoint}"`);
-    return { number, name, file: file.match(/[^\s`()[\]]+\.md/)?.[0] ?? '', checkpoint: /^yes$/i.test(checkpoint) };
-  });
+    const path = file.match(/^\[[^\]]+\]\((.+)\)$/)?.[1] ?? file.replace(/^`(.*)`$/, '$1');
+    if (!/^\d+$/.test(number) || !name || !/^.+\.md$/.test(path))
+      throw new Error(`PLAN.md: invalid stage number, name or task file in "${row.join(' | ')}"`);
+    if (stages.some(s => s.number === number || basename(s.file) === basename(path)))
+      throw new Error(`PLAN.md: duplicate stage number or task file in stage ${number}`);
+    stages.push({ number, name, file: path, checkpoint: /^yes$/i.test(checkpoint) });
+  }
+  return stages;
 }
 
 export function findStage(stages, task) {
-  const stage = stages.find(s => basename(s.file) === basename(task));
+  const stage = stages.find(s => s.file.replace(/^\.\//, '') === task || s.file === basename(task));
   if (!stage) throw new Error(`PLAN.md has no stage with the task file ${basename(task)}`);
   return stage;
 }
@@ -27,10 +37,12 @@ export function findStage(stages, task) {
 export function readNotes(text) {
   const notes = { decisions: [], behaviours: [], untested: [] };
   for (const line of text.split('\n').map(l => l.trim()).filter(Boolean)) {
-    const [, kind, who, what] = line.match(/^(decision|behaviour|untested)(?: (\w+))?:\s*(.+)$/) ?? [];
+    const [, kind, who, what] = line.match(/^(\w+)(?: (\w+))?:\s*(.+)$/) ?? [];
     if (kind === 'decision' && ['user', 'implementer'].includes(who)) notes.decisions.push(`${what} (${who})`);
     else if (kind === 'behaviour' && ['user', 'main'].includes(who)) notes.behaviours.push(`${what} (accepted by ${who})`);
     else if (kind === 'untested' && !who) notes.untested.push(`- ${what}`);
+    else if (['commit', 'answer'].includes(kind) && !who && !notes[kind]) notes[kind] = what;
+    else if (kind === 'review' && ['user', 'main'].includes(who) && !notes.review) notes.review = { by: who, reason: what };
     else throw new Error(`cannot read the note "${line}"`);
   }
   return notes;
@@ -54,43 +66,53 @@ function items(text, title) {
 const setSection = (text, title, body) =>
   text.replace(sectionPattern(title), (_, heading) => `${heading}\n${body}\n\n`);
 
-// The review starts at the first stage after the previous checkpoint. A stage closed again after
-// its own checkpoint is still under review, so it does not count as the previous one.
-function reviewStart(done, stages, current) {
-  const entries = done
-    .map(line => ({ line, stage: stages.find(s => s.number === line.match(/^- Stage ([^\s,]+),/)?.[1]) }))
-    .filter(e => e.stage);
-  const previous = entries.findLastIndex(e => e.stage.checkpoint && e.stage !== current);
-  const { line } = entries[previous + 1];
-  const base = line.match(/base `([0-9a-f]{7,40})`/)?.[1];
-  if (!base) throw new Error(`PROGRESS.md has no base commit in "${line}"`);
-  return base;
+// Only the first close of a task advances the plan. Later entries are corrections,
+// even when the user asks for a fix to a different task at the same checkpoint.
+export function readProgress(progress, stages, stage) {
+  const text = withoutQuestion(progress);
+  if (!/^\*\*Status:\*\*/m.test(text)) throw new Error('PROGRESS.md has no line **Status:**');
+  const done = items(text, 'Done');
+  const untested = items(text, 'Left to test');
+  items(text, 'Next step');
+  const bases = new Map();
+  let fixes = 0;
+  for (const line of done) {
+    if (/^\s/.test(line)) continue;
+    const number = line.match(/^- Stage (\d+)[,:]/)?.[1];
+    const base = line.match(/\bbase `([0-9a-f]{4,64})`/)?.[1];
+    if (!number || !base || (!bases.has(number) && stages[bases.size]?.number !== number))
+      throw new Error(`PROGRESS.md: cannot identify the stage and base in "${line}"`);
+    if (!bases.has(number)) bases.set(number, base);
+    if (number === stage.number) fixes++;
+  }
+  if (!bases.has(stage.number) && stages[bases.size] !== stage)
+    throw new Error(`PROGRESS.md: expected stage ${stages[bases.size]?.number} before ${stage.number}`);
+  return { text, done, untested, bases, fixes };
 }
 
-// `progress` is the last committed text, and `next` in the result names the end of the review as HEAD.
 export function closeStage({ progress, stages, stage, base, message, notes }) {
   const list = values => values.map(v => v.replace(/\.$/, '')).join('; ') || 'none';
-  let text = withoutQuestion(progress);
-  if (!/^\*\*Status:\*\*/m.test(text)) throw new Error('PROGRESS.md has no line **Status:**');
+  let { text, bases } = progress;
   const done = [
-    ...items(text, 'Done'),
+    ...progress.done,
     `- Stage ${stage.number}, ${stage.name}: base \`${base}\`. ${message.split('\n')[0].replace(/\.$/, '')}. `
       + `Decisions: ${list(notes.decisions)}. Behaviour chosen by the implementer: ${list(notes.behaviours)}.`,
   ];
-  const untested = [...items(text, 'Left to test'), ...notes.untested];
-  items(text, 'Next step');
-
-  const closed = new Set(done.map(l => l.match(/^- Stage ([^\s,]+),/)?.[1]));
-  const following = stages.find(s => !closed.has(s.number));
+  const untested = [...progress.untested, ...notes.untested];
+  if (!bases.has(stage.number)) bases.set(stage.number, base);
+  const following = stages[bases.size];
   const build = following && `build stage ${following.number}, ${following.name}, from \`${following.file}\`.`;
-  const review = stage.checkpoint || !following;
+  const latest = stages[bases.size - 1];
+  const review = latest.checkpoint || !following;
+  const previous = stages.slice(0, bases.size - 1).findLastIndex(s => s.checkpoint);
+  const start = bases.get(stages[previous + 1].number);
   const next = review
-    ? `Wait for the user's review of \`${reviewStart(done, stages, stage)}..HEAD\`, then ${build ?? 'finish the work.'}`
+    ? `Wait for the user's review of \`${start}..HEAD\`, then ${build ?? 'finish the work.'}`
     : `B${build.slice(1)}`;
 
   text = text.replace(/^\*\*Status:\*\*.*$/m, () =>
-    `**Status:** ${review ? `waiting for review after stage ${stage.number}` : 'in progress'}`);
-  if (review) text = text.replace(/Last checkpoint: [^.\n]*/, () => `Last checkpoint: stage ${stage.number}`);
+    `**Status:** ${review ? `waiting for review after stage ${latest.number}` : 'in progress'}`);
+  if (review) text = text.replace(/Last checkpoint: [^.\n]*/, () => `Last checkpoint: stage ${latest.number}`);
   text = setSection(text, 'Done', done.join('\n'));
   text = setSection(text, 'Left to test', untested.join('\n') || '- nothing');
   text = setSection(text, 'Next step', next);

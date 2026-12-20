@@ -30,6 +30,7 @@ function finish(result, step, code) {
   if (!existsSync('.harness/.gitignore')) writeFileSync('.harness/.gitignore', '*\n');
   appendFileSync(LOG, JSON.stringify({
     ts: new Date().toISOString(), script: 'gate', version: VERSION, result, task, step, steps: ran, durationMs: Date.now() - start,
+    close: process.env.DELEGATE_CLOSE ?? null,
   }) + '\n');
   process.exit(code);
 }

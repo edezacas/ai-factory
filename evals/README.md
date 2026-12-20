@@ -52,6 +52,8 @@ The pack contains Git objects. It does not preserve the runtime or installed dep
 
 A case's `setup` is a Bash script, relative to the skill, that runs in the workdir after the install and before the first turn. Use it for a start that plain files cannot give, such as a branch with commits. Let it call the installed scripts under `$SKILLS_DIR`, so the start never drifts from what they write.
 
+Inside a setup script, quote `"$SKILLS_DIR"` and treat it as read-only. For Codex this points to the plugin verified in the profile. The profile path is available only during setup.
+
 ## Conditional replies
 
 A case can use a private `conversation` in place of fixed `replies`. Here the user can settle two decisions in either order. The checkpoint requires a new commit on the current branch touching the file. Permission to finish requires an earlier checkpoint approval.

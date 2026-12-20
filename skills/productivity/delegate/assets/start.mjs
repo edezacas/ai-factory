@@ -5,6 +5,7 @@
 import { spawnSync, execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { withoutQuestion } from './progress.mjs';
 
 const asset = name => fileURLToPath(new URL(name, import.meta.url));
 const git = (...args) =>
@@ -27,7 +28,21 @@ const plans = 'docs/plans';
 const works = (existsSync(plans) ? readdirSync(plans) : [])
   .map(name => `${plans}/${name}/PROGRESS.md`)
   .filter(file => existsSync(file));
-for (const file of works) console.log(`\nwork in progress: ${file}\n\n${readFileSync(file, 'utf8').trim()}\n`);
+for (const file of works) {
+  let text = readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
+  // An interruption after Git advanced HEAD can leave the old question on disk.
+  const at = ref => {
+    try { return git('show', `${ref}:./${file}`).replaceAll('\r\n', '\n'); }
+    catch { return ''; }
+  };
+  const committed = at('HEAD');
+  if (committed && withoutQuestion(text) !== withoutQuestion(committed)
+      && withoutQuestion(text) === withoutQuestion(at('HEAD^'))) {
+    console.log(`WARNING: ${file} matches the previous revision. HEAD already committed the progress below. Stop and reconcile the index and working tree before continuing. Do not retry the close.`);
+    text = committed;
+  }
+  console.log(`\nwork in progress: ${file}\n\n${text.trim()}\n`);
+}
 
 const hasGate = existsSync('harness.json');
 if (!hasGate) {

@@ -262,7 +262,8 @@ async function copyUncommitted(testCase, workdir, skillDir, expected) {
 async function runSetup(testCase, workdir, skillDir, expected) {
   if (!testCase.setup) return;
   const author = { NAME: 'eval', EMAIL: 'eval@example.invalid' };
-  const env = { ...caseEnv() };
+  const env = caseEnv();
+  if (adapter.setupSkillsDir) env.SKILLS_DIR = adapter.setupSkillsDir;
   for (const role of ['AUTHOR', 'COMMITTER']) for (const key in author) env[`GIT_${role}_${key}`] = author[key];
   execFileSync('bash', ['-e', path.join(skillDir, testCase.setup)], { cwd: workdir, env, timeout: CHECK_TIMEOUT_MS, stdio: 'pipe' });
   for (const { full, rel } of await walk(workdir)) expected.set(rel, await readFile(full, 'utf8'));

@@ -2,13 +2,11 @@
 
 **Last updated** · 2026-12-20 · Branch `delegate-eval-baseline` · [Evaluation plan](delegate-eval-baseline.md)
 
-**Resume at [delegate-held-decisions.md](delegate-held-decisions.md), step 2.** The user restated the goal on 2026-12-19. `delegate` must shrink and leave to scripts all that they can do, so the main session spends less context. The evaluation work served that decision and stops here.
-
 ## Next action
 
-The user settled the design of step 2 on 2026-12-20 and the plan holds the answers. The user decided to skip the $9 comparison, because the change stays whether it saves 10 % or nothing. Case 28, suite `delegate/resume`, resumes a held stage from `PROGRESS.md` alone and passed in 3 of 3 runs, iteration 211. Step 2 is done. The next decision is the user's, whether to merge and publish plugin 0.25.1. On 2026-12-20 they chose to push only the branch. `delegate` 0.20.1, plugin 0.25.1, ran each case once in iteration 210. It did what the scripts ask and stopped checking a closed stage again. The [measurements](../measurements.md) hold the figures of both short tests. Do not launch agents without approval of the cost.
+Review the local fixes to [step 2](delegate-held-decisions.md) before deciding whether to merge and publish. The branch was pushed through `030ba76`. The fixes are local, with `delegate` 0.20.2 and plugin 0.25.2. Only offline checks have run on those fixes. Do not launch agents without approval of the cost.
 
-The branch is pushed and not merged, and neither plugin 0.24.0 nor 0.25.1 is published. No agent or background task is running.
+The user skipped the $9 comparison. Iteration 210 tried each of cases 25 to 27 once on plugin 0.25.1. In iteration 211 all three sessions resumed a held stage without the previous conversation, consulting progress, the plan, the task and the diff. The [measurements](../measurements.md) give the limits of these observations. The case 28 checks were strengthened after these runs.
 
 ## For any agent that resumes
 
@@ -17,7 +15,7 @@ The branch is pushed and not merged, and neither plugin 0.24.0 nor 0.25.1 is pub
 - Advance one step at a time and wait for the user before the next one. Ask before committing, pushing or spending on agents. Commit messages are short and carry no attribution.
 - Validate with scenarios, never by observing the user's projects, and never name those projects in this repository.
 - The scripts that read the context figures are in `evals/workspace/tools/`, which git ignores. Run them from the root. `ctx.mjs -v <iteration>` lists every call of the main session and `cat.mjs <iterations>` sums them up. They read Claude Code runs only.
-- The Codex profile has plugin 0.23.0 and the repository is at 0.25.1, so a Codex evaluation stops at its preflight until the plugin is updated.
+- The Codex profile has plugin 0.23.0 and the repository is at 0.25.2, so a Codex evaluation stops at its preflight until the plugin is updated.
 
 ## Set aside
 

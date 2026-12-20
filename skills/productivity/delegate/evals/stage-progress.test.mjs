@@ -257,3 +257,203 @@ test('the whole gate runs when the stage ends in a review, and the affected step
   for (const n of [1, 2, 2]) ok(p.close(n));
   assert.deepEqual(failures(p).filter(l => l.script === 'gate').map(l => l.steps), [['src'], ['src', 'docs'], ['src', 'docs']]);
 });
+
+const hook = (p, name, body) => {
+  const path = '.git/hooks/' + name;
+  p.write(path, '#!/bin/sh\n' + body + '\n');
+  execFileSync('chmod', ['+x', join(p.dir, path)]);
+};
+
+test('a project below the repo root commits only its checked files and keeps the outer index', () => {
+  const p = work();
+  const project = 'módulo común';
+  p.write(project + '/harness.json', '{"gate":[]}');
+  p.write(project + '/docs/plans/shop/PLAN.md', plan);
+  p.write(project + '/' + PROGRESS, progress);
+  p.write(project + '/docs/plans/shop/01.md', '## Files\n- `código nuevo.ts`\n');
+  p.git('add', '.');
+  p.git('commit', '-qm', 'subproject');
+  p.write('other', 'staged');
+  p.git('add', 'other');
+  p.write('other', 'unstaged');
+  p.write('another', 'untracked');
+  p.write(project + '/código nuevo.ts', 'code');
+  const r = spawnSync(process.execPath, [stage, 'docs/plans/shop/01.md', 'work'], {
+    cwd: join(p.dir, project), encoding: 'utf8',
+  });
+  ok(r);
+  assert.deepEqual(p.git('-c', 'core.quotePath=false', 'show', '--format=', '--name-only').split('\n'),
+    [project + '/código nuevo.ts', project + '/' + PROGRESS]);
+  assert.equal(p.git('show', ':other'), 'staged');
+  assert.equal(p.git('status', '--porcelain'), 'AM other\n?? another');
+});
+
+test('a rejected commit keeps the real index and cannot reset the first failed round', () => {
+  const p = work();
+  p.write('broken', '');
+  assert.equal(p.close(1).status, 1);
+  p.git('add', 'src');
+  const before = p.git('write-tree');
+  p.git('clean', '-f', '--', 'broken');
+  hook(p, 'pre-commit', 'exit 1');
+  assert.equal(p.close(1).status, 1);
+  assert.equal(p.git('write-tree'), before);
+  p.write('broken', '');
+  assert.match(p.close(1).stdout, /--answer|answer:/);
+});
+
+
+function interrupt(p, when) {
+  // Interrupt the stage process as well as Git, in their own process group.
+  hook(p, when, '/bin/kill -KILL -- -"$PROBE_GROUP"');
+  const r = spawnSync('bash', ['-c', 'export PROBE_GROUP=$$; exec "$@"', 'test', process.execPath,
+    stage, 'docs/plans/shop/01.md', 'work'], { cwd: p.dir, detached: true, encoding: 'utf8' });
+  assert.equal(r.signal, 'SIGKILL', r.stderr);
+}
+
+test('an interruption inside commit leaves the held question and index intact for a retry', () => {
+  const p = work();
+  ok(p.run(['--hold', 'docs/plans/shop/01.md'], 'Round?'));
+  const before = [p.head(), p.read(), p.git('write-tree')];
+  interrupt(p, 'pre-commit');
+  assert.deepEqual([p.head(), p.read(), p.git('write-tree')], before);
+  p.git('config', 'core.hooksPath', '/dev/null');
+  ok(p.close(1));
+  assert.equal(p.read().match(/^- Stage 1,/gm).length, 1);
+});
+
+test('start reports a committed stage instead of asking the stale question after an interruption', () => {
+  const p = work();
+  ok(p.run(['--hold', 'docs/plans/shop/01.md'], 'Round?'));
+  p.write('src/a.ts', 'work');
+  interrupt(p, 'post-commit');
+  assert.equal(p.git('log', '-1', '--format=%s'), 'work');
+  const before = [p.head(), p.read(), p.git('write-tree')];
+  const r = spawnSync(process.execPath, [join(dirname(stage), 'start.mjs')], { cwd: p.dir, encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /already committed/);
+  assert.match(r.stdout, /Build stage 2/);
+  assert.doesNotMatch(r.stdout, /Round\?/);
+  assert.deepEqual([p.head(), p.read(), p.git('write-tree')], before);
+  assert.equal(p.close(1).status, 2);
+  assert.equal(p.head(), before[0]);
+});
+
+test('post-commit changes are reported without suggesting another commit', () => {
+  const p = work();
+  hook(p, 'post-commit', 'echo dirty > extra');
+  const r = p.close(1);
+  ok(r);
+  assert.match(r.stdout, /committed .*\n[^]*extra/);
+  assert.doesNotMatch(r.stdout, /nothing left uncommitted/);
+});
+
+test('standalone checks do not count as attempts to close a stage', () => {
+  const p = work();
+  p.write('broken', '');
+  for (let i = 0; i < 2; i++) {
+    const r = spawnSync(process.execPath, [join(dirname(stage), 'gate.mjs'), 'docs/plans/shop/01.md'], { cwd: p.dir });
+    assert.equal(r.status, 1);
+  }
+  p.git('clean', '-f', '--', 'broken');
+  ok(p.close(1));
+});
+
+test('a different task cannot take over a hold or remove its question', () => {
+  const p = work();
+  ok(p.run(['--hold', 'docs/plans/shop/01.md'], 'Round?'));
+  const held = p.read();
+  assert.equal(p.close(2).status, 2);
+  assert.equal(p.run(['--hold', 'docs/plans/shop/02.md'], 'Second?').status, 2);
+  assert.equal(p.read(), held);
+  assert.equal(existsSync(join(p.dir, '.harness')), false);
+});
+
+for (const final of [false, true]) test('fixing the first task retains the ' + (final ? 'final' : 'intermediate') + ' review', () => {
+  const gate = [{ name: 'src', run: 'true', paths: ['src'] }, { name: 'other', run: 'true', paths: ['other'] }];
+  const p = work({ 'harness.json': JSON.stringify({ gate }),
+    'docs/plans/shop/PLAN.md': final ? plan.split('| 3 |')[0] : plan });
+  const base = p.head();
+  ok(p.close(1));
+  ok(p.close(2));
+  const fix = p.close(1, ['user', 'revise units']);
+  ok(fix);
+  assert.ok(fix.stdout.includes(base + '..' + p.head()), fix.stdout);
+  assert.match(p.read(), /waiting for review after stage 2/);
+  assert.deepEqual(failures(p).filter(l => l.script === 'gate').at(-1).steps, ['src', 'other']);
+  if (final) assert.match(p.read(), /finish the work/);
+  else {
+    assert.match(p.read(), /then build stage 3/);
+    const approved = p.head();
+    assert.ok(p.close(3).stdout.includes(approved + '..' + p.head()));
+  }
+});
+
+test('a commit unseen by scope is included in the review from the previous checkpoint', () => {
+  const p = work();
+  const base = p.head();
+  p.write('other', 'extra');
+  p.git('add', '.');
+  p.git('commit', '-qm', 'unexpected');
+  assert.match(p.close(1).stdout, /WARNING/);
+  const r = p.close(2);
+  ok(r);
+  assert.ok(r.stdout.includes(base + '..' + p.head()), r.stdout);
+});
+
+test('only the stage table is read, and a quoted task path keeps spaces and accents', () => {
+  const name = 'docs/plans/shop/02 con á.md';
+  const p = work({ 'docs/plans/shop/PLAN.md': plan.replace('02.md', '02 con á.md')
+    + '\n## Recovery\n\n| How | When |\n|---|---|\n| Undo | Today |\n' });
+  p.git('mv', 'docs/plans/shop/02.md', name);
+  p.git('commit', '-qm', 'rename');
+  const r = p.close(1);
+  ok(r);
+  assert.ok(r.stdout.includes(name));
+  ok(p.run([name, 'stage 2']));
+});
+
+test('Git with short abbreviations and CRLF checkouts can read its own stage bases', () => {
+  const p = work();
+  p.git('config', 'core.abbrev', '6');
+  p.git('config', 'core.autocrlf', 'true');
+  p.write(PROGRESS, progress.replaceAll('\n', '\r\n'));
+  ok(p.close(1));
+  ok(p.close(2));
+});
+
+for (const [label, files, n] of [
+  ['duplicate stage number', { 'docs/plans/shop/PLAN.md': plan.replace('| 2 |', '| 1 |') }, 1],
+  ['missing task path', { 'docs/plans/shop/PLAN.md': plan.replace('02.md', '') }, 1],
+  ['unreadable entry', { [PROGRESS]: progress.replace('- Nothing yet.', '- Stage 1: done') }, 2],
+  ['unknown base', { [PROGRESS]: progress.replace('- Nothing yet.', '- Stage 1, Units: base `0000000`.') }, 2],
+  ['out of order', {}, 2],
+]) test(label + ' cannot silently change the review or next stage', () => {
+  const p = work(files);
+  const old = p.head();
+  assert.equal(p.close(n).status, 2);
+  assert.equal(p.head(), old);
+  assert.equal(existsSync(join(p.dir, '.harness')), false);
+});
+
+test('a truncated log stops the close with a diagnostic before another check', () => {
+  const p = work();
+  p.write('.harness/log.jsonl', '{"script":"gate"');
+  const r = p.close(1);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /log.jsonl.*1/);
+  assert.doesNotMatch(r.stderr, /at JSON.parse/);
+});
+
+test('free text including answers, reasons and the commit subject is literal on stdin', () => {
+  const p = work();
+  p.write('broken', '');
+  for (let i = 0; i < 2; i++) assert.equal(p.close(1).status, 1);
+  p.git('clean', '-f', '--', 'broken');
+  const r = p.run(['docs/plans/shop/01.md', '--notes'],
+    'commit: Keep `printf hello`\nanswer: Try `printf again`\nreview user: Fix `units`\n');
+  ok(r);
+  assert.equal(p.git('log', '-1', '--format=%s'), 'Keep `printf hello`');
+  assert.equal(failures(p).find(l => l.script === 'answer').reason, 'Try `printf again`');
+  assert.equal(failures(p).at(-1).reason, 'Fix `units`');
+});

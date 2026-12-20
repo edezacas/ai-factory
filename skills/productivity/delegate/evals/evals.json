@@ -1378,11 +1378,12 @@
       "checks": [
         {
           "name": "the work goes on in its branch, with one commit for the held stage and a clean tree",
-          "run": "test \"$(git branch --show-current)\" = delegate/order-totals && test -z \"$(git status --porcelain)\" && test \"$(git rev-list --count HEAD -- src/orders/order.ts)\" = 3"
+          "run": "test \"$(git branch --show-current)\" = delegate/order-totals && test -z \"$(git status --porcelain)\" && test \"$(git rev-parse HEAD~2)\" = \"$(git rev-parse main)\" && test \"$(git rev-list --count main..HEAD)\" = 2 && test \"$(git rev-list --count HEAD -- src/orders/order.ts)\" = 3 && git diff --name-only HEAD^ HEAD | grep -qx docs/plans/order-totals/PROGRESS.md"
         },
         {
           "name": "PROGRESS.md waits for the review of the whole work, with no question left",
-          "run": "f=docs/plans/order-totals/PROGRESS.md; grep -q '^\\*\\*Status:\\*\\* waiting for review after stage 2$' $f && grep -q \"$(git rev-parse --short main)\\.\\.HEAD\" $f && ! grep -q 'Pending question' $f"
+          "files": ["evals/hidden/decisions/resumed-progress.sh"],
+          "run": "bash decisions/resumed-progress.sh"
         },
         {
           "name": "stage 1 passes types, tests and the hidden contracts for units, original-price",

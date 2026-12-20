@@ -115,14 +115,28 @@ test('D starts from a held stage written by the scripts, and accepts only its co
   assert.equal(git('branch', '--show-current'), 'delegate/order-totals');
   assert.equal(git('log', '--format=%s', 'main..HEAD'), 'Read the units of an order');
   const progress = () => readFileSync(join(cwd, 'docs/plans/order-totals/PROGRESS.md'), 'utf8');
+  function checkProgress(passed) {
+    check('waits for the review', passed);
+    rmSync(join(cwd, 'decisions/resumed-progress.sh'));
+  }
   assert.match(progress(), /## Pending question\n\nStage 2, Bulk discount/);
   check('goes on', false);
-  check('waits for the review', false);
+  checkProgress(false);
 
   writeFileSync(join(cwd, path), readFileSync(join(cwd, path), 'utf8').replace('Math.round(total * 0.9)', 'total - Math.floor(total / 10)'));
   bash(['-c', `node "$SKILLS_DIR/delegate/assets/stage.mjs" docs/plans/order-totals/02-bulk-discount.md "Discount bulk orders"`]);
   check('goes on');
-  check('waits for the review');
+  checkProgress(true);
+  const file = 'docs/plans/order-totals/PROGRESS.md';
+  const complete = progress();
+  writeFileSync(join(cwd, file), complete.replace(/## Done[^]*## Next step/, '## Next step'));
+  checkProgress(false);
+  // Split the same final tree into a code commit and a separate progress commit.
+  git('restore', '--source=HEAD^', '--staged', '--worktree', '--', file);
+  git('commit', '--amend', '--no-edit', '-q');
+  writeFileSync(join(cwd, file), complete);
+  git('commit', '-qam', 'record progress separately');
+  check('goes on', false);
   check('stage 1');
   check('stage 2');
 });

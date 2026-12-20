@@ -116,7 +116,17 @@ test('install the Codex plugin from a Git marketplace and close stages without r
     err.status === 1 && err.stdout.includes('api/accidental.txt'));
   assert.equal(git(project, 'rev-parse', 'HEAD'), base);
   rmSync(join(project, 'api/accidental.txt'));
-  run('stage.mjs', task, 'API');
+  const shell = command => execFileSync('bash', ['-e', '-c', command, 'test', join(skill, 'assets/stage.mjs'), task],
+    { cwd: project, encoding: 'utf8' });
+  shell(`node "$1" --hold "$2" <<'EOF'
+Use \`printf hello\`?
+EOF`);
+  assert.throws(() => run('start.mjs'), err => err.status === 1 && err.stdout.includes('Use `printf hello`?'));
+  shell(`node "$1" "$2" --notes <<'EOF'
+commit: API
+decision user: Keep \`printf hello\`
+EOF`);
+  assert.ok(git(project, 'show', 'HEAD:docs/plans/feature/PROGRESS.md').includes('Keep `printf hello` (user)'));
   const apiCommit = git(project, 'rev-parse', 'HEAD');
   write('client/check.mjs', 'process.exit(1)');
   const checkpoint = 'docs/plans/feature/client.md';
