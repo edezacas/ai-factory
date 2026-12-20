@@ -1,14 +1,14 @@
 # Delegate evaluation progress
 
-**Last updated** · 2026-12-19 · Branch `delegate-eval-baseline` · [Evaluation plan](delegate-eval-baseline.md)
+**Last updated** · 2026-12-20 · Branch `delegate-eval-baseline` · [Evaluation plan](delegate-eval-baseline.md)
 
 **Resume at [delegate-held-decisions.md](delegate-held-decisions.md), step 2.** The user restated the goal on 2026-12-19. `delegate` must shrink and leave to scripts all that they can do, so the main session spends less context. The evaluation work served that decision and stops here.
 
 ## Next action
 
-Review the rewritten plan with the user and settle its four questions. Then write `start.mjs` and the new `stage.mjs` with offline tests. Do not launch agents without approval of the cost.
+The user settled the design of step 2 on 2026-12-20 and the plan holds the answers. Write `start.mjs` with offline tests and review it with the user before the new `stage.mjs`. Do not launch agents without approval of the cost.
 
-The last commit that touches code is `1ed1073`. The rewritten plan and this handoff are in the commit after it. Nothing is pushed and plugin 0.24.0 is not published. No agent or background task is running.
+The last commit that touches code is `1ed1073`. The branch is pushed up to `3913bb1`, and plugin 0.24.0 is not published. No agent or background task is running.
 
 ## For any agent that resumes
 

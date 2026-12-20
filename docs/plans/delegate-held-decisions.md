@@ -1,6 +1,6 @@
 # delegate: move the bookkeeping to scripts and shrink the skill
 
-**Status:** rewritten on 2026-12-19 with the user's goal. Step 1 is adopted. Step 2 is a design to review, and no code is written. Step 3 is proposed for dropping. Current state and next action are in [progress.md](progress.md).
+**Status:** rewritten on 2026-12-19 with the user's goal. Step 1 is adopted. Step 2 was agreed with the user on 2026-12-20 and is being built. Step 3 is dropped. Current state and next action are in [progress.md](progress.md).
 
 ## Goal
 
@@ -24,15 +24,16 @@ Read from 16 stored runs with a delegation, iterations 201, 204, 205 and 208. Th
 
 Released in `delegate` 0.19.0. The [decision](../decisions/delegate/only-chosen-behaviour-holds-a-stage.md) has the reason and [measurements.md](../measurements.md) the figures. The baseline of 2026-12-19 agrees with it. No open decision was committed without asking, and no settled stage was held.
 
-## Step 2: scripts keep the order. To review
+## Step 2: scripts keep the order. Agreed
 
 ### A start script
 
 New `assets/start.mjs`, run once on load. It replaces the separate lookups and gives no reason to open the other scripts.
 
 - It prints only what changes the next move. That is uncommitted files, the current branch and commit, works in progress with their status and next step, whether `harness.json` exists, and the gate's result with its output only on failure.
+- It runs the gate only when no work is in progress. A resumed work passed its checks when its last stage closed, and repeating them can take minutes in a slow project.
 - It ends with one line of usage per script, and with the empty templates when no work is in progress.
-- With a dirty tree it stops before the gate, as the skill does today.
+- With a dirty tree it stops before the gate, as the skill does today, but first shows the work in progress and its pending question. A held stage always leaves uncommitted changes.
 - It writes nothing in the project except the log the gate already keeps.
 
 ### `stage.mjs` writes `PROGRESS.md`
@@ -40,10 +41,19 @@ New `assets/start.mjs`, run once on load. It replaces the separate lookups and g
 - The main session passes only what a script cannot know, which is each decision with who took it, the behaviour accepted and by whom, and what is left to test.
 - The script fills in the rest. It takes the stage name, its checkpoint and the next stage from the table in `PLAN.md`, and the base and the review range from git.
 - After the commit it prints the commit, the next step and, at a checkpoint, the range to review.
-- It refuses to close a stage after two failed rounds until the main session passes the user's answer.
+- It refuses to close a stage after two failed rounds until the main session passes the user's answer, and then counts from zero. A failed round is a failed gate or scope check when closing the stage. Corrections asked by the user or the main session do not count, and neither do configuration errors such as an unreadable `harness.json`.
+- When a stage is held for a question, one short call records the question in `PROGRESS.md`, so that another session knows a decision is missing.
 - It keeps the `review` lines of `.harness/log.jsonl` with `main` or `user`, which `tune` and case 14 read.
 
-**Proposed change to the earlier idea:** no JSON state file. `PLAN.md` already has the stages and checkpoints, git has the bases and the log has the failures. `PROGRESS.md` stays the one file another session needs, now with a fixed form. A second copy of the state could disagree with it.
+**No JSON state file.** `PLAN.md` already has the stages and checkpoints, git has the bases and the log has the failures. `PROGRESS.md` stays the one file another session needs, now with a fixed form. A second copy of the state could disagree with it.
+
+### A shorter stage table
+
+`PLAN.md` and the task files stay in Markdown. People and agents read them, and they hold prose and code that JSON or YAML would make harder to write. A separate file with the stages would have to be kept in agreement with the plan, so it waits for real failures of the table.
+
+- The table of `PLAN.md` keeps `#`, `Stage`, `What changes`, `Task file` and `Checkpoint`. `Behaviour to keep` and `Validation` go, because each task file already has them.
+- The script finds the columns by name, so plans with the old table still work. It stops with a clear error if one it needs is missing or `Checkpoint` is not `yes` or `no`.
+- The template changes together with `SKILL.md`. The assertion of case 1 that expects the removed columns in `PLAN.md` changes with it.
 
 ### A shorter `SKILL.md`
 
@@ -53,22 +63,15 @@ Last, once the scripts work. Remove the `harness.json` lookups, the recording ru
 
 `check-plan.mjs`. It adds a step, and no measured failure shows that it would save context.
 
-## Step 3: less text into the main session. Proposed for dropping
+## Step 3: less text into the main session. Dropped
 
-The full report would go to a file and the main session would get a summary. Reports are 1 to 3 % of the context in these runs, so there is little to gain. Reconsider it if larger scenarios show otherwise.
-
-## Questions for the user
-
-1. Is `PROGRESS.md` without a JSON state file right?
-2. What counts as a failed round? The proposal is a failed gate or scope check when closing the stage. A correction the user or the main session asks for would not count.
-3. When a stage is held for a question, should a script record it in `PROGRESS.md`, so another session can resume? Today the main session sometimes writes it by hand.
-4. Can step 3 be dropped?
+The full report would have gone to a file and the main session would have got a summary. Reports are 1 to 3 % of the context in these runs, so there is little to gain. Reconsider it if larger scenarios show otherwise.
 
 ## Order of work
 
-1. Settle the questions above.
-2. Write `start.mjs` and the new `stage.mjs` with offline tests, without changing `SKILL.md`.
-3. Change `SKILL.md` to use them, bump its version and rebuild. Record the decisions.
+1. Write `start.mjs` with offline tests, without changing `SKILL.md`, and review it with the user.
+2. Write the new `stage.mjs` the same way.
+3. Change `SKILL.md` and the `PLAN.md` template to use them, bump its version and rebuild. Record the decisions.
 4. Compare, with the user's approval of the cost.
 
 Build the start script and the stage script as separate commits, so that each can be measured or reverted alone.
