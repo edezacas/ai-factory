@@ -3,7 +3,7 @@ name: delegate
 description: An ordered way to do any coding task with agents, large or small. The main session clarifies and plans, the implementer subagent builds each stage from a task file, scripts check every stage and the work stops at agreed checkpoints. Invoked by name only, with the task as argument. Do not use it for a question.
 metadata:
   author: edezacas
-  version: "0.20.0"
+  version: "0.20.1"
 ---
 
 Do any task with agents in order: clarify, plan, build in stages, check with scripts, stop at the agreed checkpoints.
@@ -62,6 +62,7 @@ One stage at a time, never two in parallel.
 4. **Send back** what is wrong or must change by resuming the same subagent, with the script's output or the reason.
 5. **Close** with `stage.mjs`, after section 4 if the stage has a checkpoint. Its notes carry every decision, the behaviour the implementer chose and what is left to test, because another session must be able to continue from `PROGRESS.md` alone.
    - Say who sent the stage back and why, in one English sentence, when you or the user did and no script had failed.
+   - What it prints is all you need to go on. Do not read `PROGRESS.md`, the status or the log of git to check it.
    - If it fails, nothing is committed: go back to review.
    - If it warns of commits made since the last stage, read their diff. The scope check did not see them.
 

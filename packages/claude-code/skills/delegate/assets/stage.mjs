@@ -135,5 +135,5 @@ if (unchecked) {
   console.log(`stage: WARNING, the scope check did not see these commits, made since the last stage (${last.slice(0, 7)}):\n${unchecked}`);
 }
 const commit = git('rev-parse', '--short', 'HEAD');
-console.log(`stage: committed ${commit}`);
+console.log(`stage: committed ${commit}, with ${progressFile} up to date and nothing left uncommitted`);
 console.log(`next: ${record.next.replace('..HEAD`', `..${commit}\``)}`);

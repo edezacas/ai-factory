@@ -1,6 +1,6 @@
 {
   "name": "ai-factory",
   "description": "Plan coding tasks, delegate implementation in stages, and verify the result.",
-  "version": "0.25.0",
+  "version": "0.25.1",
   "skills": "./skills/"
 }

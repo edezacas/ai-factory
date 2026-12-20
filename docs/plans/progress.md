@@ -6,9 +6,9 @@
 
 ## Next action
 
-The user settled the design of step 2 on 2026-12-20 and the plan holds the answers. Compare plugin 0.25.0 with 0.24.0 as the plan says, after agreeing with the user on the smallest useful saving, the number of runs and the cost. `delegate` 0.20.0 uses `start.mjs` and `stage.mjs`, checked only offline. A resumed work that continues from `PROGRESS.md` alone still needs its scenario. Do not launch agents without approval of the cost.
+The user settled the design of step 2 on 2026-12-20 and the plan holds the answers. Compare plugin 0.25.1 with 0.24.0 as the plan says, after agreeing with the user on the smallest useful saving, the number of runs and the cost. `delegate` 0.20.0 uses `start.mjs` and `stage.mjs`, checked only offline. The short test, iteration 209, passed every process check and 10 of 11 product checks, and no run opened the source of the scripts. The context grew about as much as before, because every run read `PROGRESS.md`, the status and the log again after closing. 0.20.1, plugin 0.25.1, tells it not to and is not measured yet. A resumed work that continues from `PROGRESS.md` alone still needs its scenario. Do not launch agents without approval of the cost.
 
-The branch is pushed up to `3913bb1`, and neither plugin 0.24.0 nor 0.25.0 is published. No agent or background task is running.
+The branch is pushed up to `3913bb1`, and neither plugin 0.24.0 nor 0.25.1 is published. No agent or background task is running.
 
 ## For any agent that resumes
 
@@ -17,7 +17,7 @@ The branch is pushed up to `3913bb1`, and neither plugin 0.24.0 nor 0.25.0 is pu
 - Advance one step at a time and wait for the user before the next one. Ask before committing, pushing or spending on agents. Commit messages are short and carry no attribution.
 - Validate with scenarios, never by observing the user's projects, and never name those projects in this repository.
 - The scripts that read the context figures are in `evals/workspace/tools/`, which git ignores. Run them from the root. `ctx.mjs -v <iteration>` lists every call of the main session and `cat.mjs <iterations>` sums them up. They read Claude Code runs only.
-- The Codex profile has plugin 0.23.0 and the repository is at 0.25.0, so a Codex evaluation stops at its preflight until the plugin is updated.
+- The Codex profile has plugin 0.23.0 and the repository is at 0.25.1, so a Codex evaluation stops at its preflight until the plugin is updated.
 
 ## Set aside
 

@@ -81,12 +81,20 @@ Build the start script and the stage script as separate commits, so that each ca
 
 ## Measure
 
-Compare plugin 0.24.0 with 0.25.0 in cases 25, 26 and 27 on Claude Code, same version and both sides at once. Iteration 208 is the only case 25 evidence on 0.24.0, so the reference needs new runs.
+Compare plugin 0.24.0 with 0.25.1 in cases 25, 26 and 27 on Claude Code, same version and both sides at once. Iteration 208 is the only case 25 evidence on 0.24.0, so the reference needs new runs.
 
 - **Primary:** growth of the main session's context and its number of calls.
 - **Also:** main session cost after the first delegation, total cost and time.
 - **Must hold:** the product and process checks of the three cases, and a resumed work that continues from `PROGRESS.md` alone, which needs a new scenario.
-- Agree on the smallest useful saving and the number of runs before launching.
+
+Agreed with the user on 2026-12-20, before any run:
+
+1. One run of each case on 0.25.0, about $1.10, to see that the agent understands the scripts.
+2. Five runs a side of cases 25 and 26 and three of case 27, both versions at once, about $9. It needs its own approval.
+
+- **Success:** the main session's context grows at least 10 % less at the median, with no more calls and no more cost.
+- **Neutral:** the change stays, because the order and the record no longer depend on the agent remembering the rules.
+- **Worse, or a check that passed before fails:** correct it or revert it.
 
 Validate with scenarios and not in the user's projects. Case 11 is the long scenario if the small ones are not enough.
 
