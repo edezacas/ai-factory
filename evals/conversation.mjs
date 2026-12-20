@@ -36,7 +36,10 @@ export function conversationFor({ conversation, replies, process = [] }) {
     const open = [];
     const stop = reason => ({ routing: { reason, turn: turns.length } });
     // Match whole questions only. An unknown part cancels the entire reply.
-    for (const [, part] of last.response.matchAll(/([^?\n]*)\?/g)) {
+    // Quoted code asks nothing, even with a question mark in it.
+    const prose = last.response.replace(/^[ \t]*(```+|~~~+)[^]*?^[ \t]*\1[ \t]*$/gm, '')
+      .replace(/`[^`\n]*`/g, code => code.replaceAll('?', ''));
+    for (const [, part] of prose.matchAll(/([^?\n]*)\?/g)) {
       const question = part.trim().replace(/^(?:[-*]|\d+[.)])\s+/, '');
       const matches = routes.filter(r => r.pattern.test(question));
       if (matches.length > 1) return stop('ambiguous');

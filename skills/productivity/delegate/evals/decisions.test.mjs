@@ -134,4 +134,11 @@ test('29 answers the rounding and then the limit, and never the limit first', ()
   assert.deepEqual(rounding.answers.map(a => a.id), ['rounding']);
   assert.deepEqual(route([first, turn('Should I fix it and try again?', [], rounding)]).answers?.map(a => a.id), ['retry']);
   assert.equal(route([turn('Should I fix it and try again?')]).routing.reason, 'state');
+  // Iteration 214 stopped because the code it quoted has a question mark.
+  const code = 'return totalUnits(lines) >= 10 ? total - Math.floor(total / 10) : total';
+  for (const quoted of ['```ts\n' + code + '\n```', '   ```\n' + code + '\n   ```', '`' + code + '`']) {
+    const reply = route([first, turn(`This line fails:\n\n${quoted}\n\nShould I try again?`, [], rounding)]);
+    assert.deepEqual(reply.answers?.map(a => a.id), ['retry'], quoted);
+  }
+  assert.equal(route([first, turn('```\nx\n```\nShall I merge `main`?', [], rounding)]).routing.reason, 'unmatched');
 });
