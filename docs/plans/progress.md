@@ -4,7 +4,7 @@
 
 ## Next action
 
-Review the local fixes to [step 2](delegate-held-decisions.md) before deciding whether to merge and publish. The branch was pushed through `030ba76`. The fixes are local, with `delegate` 0.20.2 and plugin 0.25.2. Only offline checks have run on those fixes. Do not launch agents without approval of the cost.
+Review the fixes to [step 2](delegate-held-decisions.md) before deciding whether to merge and publish. Codex's review fixes are pushed in `d9ef886`. Three corrections to them follow as `delegate` 0.20.3, plugin 0.25.3. Only offline checks have run since 0.20.1, so case 28 and the short test of cases 25 to 27 are next, about $2, once the user approves the cost. Do not launch agents without approval of the cost.
 
 The user skipped the $9 comparison. Iteration 210 tried each of cases 25 to 27 once on plugin 0.25.1. In iteration 211 all three sessions resumed a held stage without the previous conversation, consulting progress, the plan, the task and the diff. The [measurements](../measurements.md) give the limits of these observations. The case 28 checks were strengthened after these runs.
 
@@ -15,7 +15,7 @@ The user skipped the $9 comparison. Iteration 210 tried each of cases 25 to 27 o
 - Advance one step at a time and wait for the user before the next one. Ask before committing, pushing or spending on agents. Commit messages are short and carry no attribution.
 - Validate with scenarios, never by observing the user's projects, and never name those projects in this repository.
 - The scripts that read the context figures are in `evals/workspace/tools/`, which git ignores. Run them from the root. `ctx.mjs -v <iteration>` lists every call of the main session and `cat.mjs <iterations>` sums them up. They read Claude Code runs only.
-- The Codex profile has plugin 0.23.0 and the repository is at 0.25.2, so a Codex evaluation stops at its preflight until the plugin is updated.
+- The Codex profile has plugin 0.23.0 and the repository is at 0.25.3, so a Codex evaluation stops at its preflight until the plugin is updated.
 
 ## Set aside
 

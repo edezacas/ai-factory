@@ -3,7 +3,7 @@ name: delegate
 description: An ordered way to do any coding task with agents, large or small. The main session clarifies and plans, the implementer subagent builds each stage from a task file, scripts check every stage and the work stops at agreed checkpoints. Invoked by name only, with the task as argument. Do not use it for a question.
 metadata:
   author: edezacas
-  version: "0.20.2"
+  version: "0.20.3"
 ---
 
 Do any task with agents in order: clarify, plan, build in stages, check with scripts, stop at the agreed checkpoints.

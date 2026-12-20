@@ -23,6 +23,7 @@ behaviour <user|main>: <chosen behaviour and why it was accepted>
 untested: <what no test covers>
 review <main|user>: <reason sent back>
 answer: <user's answer after two failed rounds>
+<Git trailers, such as Co-Authored-By, one per line>
 EOF
 usage, to hold a stage:
 ${self} --hold "<task file>" <<'EOF'
@@ -131,8 +132,10 @@ function failedRounds() {
     }
     if (line.task !== task || line.close === null) continue;
     if (line.close !== undefined && line.close !== close) continue;
+    // The user can reject a closed stage and have it built again, with the same close number.
+    if (line.script === 'stage') failed = 0;
     // Older logs do not distinguish standalone checks or failed commits.
-    if (line.script === 'answer' || (line.close === undefined && line.script === 'check-scope' && line.result === 'pass')) failed = 0;
+    else if (line.script === 'answer' || (line.close === undefined && line.script === 'check-scope' && line.result === 'pass')) failed = 0;
     else if (line.result === 'fail' && (line.step || line.outOfScope?.length)) failed++;
   }
   return failed;
@@ -175,7 +178,7 @@ function commitStage() {
     // update-index --cacheinfo always takes a path from the repository root.
     const prefix = execFileSync('git', ['rev-parse', '--show-prefix'], { encoding: 'utf8' }).trimEnd();
     prepare('update-index', '--add', '--cacheinfo', '100644', blob, prefix + progressFile);
-    prepare('commit', '-q', '-m', message);
+    prepare('commit', '-q', '-m', [message, notes.trailers.join('\n')].filter(Boolean).join('\n\n'));
     return true;
   } catch (e) {
     console.error(`stage: commit failed: ${e.message}`);
@@ -201,6 +204,7 @@ try {
   if (read(progressFile)?.replaceAll('\r\n', '\n') !== current || withoutQuestion(git('show', `HEAD:./${progressFile}`)) !== record.text)
     throw new Error(`check ${progressFile} before continuing`);
   git('restore', '--worktree', '--', progressFile);
+  log({ script: 'stage', result: 'pass', close });
   if (by) log({ script: 'review', by, reason: reason.trim() });
 } catch (e) {
   console.error(`stage: WARNING, already committed. Do not retry. ${e.message}`);

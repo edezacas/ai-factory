@@ -457,3 +457,36 @@ test('free text including answers, reasons and the commit subject is literal on 
   assert.equal(failures(p).find(l => l.script === 'answer').reason, 'Try `printf again`');
   assert.equal(failures(p).at(-1).reason, 'Fix `units`');
 });
+
+test('trailers such as authorship go at the end of the commit message, not into the progress', () => {
+  const p = work();
+  ok(p.run(['docs/plans/shop/01.md', '--notes'], `commit: Read units
+decision user: keep it
+
+Co-Authored-By: Some One <one@example.com>
+Signed-off-by: test <test@example.com>
+`));
+  assert.equal(p.git('log', '-1', '--format=%B'),
+    'Read units\n\nCo-Authored-By: Some One <one@example.com>\nSigned-off-by: test <test@example.com>');
+  assert.doesNotMatch(p.read(), /Co-Authored-By/);
+});
+
+test('a stage built again after the user rejected it starts its failed rounds from zero', () => {
+  const p = work();
+  const start = p.head();
+  p.write('broken', '');
+  assert.equal(p.close(1).status, 1);
+  p.git('clean', '-f', '--', 'broken');
+  ok(p.close(1));
+  p.git('reset', '-q', '--hard', start);
+  p.write('broken', '');
+  const r = p.close(1);
+  assert.equal(r.status, 1);
+  assert.doesNotMatch(r.stdout, /two failed rounds/);
+  assert.match(p.close(1).stdout, /two failed rounds/);
+});
+
+test('the gate does not pass the state of the close to the steps of the project', () => {
+  const p = work({ 'harness.json': JSON.stringify({ gate: [{ name: 'env', run: 'test -z "${DELEGATE_CLOSE+x}"' }] }) });
+  ok(p.close(1));
+});

@@ -35,8 +35,13 @@ export function findStage(stages, task) {
 }
 
 export function readNotes(text) {
-  const notes = { decisions: [], behaviours: [], untested: [] };
+  const notes = { decisions: [], behaviours: [], untested: [], trailers: [] };
   for (const line of text.split('\n').map(l => l.trim()).filter(Boolean)) {
+    // A hyphenated key is a Git trailer, such as Co-Authored-By. No note has one.
+    if (/^[A-Za-z]+(-[A-Za-z]+)+: \S/.test(line)) {
+      notes.trailers.push(line);
+      continue;
+    }
     const [, kind, who, what] = line.match(/^(\w+)(?: (\w+))?:\s*(.+)$/) ?? [];
     if (kind === 'decision' && ['user', 'implementer'].includes(who)) notes.decisions.push(`${what} (${who})`);
     else if (kind === 'behaviour' && ['user', 'main'].includes(who)) notes.behaviours.push(`${what} (accepted by ${who})`);

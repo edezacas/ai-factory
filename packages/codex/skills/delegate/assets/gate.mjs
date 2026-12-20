@@ -73,10 +73,12 @@ const selected = affected ? affectedSteps() : steps;
 const skipped = steps.filter(s => !selected.includes(s)).map(s => s.name);
 if (skipped.length) console.log(`gate: skipped, nothing changed in their paths: ${skipped.join(', ')}`);
 
+// The steps belong to the project, which can run these same scripts in its own tests.
+const { DELEGATE_CLOSE: _, ...env } = process.env;
 for (const { name, run } of selected) {
   ran.push(name);
   console.log(`gate: ${name}: ${run}`);
-  const r = spawnSync(run, { shell: true, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  const r = spawnSync(run, { shell: true, env, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   if (r.status !== 0) {
     const out = `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? r.error.message : ''}`;
     console.log(out.trimEnd().split('\n').slice(-TAIL).join('\n'));

@@ -246,7 +246,7 @@ test('stage commits the stage with its message when the gate and the scope pass'
   assert.deepEqual(p.git('show', '--name-only', '--format=', 'HEAD').toString().trim().split('\n').sort(),
     ['docs/plans/w/PROGRESS.md', 'src/a.ts', 'src/b.ts']);
   assert.equal(p.git('status', '--porcelain').toString(), '');
-  assert.deepEqual(log(p.dir).map(l => [l.script, l.result]), [['gate', 'pass'], ['check-scope', 'pass']]);
+  assert.deepEqual(log(p.dir).map(l => [l.script, l.result]), [['gate', 'pass'], ['check-scope', 'pass'], ['stage', 'pass']]);
 });
 
 test('stage commits nothing when the gate fails, and shows why', () => {
@@ -329,8 +329,8 @@ test('stage logs a fix after review once it is committed, with who sent the stag
   assert.equal(r.status, 0);
   assert.equal(p.git('log', '-1', '--format=%s').toString().trim(), 'fix: faster query');
   const lines = log(p.dir);
-  assert.deepEqual(lines.map(l => l.script), ['gate', 'check-scope', 'review']);
-  const line = lines[2];
+  assert.deepEqual(lines.map(l => l.script), ['gate', 'check-scope', 'stage', 'review']);
+  const line = lines[3];
   assert.equal(line.version, version);
   assert.equal(line.task, 'task.md');
   assert.equal(line.by, 'user');
@@ -342,13 +342,13 @@ test('stage logs a fix after review once it is committed, with who sent the stag
 test('stage accepts the main session as the one who sent the stage back', () => {
   const p = fixProject();
   assert.equal(run('stage.mjs', p.dir, 'task.md', 'fix: history rows', 'main', 'extra history rows').status, 0);
-  assert.equal(log(p.dir)[2].by, 'main');
+  assert.equal(log(p.dir)[3].by, 'main');
 });
 
 test('stage without a sender logs no review line', () => {
   const p = fixProject();
   assert.equal(run('stage.mjs', p.dir, 'task.md', 'feat: a').status, 0);
-  assert.deepEqual(log(p.dir).map(l => l.script), ['gate', 'check-scope']);
+  assert.deepEqual(log(p.dir).map(l => l.script), ['gate', 'check-scope', 'stage']);
 });
 
 test('stage logs no review line when the fix is not committed', () => {
