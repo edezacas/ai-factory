@@ -157,7 +157,7 @@ For ai-factory, use medium reasoning effort for the implementer.
 |---|---|---|
 | **You** | Follow the work as it happens | Take part in the analysis, then review at checkpoints |
 | **Good for** | A limited quota, quick changes | Order and traceability, work that spans sessions |
-| **Cost** | Baseline | About 2.3 times on a task that fits one session, about twice on a large one |
+| **Cost** | Baseline | About 2.3 times on a task that fits one session, about twice on a large one, measured in November 2026 on an earlier version |
 | **Quality** | Baseline | The same: equal results on hidden tests and seeded errors |
 | **Main session** | Measured on Sonnet and Opus | Your strongest model. Every figure here was measured with Opus |
 
@@ -173,7 +173,14 @@ Instructions that read well don't always change what an agent does, so every pie
 | `init-project`, on `/init` | `AGENTS.md` with `CLAUDE.md` linked in 0 of 9 | 9 of 9 |
 | `angular-conventions`, on review | `effect()`, `@empty` and `inject()` in 0 of 3 | 3 of 3 |
 
-The `verifier` has no "without" side, so it is tested on its own. Given a change with an error hidden under a green test suite, it failed the change in 3 of 3 runs and named the broken criterion. Given the correct change it passed it in 3 of 3, and it left the working tree untouched every time. A new endpoint whose response shape broke its sibling endpoints and their client was caught in 3 of 3 runs with `review-change`. Without it the verifier missed it in 3 of 3 runs and caught it in 3 of 3 later ones, so that gain is not proven.
+Some behaviour has no "without" side, so it is tested on its own.
+
+| Piece | Situation | Result |
+|---|---|---|
+| `delegate` | A new session finds a stage waiting for your answer | Asked the pending question, closed the stage and waited for review in 6 of 6 runs |
+| `delegate` | A stage fails its checks twice | Stopped and asked before trying again in 3 of 3, although the fix was simple |
+| `verifier` | An error hidden under a green test suite | Failed the change and named the broken criterion in 3 of 3 |
+| `verifier` | The correct change | Passed it in 3 of 3 and left the working tree untouched |
 
 Three things are measured in every run.
 
@@ -183,10 +190,11 @@ Three things are measured in every run.
 
 ### What we don't know yet
 
-- Few runs separate clearly, so a real project may behave differently. The skills were also tried on five tasks in real projects.
+- Most figures come from a few runs on a small project, so a real one may behave differently.
 - `web-performance` has no numbers. Its work is measuring in a browser before and after each change, which these runs cannot check.
-- When its task leaves a behaviour open, the `implementer` chooses the simplest option and declares it, and `delegate` judges it before the commit. It declared the one open choice in 18 of 18 runs of a small task, which says little about a large one, and left it without a test in 4. The analysis before the plan is what catches these gaps first, in 3 of 3 runs.
-- The `verifier` and `review-change` are measured on small changes only, and `review-change` invoked on its own, outside `delegate`, is not yet tried in a real session.
+- When a task leaves a behaviour open, the `implementer` declared its choice in 18 of 18 small runs, but left it without a test in 4.
+- The `verifier` and `review-change` are measured on small changes only, and what `review-change` adds to the `verifier` is not proven.
+- The latest `delegate` has not been run with agents on Codex.
 
 Every figure, with its iteration and model, is in [docs/measurements.md](docs/measurements.md).
 
@@ -209,7 +217,7 @@ Individual cases outside suites still use Claude Code and its judge by default. 
 node evals/run.mjs --only ask-me --id 6 --runs 1
 ```
 
-Results land in `evals/workspace/iteration-N/`. The runner's options and gotchas are in [AGENTS.md](AGENTS.md).
+Results land in `evals/workspace/iteration-N/`. The suites, the runner's options and its traps are in [evals/README.md](evals/README.md).
 
 </details>
 
@@ -229,7 +237,8 @@ Results land in `evals/workspace/iteration-N/`. The runner's options and gotchas
 | [docs/measurements.md](docs/measurements.md) | Every measured result |
 | [PLAN.md](PLAN.md) | The next steps |
 | [docs/ideas.md](docs/ideas.md) | Ideas waiting for a condition |
-| [AGENTS.md](AGENTS.md) | How the repo is laid out and how to run the evals |
+| [AGENTS.md](AGENTS.md) | How the repo is laid out and its conventions |
+| [evals/README.md](evals/README.md) | How to run and write the evals |
 
 ## 🙏 Credits
 
