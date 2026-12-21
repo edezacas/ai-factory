@@ -10,7 +10,7 @@ Each one targets a single way agents go wrong, and stays only if evaluations sho
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](https://claude.com/claude-code)
 [![Measured with evals](https://img.shields.io/badge/measured-with%20evals-2ea44f.svg)](docs/measurements.md)
 
-[Installation](#-installation) · [What you get](#-what-you-get) · [Two ways to work](#-two-ways-to-work) · [Evidence](#-how-we-know-it-works)
+[Installation](#-installation) · [What you get](#-what-you-get) · [Three ways to work](#-three-ways-to-work) · [Evidence](#-how-we-know-it-works)
 
 </div>
 
@@ -78,11 +78,23 @@ If `codex plugin marketplace list` shows `edezacas` pointing to a local checkout
 
 </details>
 
+### Install one workflow from a checkout
+
+From the repository root, build the packages and export the skill you want. Pick `codex` or `claude-code` and either `hands-off` or `delegate`. The destination must be a new directory under an existing parent. For example, choose one of the export commands below and start a fresh session.
+
+```sh
+node scripts/build.mjs
+node scripts/standalone.mjs codex hands-off ~/.agents/skills/hands-off
+node scripts/standalone.mjs claude-code delegate ~/.claude/skills/delegate
+```
+
+Each export includes its own scripts, templates and instructions. For `delegate`, the exporter bundles the companion guidance and roles in the exported folder. The normal plugin keeps its registered agents. Use the exporter when installing that workflow alone.
+
 ## 📦 What you get
 
 ### Skills
 
-They activate on their own from what you ask. Only `delegate` and `tune` wait to be invoked.
+Most skills activate from what you ask. Invoke `delegate`, `hands-off` and `tune` explicitly.
 
 | | Skill | Steps in when | What it does |
 |---|---|---|---|
@@ -92,6 +104,7 @@ They activate on their own from what you ask. Only `delegate` and `tune` wait to
 | 📝 | [**write-why**](skills/productivity/write-why/SKILL.md) | The work is finished and verified | Records the decisions that are hard to reverse or surprising, and writes nothing if none qualifies |
 | 🔎 | [**review-change**](skills/engineering/review-change/SKILL.md) | You ask to review a finished change against its spec | Has a subagent with empty context review it, past the diff too, and gives you findings worst first, each with its case, fix and cost, for you to decide |
 | 🗂️ | [**delegate**](skills/productivity/delegate/SKILL.md) | You invoke the skill explicitly | Runs the whole task in order: clarify, plan, build in stages with subagents, check, stop for review |
+| 🛠️ | [**hands-off**](skills/productivity/hands-off/SKILL.md) | You invoke the skill explicitly | Investigates, implements in isolated worktrees and requests independent verification. Pauses for consequential decisions. Experimental |
 | 🎛️ | [**tune**](skills/productivity/tune/SKILL.md) | You invoke `/ai-factory:tune` in a project with a `delegate` log of at least ten stages | Reads the log and proposes the smallest change for each failure seen twice, for you to decide. It applies nothing |
 | ⚙️ | [**init-project**](skills/productivity/init-project/SKILL.md) | You set up agent files for a project | Writes `AGENTS.md` and makes `CLAUDE.md` a symbolic link to it |
 | 🅰️ | [**angular-conventions**](skills/stack/angular-conventions/SKILL.md) | You touch Angular code | Standalone components, signals, `inject()` and the new control flow |
@@ -104,7 +117,7 @@ They activate on their own from what you ask. Only `delegate` and `tune` wait to
 | 🔨 | [**implementer**](roles/implementer.md) | `delegate`, once per stage | Builds one stage from its task file using `tdd` and `code-design`, touching only the files the task lists |
 | 🔍 | [**verifier**](roles/verifier.md) | You, when you ask for a verification, or `delegate` | Checks a finished change against its criteria from empty context, tries the cases no test covers, reads who depends on what changed, and changes nothing. Carries `review-change` and runs on your session's model |
 
-## 🧭 Two ways to work
+## 🧭 Three ways to work
 
 ### Hands-on
 
@@ -151,15 +164,25 @@ For ai-factory, use medium reasoning effort for the implementer.
 
 </details>
 
+### Hands-off (experimental)
+
+> Use hands-off to give orders of 10 or more a 10% discount.
+
+The agent looks up how the project counts items and rounds money. If a business rule is missing, it asks about the outcome, then continues with your answer. Each job gets a sibling Git worktree. Independent tasks can run in parallel. One coordinator integrates the changes, runs the project checks and requests a fresh review against the original goal.
+
+You get a local branch, commit and evidence, or an explanation of what remains unverified. Resume by job ID in the same local repository. Nothing is pushed or merged into your branch. See [the workflow](docs/hands-off.md) and [command reference](skills/productivity/hands-off/references/commands.md).
+
+Use Git, Node.js 20.11 or later and a client with subagents and write access to the Git directory and sibling worktrees. Each worktree needs its own project setup. The scripts have offline coverage. Live agent behaviour and cost remain unmeasured.
+
 ### Which one?
 
-| | Hands-on | Delegate |
-|---|---|---|
-| **You** | Follow the work as it happens | Take part in the analysis, then review at checkpoints |
-| **Good for** | A limited quota, quick changes | Order and traceability, work that spans sessions |
-| **Cost** | Baseline | About 2.3 times on a task that fits one session, about twice on a large one, measured in November 2026 on an earlier version |
-| **Quality** | Baseline | The same: equal results on hidden tests and seeded errors |
-| **Main session** | Measured on Sonnet and Opus | Your strongest model. Every figure here was measured with Opus |
+| | Hands-on | Delegate | Hands-off |
+|---|---|---|---|
+| **You** | Follow the work as it happens | Take part in the analysis, then review at checkpoints | Set the goal and settle consequential choices |
+| **Good for** | A limited quota, quick changes | Order and traceability, work that spans sessions | Work you can describe through observable outcomes |
+| **Cost** | Baseline | About 2.3 times for one session, about twice on a large task, measured in November 2026 on an earlier version | Unmeasured |
+| **Quality** | Baseline | Equal results on hidden tests and seeded errors | Live validation pending |
+| **Main session** | Measured on Sonnet and Opus | Your strongest model. Every figure here was measured with Opus | Coordinates workers and a fresh verifier |
 
 ## 📊 How we know it works
 

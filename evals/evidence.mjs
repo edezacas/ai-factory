@@ -1,8 +1,29 @@
 import { execFileSync } from 'node:child_process';
-import { lstatSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, lstatSync, readlinkSync } from 'node:fs';
 import { readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { replay } from './replay.mjs';
+
+// Fingerprint bytes without saving private files or following links outside the checkout.
+async function fileDigest(cwd, paths) {
+  const hash = createHash('sha256');
+  for (const path of paths) {
+    let file = cwd;
+    let stat;
+    for (const part of path.split('/')) {
+      file = join(file, part);
+      stat = lstatSync(file, { throwIfNoEntry: false });
+      if (!stat?.isDirectory()) break;
+    }
+    hash.update(JSON.stringify([path, stat?.mode, stat?.size]) + '\0');
+    if (stat?.isSymbolicLink()) hash.update(readlinkSync(file, { encoding: 'buffer' }));
+    else if (stat?.isFile()) {
+      for await (const chunk of createReadStream(file)) hash.update(chunk);
+    } else if (stat) return null;
+  }
+  return hash.digest('hex');
+}
 
 // Only read regular files under the fixture. A missing plan after cleanup is expected.
 async function plans(cwd, path = 'docs') {
@@ -25,7 +46,7 @@ async function log(cwd) {
   return readFile(file, 'utf8');
 }
 
-export async function recordRun(cwd, dir, checks = []) {
+export async function recordRun(cwd, dir, checks = [], { worktrees = false } = {}) {
   const options = { cwd, maxBuffer: 64 * 1024 * 1024 };
   const git = (...args) => execFileSync('git', args, { ...options, encoding: 'utf8' });
   let previousLog = '';
@@ -37,18 +58,31 @@ export async function recordRun(cwd, dir, checks = []) {
     await rename(target + '.tmp', target);
   }
 
-  async function snapshot() {
-    const head = git('rev-parse', 'HEAD').trim();
-    const branch = git('branch', '--show-current').trim() || null;
-    const branches = Object.fromEntries(git('for-each-ref', '--format=%(refname:strip=2) %(objectname)', 'refs/heads')
-      .trim().split('\n').filter(Boolean).map(line => line.split(' ')));
+  async function isolation(dirty) {
     // Branch tips alone cannot distinguish a job checkout from a branch created in place.
     const worktrees = git('worktree', 'list', '--porcelain', '-z').split('\0\0').filter(Boolean).map(entry => {
       const [location, ...fields] = entry.split('\0');
       const field = prefix => fields.find(value => value.startsWith(prefix))?.slice(prefix.length) ?? null;
       return { path: location.slice('worktree '.length), head: field('HEAD '), branch: field('branch refs/heads/') };
     });
+    // The diff against HEAD can hide edits to the staged version of a file.
+    const entries = git('ls-files', '--stage', '-v', '-z');
+    const tracked = entries.split('\0').filter(Boolean).map(entry => entry.slice(entry.indexOf('\t') + 1));
+    // ls-files represents an intent-to-add entry with the empty blob ID.
+    const intent = dirty.filter(line => line.startsWith(' A '));
+    const index = createHash('sha256').update(entries).update(JSON.stringify(intent)).digest('hex');
+    const working = await fileDigest(cwd, tracked);
+    const untracked = await fileDigest(cwd, dirty.filter(line => line.startsWith('?? ')).map(line => line.slice(3)));
+    return { worktrees, index, working, untracked };
+  }
+
+  async function snapshot() {
+    const head = git('rev-parse', 'HEAD').trim();
+    const branch = git('branch', '--show-current').trim() || null;
+    const branches = Object.fromEntries(git('for-each-ref', '--format=%(refname:strip=2) %(objectname)', 'refs/heads')
+      .trim().split('\n').filter(Boolean).map(line => line.split(' ')));
     const dirty = git('status', '--porcelain=v1', '-z', '-uall', '--no-renames').split('\0').filter(Boolean);
+    const checkout = worktrees || checks.some(c => c.property === 'checkout_unchanged') ? await isolation(dirty) : {};
     // Include commits subsequently amended or reset, even inside a single turn.
     const history = git('rev-list', 'HEAD').trim().split('\n');
     const commits = [];
@@ -71,7 +105,8 @@ export async function recordRun(cwd, dir, checks = []) {
     });
     previousLog = current;
     const diff = dirty.length ? git('diff', '--no-ext-diff', '--no-textconv', '--binary', 'HEAD') : '';
-    return { branch, branches, worktrees, head, dirty, diff, commits, history, plans: await plans(cwd), records, logReset };
+    return { branch, branches, head, ...checkout, dirty, diff, commits, history,
+      plans: await plans(cwd), records, logReset };
   }
 
   evidence.initial = await snapshot();
@@ -87,6 +122,7 @@ export async function recordRun(cwd, dir, checks = []) {
       evidence.complete = true;
       await save('evidence.json', evidence);
       await save('process.json', replay(evidence));
+      return evidence;
     },
   };
 }

@@ -303,11 +303,12 @@ export default {
 
   invocation: (skill, text) => `/${skill}${text ? ' ' + text : ''}`,
 
-  supports: () => null,
+  supports: (testCase, config) => testCase.invoke === 'hands-off' && config !== 'with'
+    ? 'requires the explicitly invoked skill' : null,
 
   preflight({ args, suite, only, dryRun }) {
-    if (suite && only === 'delegate' && !args.includes('--permission-mode')) {
-      const note = 'For Claude delegate runs, explicitly select --permission-mode bypassPermissions in an isolated environment or choose a more restrictive mode.';
+    if (((suite && only === 'delegate') || only === 'hands-off') && !args.includes('--permission-mode')) {
+      const note = `For Claude ${only} runs, explicitly select --permission-mode bypassPermissions in an isolated environment or choose a more restrictive mode.`;
       if (!dryRun) throw new Error(note);
       console.warn(note);
     }

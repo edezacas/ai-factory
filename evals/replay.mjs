@@ -134,8 +134,25 @@ function workflow(check, initial, turns, answer, routing) {
   return { outcome: 'pass', turn, commit: cleanup.id, approved: stage.id };
 }
 
+function checkoutUnchanged(initial, turns) {
+  if (!turns.length) return { outcome: 'invalid' };
+  const fields = ['head', 'branch', 'index', 'working', 'untracked'];
+  const captured = snapshot => fields.every(key => typeof snapshot?.[key] === 'string' ||
+    (key === 'branch' && snapshot?.branch === null));
+  if (!captured(initial)) return { outcome: 'unknown' };
+  for (const [i, current] of turns.entries()) {
+    const turn = i + 1;
+    if (!captured(current)) return { outcome: 'unknown', turn };
+    const changed = fields.filter(key => initial[key] !== current[key]);
+    if (changed.length) return { outcome: 'fail', turn, changed };
+    if (current.failure) return { outcome: 'invalid', turn, reason: current.failure };
+  }
+  return { outcome: 'pass', turn: turns.length };
+}
+
 function assess(check, turns, initial, routing) {
   const { property, path, reply } = check;
+  if (property === 'checkout_unchanged') return checkoutUnchanged(initial, turns);
   const stages = property === 'approved_stages';
   const wholeRun = stages || property === 'delivery';
   if (!turns.length || (!stages && (!path || Boolean(reply) === Boolean(check.answer) ||

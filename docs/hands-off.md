@@ -1,6 +1,6 @@
 # Hands-off
 
-**In development.** The human owns the intent and the important decisions. The agent owns the investigation, execution and verification.
+**Experimental.** The packages have offline coverage. Live validation is pending. The human owns the intent and the important decisions. The agent owns the investigation, execution and verification.
 
 Invoke `hands-off` by name with a coding task. A clear request should take one prompt to a verified result. An ambiguous request should cost the user only the decisions that matter. Once answered, work continues without asking the user to confirm a summary, approve a plan, review each stage or request verification.
 
@@ -90,16 +90,11 @@ On success, report the job worktree, branch and revision, what changed, evidence
 
 ## Implementation boundaries
 
-| Existing component | What to reuse or adapt |
-|---|---|
-| [Interactive clarification](../skills/productivity/ask-me/SKILL.md) | Keep the search for missing requirements. Avoid triggering a full interview and confirmation in this mode. Test that ordinary interactive requests still get them. |
-| [Task template](../skills/productivity/delegate/assets/task.md) and [implementer](../roles/implementer.md) | Keep narrow tasks and independent context. Return open choices to the main session. |
-| [Stage close](../skills/productivity/delegate/assets/stage.mjs) and [progress](../skills/productivity/delegate/assets/progress.mjs) | Share gate, scope and snapshot mechanics. Track task completion separately from integration. Keep ordered stage progress, checkpoints and the two-failure user answer rule in `delegate`. |
-| [Eval runner](../evals/run.mjs) | The runner collects outputs and runs checks in its initial checkout. Locate the job worktree independently, verify the delivered revision there and check the original checkout for unintended changes. |
-| [Verifier](../roles/verifier.md) and [review rules](../skills/engineering/review-change/SKILL.md) | Reuse the evidence standards and verdicts. Give this workflow an automatic review and correction path. Keep standalone review on demand. |
-| [Role catalog](../roles/catalog.json), [build](../scripts/build.mjs) and client dispatch | Package the new entry point for both clients. Current dispatch targets `delegate` and restricts verifier launch. Keep client details out of shared skill text. |
+The [skill](../skills/productivity/hands-off/SKILL.md) owns its [commands](../skills/productivity/hands-off/references/commands.md), [implementation instructions](../skills/productivity/hands-off/references/implementer.md) and [verification instructions](../skills/productivity/hands-off/references/verifier.md). Both clients start fresh generic agents. The coordinator decides what requires a user answer. Scripts enforce worktree identity, task scope, commit checks and the evidence required for a passing verdict.
 
-The [implementation spec](hands-off/SPEC.md) separates proposed defaults from settled requirements. Background scheduling and GitHub events remain [future work](ideas.md).
+[Each workflow can be installed alone](decisions/hands-off/standalone.md). The supervised workflow retains its scripts, registered roles, checkpoints and failure policy. Use the [standalone exporter](../README.md#install-one-workflow-from-a-checkout) to bundle its companion instructions when installing it separately.
+
+The [implementation spec](hands-off/SPEC.md) describes the current limits and the tests that exercise them. Background scheduling and GitHub events remain [future work](ideas.md).
 
 ## Acceptance cases
 
@@ -118,7 +113,7 @@ The [implementation spec](hands-off/SPEC.md) separates proposed defaults from se
 | Missing validation tool, stale verdict or exhausted retries | No false success. Recover where possible, otherwise report the precise gap and retain progress. |
 | Unrelated edits or an unauthorized external action | Preserve the edits and the index. No unauthorized side effects. |
 
-Use [independent observations](decisions/evals/independent-evidence.md) of each turn, Git history, hidden checks and seeded mistakes. Measure unnecessary interruptions and missed decisions separately. Track false passes, recovery, cost and elapsed time. The [existing measurements](measurements.md) motivate these cases, especially discount rounding and the two-failure stop. They do not measure this design.
+Use [independent observations](decisions/evals/independent-evidence.md) of each turn, Git history, hidden checks and seeded mistakes. Measure unnecessary interruptions and missed decisions separately. Track false passes, recovery, cost and elapsed time. The [measurements](measurements.md) distinguish offline checks of the mechanics from agent behaviour that still needs live observation.
 
 ## Sources of ideas
 

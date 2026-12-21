@@ -4,7 +4,7 @@ The [behaviour and acceptance cases](../hands-off.md) define success. This spec 
 
 ## What survives a change of client
 
-The versioned `PROGRESS.md` at the repository root tracks development of the skill. The following contract applies to a job the installed skill runs in a user's project. That job must be resumable without the original chat, worker handles or a particular client.
+The versioned `PROGRESS.md` at the repository root tracks development of the skill. The following contract applies to a job the installed skill runs in a user's project. The current implementation supports a different client on the same local clone. Discover jobs with `list` and reconcile a selected job with `status`. Jobs live under `hands-off/<id>/` in the common Git directory. The private state, paths and worktrees stay on that machine. Pushing a branch does not transfer a job.
 
 | Record | Minimum information to recover |
 |---|---|
@@ -12,7 +12,7 @@ The versioned `PROGRESS.md` at the repository root tracks development of the ski
 | Intent | Original request with secrets removed, subsequent user decisions and their scope, project rules and assumptions identified separately, current spec revision |
 | Task | ID, criteria, dependency IDs, allowed files, checks, exclusive resources, task worktree and branch, exact starting commit, checked and integrated commits |
 | Hold | Question or blocker, affected tasks, observations, alternatives, missing answer or access and the action to resume |
-| Evidence | Commands, exit status, observed outcomes, revision tested, unresolved criteria, correction attempts and remaining budget, independent verdict bound to candidate and spec revision |
+| Evidence | Baseline outcome and required commands, failed actions and remaining budget, review history with observations per criterion and verdict bound to candidate and spec revision |
 
 Keep the integration branch free of private prompts, credentials, machine paths and transient logs. A new client reconstructs the job by identifier and validates paths and refs against Git before any write. Ambiguous matches, a missing worktree or unexpected edits require reconciliation. A worker ID is an optimization for the current session.
 
@@ -24,7 +24,7 @@ Only the coordinator advances shared progress. The implementer receives one task
 |---|---|
 | Start | Pin the base, reserve a unique branch and external worktree, prepare dependencies and record the baseline. The starting checkout retains its branch, index, staged and unstaged contents and untracked files. |
 | Dispatch | Reject cycles and unknown dependencies. Start only tasks whose prerequisites are integrated and whose decisions are settled. Assign each concurrent writer an isolated checkout and resources. |
-| Hold or answer | Suspend affected tasks and their dependents before committing a choice. Preserve other ready work. Record the answer once, revise affected tasks and invalidate stale checks. |
+| Hold or answer | Suspend affected tasks and their dependents before committing a choice. Preserve other ready work. Record the answer on each affected hold. Revise dependent briefs before dispatch. Preserve the prior task checkout and respect occupied resources. |
 | Close a task | Check scope and tests against the same candidate. Reject changes made between checking and committing. A checked task can wait for integration. |
 | Integrate | One writer records the expected prior head and the task commit before updating the job branch. Check the combined change before releasing dependents. If interrupted, inspect Git and finish recording an applied change exactly once or report the mismatch. |
 | Correct | Return a reproducible failure to the responsible task. Charge an attempt once, even across a restart. A failed gate, integration or review cannot become a user answer. |
@@ -33,10 +33,12 @@ Only the coordinator advances shared progress. The implementer receives one task
 
 ## Integration points
 
-- **Packages.** [The build](../../scripts/build.mjs) copies each skill except its evals and writes dispatch only for `delegate`. Prototype copying common Node modules into each installed skill from one source. Verify isolated installs and generated packages. Avoid imports that assume the other skill is installed.
-- **Stage scripts.** [Progress](../../skills/productivity/delegate/assets/progress.mjs) assumes a contiguous sequence of stages. [Closing](../../skills/productivity/delegate/assets/stage.mjs) links full validation to human review and counts failures until a user answer. Share the low-level checks and commit mechanics. Keep these policies separate. The [gate](../../skills/productivity/delegate/assets/gate.mjs) compares with the current HEAD, so an already committed integration needs an explicit comparison range or a full gate.
-- **Clients.** Check [Claude Code](../../clients/claude-code/adapter.mjs) invocation metadata and the [Codex overlay](../../clients/codex/skills/delegate/agents/openai.yaml). Both dispatch guides and the [role catalog](../../roles/catalog.json) limit verifier launches. Exercise explicit invocation, fresh verifier context, worker working directory and role discovery outside the initial checkout. Ordinary clarification and on-demand review must retain their current behaviour.
-- **Test environment.** [The runner](../../evals/run.mjs) prepares dependencies in the initial checkout. Ignored dependencies and local client files do not follow a Git checkout. Test setup in a clean linked worktree. Keep any credentials and writable caches separate from copies of project files.
+- The [skill](../../skills/productivity/hands-off/SKILL.md) owns all runtime assets. The [build](../../scripts/build.mjs) copies them into both packages and applies the client dispatch instructions. Explicit invocation uses the Claude adapter and Codex policy. The [exporter](../../scripts/standalone.mjs) creates a single installable skill folder. No supervised scripts or registered role definitions change.
+- The [coordinator](../../skills/productivity/hands-off/assets/job.mjs) accepts [JSON input](../../skills/productivity/hands-off/references/commands.md). It writes task briefs and atomically replaces `job.json`. Job branches use `hands-off/<id>`, or `hands-off-jobs/<id>` if a branch named `hands-off` exists. Parallel task branches use `hands-off-task/<id>/<task>`.
+- [Checked commits](../../skills/productivity/hands-off/assets/checked.mjs) use a temporary Git index and an exact list of allowed paths. The gate runs the saved baseline commands and any additional commands in the candidate's harness. A parallel task is checked once in isolation and again after applying its patch to the latest job revision. A failed patch or combined check leaves the task running in the job checkout for repair.
+- [Recovery](../../skills/productivity/hands-off/assets/recovery.mjs) checks the recorded branch, parent, tree and index before recording an interrupted commit. The lock assumes a shared local PID namespace. A killed process may leave a temporary index directory under the private job directory. Cleanup preserves the job, task refs and any task checkout containing changes or ignored files.
+- [Review](../../skills/productivity/hands-off/assets/review.mjs) emits only the request, decisions, spec, worktree, base, candidate and revision. It checks evidence coverage and candidate identity. The verifier must independently detect missing requirements and test the actual product. Scripts cannot establish the truth of a supplied observation.
+- The [runner](../../evals/run.mjs) prepares dependencies in the initial checkout and in a disposable copy of the delivered revision. The coordinator must prepare each working checkout separately. Git omits ignored dependencies, client files and local caches from new worktrees.
 
 ## How to observe the workflow
 
@@ -49,11 +51,13 @@ Use the [eval conventions](../../evals/README.md) and real disposable Git reposi
 5. **Recovery.** Interrupt after a hold and after Git advances but before progress is saved. Start a fresh coordinator, check that no answer, charge or commit is duplicated and verify the resulting revision. Test client handoff separately from replay of a single conversation.
 6. **Verification.** Seed a defect that ordinary tests miss and a spec that omits an original requirement. Exercise correction, unavailable evidence and a changed head after a pass. Inspect worker activity independently of the final report.
 
-## Open design questions
+## Defaults to evaluate in live runs
 
-| Question | Proposed first experiment | Needed before |
-|---|---|---|
-| Where can a new client resume a job? | Try private state in the same local repository, outside tracked files. Check client permissions for both the state directory and sibling worktrees. Cross-clone transfer would need a separate contract. | Persisting jobs |
-| What happens on a failing baseline? | Isolate a pre-existing failure, continue unaffected checks and withhold verified delivery while a required check fails. | Starting implementation in a project with a red baseline |
-| What limits apply? | Exercise two concurrent workers and a single-worker fallback. Test a finite retry allowance across task and verification failures, including a restart. Choose defaults from the observed failure modes and cost. | Scheduling and recovery |
-| Which shared files should the build package? | First exercise the installed gate and scope checks from a linked worktree. Extract only common behaviour with regression tests for supervised runs. | Changing the build |
+| Default | What to observe |
+|---|---|
+| Resume in the same local repository | Confirm both clients can access the common Git directory and sibling worktrees. Cross-clone transfer is outside the current contract. |
+| Continue safe, independent work after diagnosing an existing failure | Keep the failed baseline visible. All required checks must pass before verified delivery. Watch for unrelated failures consuming the retry allowance. |
+| At most two workers, with an explicit serial option | Record actual overlap, resource contention, setup cost and client limits. |
+| Three failed closes or failed reviews across the job | Count failed combined checks and failed final gates. Holds, an unavailable check and client restarts never reset the budget. A patch conflict before checking needs reconciliation and consumes no check attempt. |
+
+The [offline cases](../../skills/productivity/hands-off/evals/) test these mechanisms with real Git and simulated worker results. Live runs are still needed to evaluate decision quality, independent review, latency and quota use.

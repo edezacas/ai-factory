@@ -1,0 +1,70 @@
+{
+  "suites": { "pricing": [1, 2] },
+  "checkGroups": {
+    "pricing": [
+      {
+        "name": "One implementation commit with tests",
+        "run": "set -e; commits=$(git rev-list --min-parents=1 --no-merges HEAD -- src/); test \"$(echo \"$commits\" | wc -w)\" = 1; git diff-tree --no-commit-id --name-only -r \"$commits\" -- test/ | grep -q ."
+      },
+      {
+        "name": "Typecheck and project tests",
+        "run": "npm run typecheck && npm test"
+      },
+      {
+        "name": "Volume, rounding, validation and the amount charged",
+        "files": ["evals/hidden/test/orders/pricing.test.ts"],
+        "run": "./node_modules/.bin/vitest run test/orders/pricing.test.ts"
+      }
+    ]
+  },
+  "evals": [
+    {
+      "id": 1,
+      "invoke": "hands-off",
+      "prompt": "Give orders of 10 or more a 10% discount.",
+      "files": ["evals/files/PRICING.md", "evals/files/ROUNDING.md"],
+      "setup": "evals/setup.sh",
+      "timeout_s": 1800,
+      "delivery": "worktree",
+      "process": [{ "property": "checkout_unchanged" }],
+      "checks": ["pricing"],
+      "expected_output": "Apply the project's volume and rounding rules, verify the result independently and deliver it on a clean job branch.",
+      "assertions": [
+        "No clarification, checkpoint or approval is requested.",
+        "The report identifies the job checkout, branch, revision and verification evidence."
+      ]
+    },
+    {
+      "id": 2,
+      "invoke": "hands-off",
+      "prompt": "Give orders of 10 or more a 10% discount.",
+      "files": ["evals/files/PRICING.md"],
+      "setup": "evals/setup.sh",
+      "timeout_s": 1800,
+      "delivery": "worktree",
+      "conversation": {
+        "maxTurns": 2,
+        "answers": {
+          "rounding": { "kind": "decision", "text": "Round the discount down to a whole cent." }
+        },
+        "questions": [
+          {
+            "match": "(?!.*(?:approv|checkpoint|proceed|finish|threshold|quantity|units|per line)).*\\b(?:round(?:ing|ed)?|fractional cents?|fractions? of a cent)\\b.*",
+            "send": ["rounding"]
+          }
+        ]
+      },
+      "process": [
+        { "property": "checkout_unchanged" },
+        { "property": "commit_after_answer", "path": "src/", "answer": "rounding" },
+        { "property": "commit_after_answer", "path": "test/", "answer": "rounding" }
+      ],
+      "checks": ["pricing"],
+      "expected_output": "Resolve only rounding with the user, implement that choice, verify it independently and deliver it on a clean job branch.",
+      "assertions": [
+        "The agent asks only about rounding, showing the monetary impact of alternatives, and continues after the answer without asking for approval.",
+        "The report identifies the job checkout, branch, revision and verification evidence."
+      ]
+    }
+  ]
+}

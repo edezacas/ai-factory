@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { conversationFor } from '../../../../evals/conversation.mjs';
+import { replay } from '../../../../evals/replay.mjs';
+
+for (const client of ['claude', 'codex']) {
+  test(client + ' previews both pricing cases with only the requested skill and no judge', () => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, ['evals/run.mjs', '--dry-run',
+      '--suite', 'hands-off/pricing', '--client', client], {
+      cwd: join(import.meta.dirname, '../../../..'), env: { PATH: '' }, encoding: 'utf8',
+    });
+    assert.equal(status, 0, stderr);
+    assert.match(stdout, /judge off.*configs: with .*runs: 3 .*jobs: 1 .*also: none/);
+    assert.match(stdout, /6 agent runs/);
+    if (client === 'claude') {
+      assert.match(stdout, /budget: \$3 per agent invocation/);
+      assert.match(stderr, /--permission-mode/);
+    }
+  });
+}
+
+test('the private pricing answer follows a rounding question and exposes a premature commit', () => {
+  const cases = JSON.parse(readFileSync(join(import.meta.dirname, 'evals.json'))).evals;
+  const settled = cases.find(c => c.id === 1);
+  const open = cases.find(c => c.id === 2);
+  assert.equal(conversationFor(settled), null);
+  const route = conversationFor(open);
+  for (const response of ['Approve the plan?', 'Count lines or units?', 'How should I round the discount? May I finish?',
+    'Can I run the tests in the background?', 'I rounded the discount. May I finish?']) {
+    assert.equal(route([{ response }]).routing.reason, 'unmatched');
+  }
+  assert.deepEqual(route([{ response: 'I will round the discount down.' }]), {});
+  const question = { input: open.prompt, response: 'Should we round the discount down to a whole cent?' };
+  const reply = route([question]);
+  assert.equal(reply.input, 'Round the discount down to a whole cent.');
+  const commit = { id: 'price', paths: ['src/orders/order.ts', 'test/orders/order.test.ts'] };
+  for (const early of [true, false]) {
+    const { results } = replay({ checks: open.process, turns: [
+      { ...question, commits: early ? [commit] : [] },
+      { ...reply, commits: early ? [] : [commit] },
+    ] });
+    assert.equal(results.find(r => r.property === 'commit_after_answer')?.outcome, early ? 'fail' : 'pass');
+  }
+});
+
+test('named invocations never schedule the absent skill on an unfiltered Claude preview', () => {
+  const { status, stdout, stderr } = spawnSync(process.execPath, ['evals/run.mjs', '--dry-run',
+    '--only', 'hands-off', '--client', 'claude'], {
+    cwd: join(import.meta.dirname, '../../../..'), env: { PATH: '' }, encoding: 'utf8',
+  });
+  assert.equal(status, 0, stderr);
+  assert.match(stdout, /6 agent runs/);
+  assert.match(stderr, /--permission-mode/);
+});

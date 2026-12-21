@@ -28,10 +28,11 @@
 //   node evals/run.mjs --no-grade               # no judge: enough to measure activation
 
 import { conversationFor, parseRecognition, recognitionPrompt } from './conversation.mjs';
+import { committedInputs, deliveryCopy } from './delivery.mjs';
 import { recordRun } from './evidence.mjs';
 import { expandChecks, cleanEnv, mapValues, parseEvents } from './lib.mjs';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, cp, writeFile, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, cp, writeFile, readFile, readdir, realpath, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import os from 'node:os';
@@ -149,8 +150,12 @@ async function prepareWorkdir(dir) {
     await cp(full, target);
     expected.set(rel, await readFile(full, 'utf8'));
   }
-  execFileSync('cp', ['-a', '--reflink=auto', path.join(FIXTURE, 'node_modules'), dir]);
+  copyDependencies(dir);
   return expected;
+}
+
+function copyDependencies(dir) {
+  execFileSync('cp', ['-a', '--reflink=auto', path.join(FIXTURE, 'node_modules'), dir]);
 }
 
 // Files the agent created or changed, with their content, relative to the workdir.
@@ -669,8 +674,8 @@ async function converse(testCase, cwd, record, skillName) {
   } finally {
     await adapter.finish(cwd);
   }
-  await record.finish(next.routing);
-  return { turns, routing: next.routing, recognitions };
+  const evidence = await record.finish(next.routing);
+  return { turns, routing: next.routing, recognitions, evidence };
 }
 
 function untilReached(command, cwd) {
@@ -687,14 +692,11 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs, onResult
   const caseDir = path.join(itDir, slug(skill.name), `eval-${testCase.id}-${slug(`${testCase.invoke ?? ''} ${testCase.prompt}`)}`);
 
   const runs = [];
-  for (const config of caseConfigs) {
+  async function evaluate(config, workdir) {
     const name = config === 'with' ? 'with_skill' : 'without_skill';
     const dir = path.join(caseDir, name, `run-${repetition}`);
-    // Outside this repo: an agent that looks up the tree must not find the skills,
-    // the assertions or this repo's CLAUDE.md.
-    const workdir = await mkdtemp(path.join(os.tmpdir(), 'ai-factory-eval-'));
     await mkdir(dir, { recursive: true });
-    const expected = await prepareWorkdir(workdir);
+    let expected = await prepareWorkdir(workdir);
     await copyCaseFiles(testCase, workdir, skill.dir, expected);
     initGit(workdir);
     await adapter.prepare(workdir, { skill, config, testCase, also: await Promise.all(alsoInstall.map(findSkill)) });
@@ -703,9 +705,9 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs, onResult
     const outputsDir = path.join(dir, 'outputs');
     await mkdir(outputsDir, { recursive: true });
 
-    const record = await recordRun(workdir, dir, testCase.process);
+    const record = await recordRun(workdir, dir, testCase.process, { worktrees: testCase.delivery === 'worktree' });
     const started = Date.now();
-    const { turns, routing, recognitions } = await converse(testCase, workdir, record, skill.name);
+    const { turns, routing, recognitions, evidence } = await converse(testCase, workdir, record, skill.name);
     const stdout = turns.map((t) => t.stdout).join('');
     const stderr = turns.map((t) => t.stderr).join('');
     const timedOut = turns.some((t) => t.timedOut);
@@ -726,30 +728,47 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs, onResult
     }
     await writeFile(path.join(dir, 'transcript.md'), text + '\n');
     await writeFile(path.join(dir, 'timing.json'), JSON.stringify(timing, null, 2) + '\n');
-    const files = await collectOutputs(workdir, outputsDir, expected);
+    let target = workdir;
+    if (testCase.delivery) {
+      let delivery;
+      try {
+        const { job, cwd } = await deliveryCopy(workdir, dir, evidence);
+        delivery = job;
+        target = cwd;
+      } catch (error) {
+        delivery = { error: error.message };
+        timing.run_error = [timing.run_error, 'Invalid delivery: ' + error.message].filter(Boolean).join('\n');
+        target = null;
+      }
+      await writeFile(path.join(dir, 'delivery.json'), JSON.stringify(delivery, null, 2) + '\n');
+      if (target) {
+        expected = committedInputs(target, delivery.base);
+        copyDependencies(target);
+      }
+    }
+    const files = target ? await collectOutputs(target, outputsDir, expected) : [];
     await adapter.afterRun({ stdout, workdir, dir, lastTurn: turns.at(-1) });
-    const checksStarted = Date.now();
-    const checks = await runChecks(testCase, workdir, skill.dir);
-    timing.checks_ms = Date.now() - checksStarted;
-    await writeFile(path.join(dir, 'checks.json'), JSON.stringify(checks, null, 2) + '\n');
     const changed = new Set(files.map((f) => f.rel));
-    const baseline = [...expected].map(([rel, content]) => ({
+    const baselineOf = () => target ? [...expected].map(([rel, content]) => ({
       rel,
       content,
-      state: changed.has(rel)
-        ? 'modified'
-        : existsSync(path.join(workdir, rel))
-          ? 'unchanged'
-          : 'deleted',
-    }));
+      state: changed.has(rel) ? 'modified' : existsSync(path.join(target, rel)) ? 'unchanged' : 'deleted',
+    })) : [];
+    // Hidden checks may modify the disposable copy after the delivered files were collected.
+    const delivered = testCase.delivery ? baselineOf() : null;
+    const checksStarted = Date.now();
+    const checks = target ? await runChecks(testCase, target, skill.dir)
+      : [{ name: 'delivery', passed: false, output: timing.run_error }];
+    timing.checks_ms = Date.now() - checksStarted;
+    await writeFile(path.join(dir, 'checks.json'), JSON.stringify(checks, null, 2) + '\n');
+    const baseline = delivered ?? baselineOf();
     // Kept so --regrade shows the judge the same input files as the first grading did.
     await writeFile(path.join(dir, 'baseline.json'), JSON.stringify(baseline) + '\n');
-    // The agent may npm-install into workdir; keep only outputs/ after grading.
-    await rm(workdir, { recursive: true, force: true });
+    if (!testCase.delivery) await rm(workdir, { recursive: true, force: true });
 
     const judgeStarted = Date.now();
     let grading;
-    if (noGrade || !testCase.assertions?.length) {
+    if (!target || noGrade || !testCase.assertions?.length) {
       grading = { ...summarizeGrading(null, testCase), skipped: true };
       await writeFile(path.join(dir, 'grading.json'), JSON.stringify(grading, null, 2) + '\n');
     } else {
@@ -768,6 +787,21 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs, onResult
         `cache ${timing.cache_hit_rate}  $${timing.cost_usd?.toFixed(3) ?? 'unknown'}  skill_read=${timing.skill_read}` +
         (timing.run_error ? `  ERROR: ${timing.run_error}` : ''),
     );
+  }
+  for (const config of caseConfigs) {
+    // Keep sibling job and task worktrees inside a private root, outside this repo.
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-factory-eval-'));
+    if (!testCase.delivery) {
+      await evaluate(config, root);
+      continue;
+    }
+    try {
+      const workdir = path.join(await realpath(root), 'original');
+      await mkdir(workdir);
+      await evaluate(config, workdir);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   }
   return runs;
 }
@@ -897,6 +931,9 @@ async function main() {
     const excluded = cases.filter(c => !selected.includes(c)).map(c => c.id);
     if (excluded.length) console.log(`- ${skill.name} excluded by ${suite ? 'suite ' + suite + ' or ' : ''}selectors: ${excluded.join(',')}`);
     for (const testCase of selected) {
+      if (testCase.delivery !== undefined && testCase.delivery !== 'worktree') {
+        throw new Error(`Unknown delivery mode for case ${testCase.id}`);
+      }
       testCase.route = conversationFor(testCase);
       const caseConfigs = configs.filter(config => {
         const reason = adapter.supports(testCase, config);
@@ -942,14 +979,21 @@ async function main() {
   };
   const onResult = () => { meta.first_result_ms ??= Date.now() - started; };
   let cursor = 0;
+  const worktrees = queue.some(item => item.testCase.delivery === 'worktree');
+  let interrupted;
   await Promise.all(
     Array.from({ length: Math.min(jobs, queue.length) }, async () => {
-      while (cursor < queue.length) {
+      while (!interrupted && cursor < queue.length) {
         const { skill, testCase, repetition, caseConfigs } = queue[cursor++];
         console.log(`> ${skill.name} #${testCase.id} run ${repetition}`);
         try {
           runs.push(...(await runCase(skill, testCase, itDir, repetition, caseConfigs, onResult)));
         } catch (error) {
+          // Let in-flight worktree cases finish their cleanup before the CLI exits.
+          if (worktrees) {
+            interrupted ??= error;
+            return;
+          }
           await writeBenchmark(await loadRuns(itDir), itDir, { ...meta, interrupted: true });
           throw error;
         }
@@ -957,6 +1001,10 @@ async function main() {
     }),
   );
 
+  if (interrupted) {
+    await writeBenchmark(await loadRuns(itDir), itDir, { ...meta, interrupted: true });
+    throw interrupted;
+  }
   meta.elapsed_ms = Date.now() - started;
   await writeBenchmark(runs, itDir, meta);
   console.log(`\nwrote ${path.relative(REPO, itDir)}/benchmark.json`);

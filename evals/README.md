@@ -56,6 +56,7 @@ The runner saves a case's optional `process` array with the evidence. For exampl
 Use a repository-relative path and the exact user reply. The first matching reply after the prompt sets the boundary. The question and review markers are literal substrings of the preceding response. Use distinctive text from a controlled example. A match alone cannot establish the meaning of arbitrary prose.
 
 - `commit_after_answer` checks the first new commit touching the path, including commits visible only in the reflog.
+- `checkout_unchanged` compares the original branch, HEAD, index and contents of tracked and non-ignored untracked files at each turn boundary. Edits made and undone within a single turn can escape this check.
 - `held_implementation` looks for an uncommitted worker edit at the question. Asking before delegation leaves the hold unexercised.
 - `correction_at_review` requires a relevant commit in the current HEAD's history and a review marker. A fixed reply sent during planning invalidates this probe.
 - `same_worker` compares the confirmed editors in the stage commit turn and the correction turn. An encrypted message can leave the instruction unknown while the edits still identify the worker. Shell command text alone cannot establish an edit.
@@ -66,7 +67,7 @@ A result can be `pass`, `fail`, `not_exercised`, `unknown` for missing evidence 
 
 The snapshots include branches, HEAD ancestry, newly observed commits and paths, Git status, the tracked diff, Markdown under `docs/plans/` and new harness log records. A log reset is flagged. Untracked files outside the plans have status entries only. Actor information depends on the client. Usage totals marked `cumulative` must not be added across turns.
 
-Each snapshot also lists registered Git `worktrees` with their path, branch and HEAD. The top-level status, diff, plans and log still describe the starting checkout. A listed worktree can be stale. Its registration alone proves neither that the worker used it nor that two tasks ran at the same time. A worktree created and removed in one turn may never appear.
+With `"delivery": "worktree"` or a `checkout_unchanged` process check, each snapshot also lists registered Git `worktrees` with their path, branch and HEAD and includes digests of the starting checkout. The top-level status, diff, plans and log still describe that checkout. A listed worktree can be stale. Its registration alone proves neither that the worker used it nor that two tasks ran at the same time. A worktree created and removed in one turn may never appear.
 
 To inspect a committed task before a later edit or cleanup, use a fresh repository and a commit ID from the evidence.
 
@@ -119,6 +120,20 @@ A case can use a private `conversation` in place of fixed `replies`. Here the us
 - A `proposal` and a `decision` have separate IDs. A `correction`, `checkpoint` or `finish` requires a `committed` path. Checkpoint and finish approvals require a clean tree and a request separate from other decisions. Any answer can require a path or earlier answer IDs in `after`. The initial fixture, discarded commits and answers in the same group cannot satisfy these conditions.
 - The limit counts the initial prompt. A failed turn or successful `until` stops first. Ambiguity, an unmatched question, unmet state or a limit stops the run before sending anything else. Inspect `routing` in the evidence and `run_error` in the timing. Unresolved probes are invalid. An observed unauthorized commit still fails.
 - Use `answer` with the ID in place of `reply` to check a decision inside a group. The receiving turn records the IDs, kinds and texts alongside its actual input. The full transcript retains interim messages. Keep the case definitions outside the fixture and the installed package.
+
+## Calibrate hands-off delivery
+
+The pricing cases start with staged, unstaged and untracked edits. One includes a rounding policy. The other supplies it only after a matching question. Both use `"delivery": "worktree"`. Run these offline commands from the repository root with the acme-app dependencies already installed.
+
+```sh
+node --test skills/productivity/hands-off/evals/calibrate.mjs
+node evals/run.mjs --suite hands-off/pricing --dry-run
+node evals/run.mjs --suite hands-off/pricing --client claude --dry-run
+```
+
+The calibration tries three pricing formulas and scripts a worker and verifier for each case. The previews schedule three runs per case and client without invoking an agent. For live runs check the installed package, choose an explicit permission mode for Claude and provide access to sibling worktrees. Each worker needs its own dependencies. Inspect the transcript and agent activity for unnecessary interruptions and independent review. The suite runs without a judge by default.
+
+The runner expects one clean sibling checkout on `hands-off/<job>` or `hands-off-jobs/<job>` in the fixture repository. It records `delivery.json`, reconstructs the exact commit from `history.pack` in a disposable repository, checks ancestry against the committed setup and copies fresh fixture dependencies. It collects outputs before running hidden checks there. An invalid delivery fails the run and skips the judge. Task worktrees and the starting checkout cannot substitute for the delivered commit.
 
 ## Calibrate the delegate decision suite
 
