@@ -18,7 +18,7 @@ The review still found problems that block trusting the workflow with autonomous
 - A live eval that would report success on the very properties hands-off exists for. It passes a run that never used the skill or the verifier, hides a commit made before the question, and its private answer equals the default (H6).
 - Independence of the verifier and detection of business decisions rely on instructions alone. The scripts check the shape of a verdict, not that a verifier produced it.
 
-**Questioned premise.** Parallel work adds the most complex part of the coordinator: two execution models, a patch transfer between checkouts and an interruption window between saving and applying. Yet the coordinator runs 2N+2 full gates in sequence and every task worktree needs its own dependency install. `delegate` moved to one stage at a time partly because of the gate. Validate the serial mode first and keep parallel work only if a measurement shows it pays.
+**Questioned premise.** Parallel work adds the most complex part of the coordinator: two execution models, a patch transfer between checkouts and an interruption window between saving and applying. Yet the coordinator runs 2N+2 full gates in sequence and every task worktree needs its own dependency install. `delegate` moved to one stage at a time partly because of the gate. Validate the serial mode first and keep parallel work only if a measurement shows it pays. The user chose on 2026-12-21 to remove parallel work and keep it as an idea, which is step H11 of the plan.
 
 ## Assessment by area
 
@@ -103,7 +103,7 @@ Each finding is demonstrated (D), confirmed by reading the code (C) or a risk ar
 
 ## What to simplify or remove
 
-- Make serial the default and leave parallel work out of the first live batch. If a measurement justifies it, bring it back with one model. Each task works in its own worktree, the job worktree stays clean, integration uses `cherry-pick --no-commit` plus the checked commit, and a failure resets the job worktree to its head and returns the task to its own worktree. That removes `owner`, `separate`, the transfer through `source` and the window of M4.
+- Remove parallel work, as the user chose (plan step H11). If a measurement later justifies it, bring it back with one model. Each task works in its own worktree, the job worktree stays clean, integration uses `cherry-pick --no-commit` plus the checked commit, and a failure resets the job worktree to its head and returns the task to its own worktree. That removes `owner`, `separate`, the transfer through `source` and the window of M4.
 - Replace the single implementation commit check with mutants.
 - Stop printing the full job and passing gate output.
 - Drop the claim that the commands enforce the evidence for a pass. They enforce its shape.

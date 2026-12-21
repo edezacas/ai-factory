@@ -22,6 +22,13 @@ None of these is work to do. Each waits for its condition, and when it is met it
 - **A hook that blocks writes from its shell**, the first time it leaves the tree changed, which its report shows. A deny rule is not a boundary.
 - **`passing` and `accepted` as separate states**, if its verdict has to be stored between sessions.
 
+## Hands-off
+
+- **Parallel tasks**, if a live measurement of the serial mode shows independent tasks waiting long enough to outweigh a second gate per task and a dependency install per worktree. It was built and removed on 2026-12-21 without ever running on a real client. Bring it back with one model, where each task works in its own worktree, the job worktree stays clean, integration uses `cherry-pick --no-commit` plus the checked commit, and a failure resets the job worktree and returns the task to its own. As in pstack's feature playbook, keep coupled work with one owner and run in parallel only tasks with independent outputs.
+- **A verification recipe per project**, if live runs show the verifier improvising how to start or drive the app, or returning `cannot verify` for lack of a way in. pstack's `create-verification-skill` writes one with launch, a health check, driving the real surface, evidence and cleanup. Here it would be a file the verifier reads or writes in the project, never a skill that names another.
+- **An explicit model per role**, if a live cost measurement shows implementers on the session's model costing more than the quality they add. pstack sets a model and effort for each role, and `delegate` already runs its implementer on Sonnet.
+- **A verifier that records its own verdict**, if a live run shows the coordinator editing, filtering or retrying verdicts until one passes. pstack separates the one who wants green from the one who signs. Running `job.mjs verdict` from the verifier would keep the coordinator out of the channel.
+
 ## Skills and records
 
 - **`write-why` adding one line to `AGENTS.md` that points to the records folder**, if agents miss a recorded decision twice, in a real project or in an eval like `write-why` case 8. A script or hook only if the line fails too.
