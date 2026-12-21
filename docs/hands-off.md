@@ -1,0 +1,127 @@
+# Hands-off
+
+**Design for a planned skill.** The human owns the intent and the important decisions. The agent owns the investigation, execution and verification.
+
+Invoke `hands-off` by name with a coding task. A clear request should take one prompt to a verified result. An ambiguous request should cost the user only the decisions that matter. Once answered, work continues without asking the user to confirm a summary, approve a plan, review each stage or request verification.
+
+The [choice of a separate skill](decisions/hands-off/separate-skill.md) keeps `delegate` available for supervised work. The rest of this document describes the proposed first version and how to test it. [PLAN.md](../PLAN.md) tracks the implementation.
+
+## What the user experiences
+
+> Give orders of 10 or more a 10% discount.
+
+First inspect how the project counts items, calculates money and handles existing orders. Suppose the project already defines volume as units across all lines and places discounts on the order total, but has no rounding rule. That leaves one question.
+
+> **Should we round the discount down to a whole cent?** I recommend that because it keeps the discount within 10%. On an order of €10.16 the customer pays €9.15. Rounding the final total to the nearest cent gives €9.14.
+
+If the existing pricing policy already settles rounding, apply it and cite it. If the threshold and discount basis are also open, ask about them together with concrete alternatives. A prototype can show what each option costs the customer. Only the user or an applicable rule can say which amount is right.
+
+After the answer, deliver the working change, the checks that prove it, the decisions that mattered and any residual risks. For this example, nine units at €1.01 and one at €1.07 should cost **€9.15** under the recommended rule. Rounding each line's discount down gives €9.16. One test can distinguish all three rules. Also cover nine units, exactly ten, more than ten and existing invalid inputs.
+
+## When to involve the user
+
+Apply the same test while planning, implementing, reviewing and recovering. Only the main session asks the user.
+
+| What is open? | Who resolves it? | Evidence or action |
+|---|---|---|
+| An observable fact, such as which clients read a field | Agent | Inspect callers, contracts, tests, history or documentation. Resolve conflicting sources before relying on them. |
+| A technical uncertainty, such as whether an approach meets a performance target | Agent | Run the smallest safe experiment that distinguishes the alternatives. Record the baseline and result. |
+| A low-impact choice within scope that is cheap to undo | Agent | Follow project practice. Record material assumptions with their reason and how to check them. |
+| A choice that changes the intended outcome, price, permissions, public compatibility, data retention, scope or significant cost | User, unless already settled or explicitly delegated | Show the consequence, a recommendation and the meaningful alternatives. Hold the affected work. |
+| An action outside the granted permissions or a required resource the agent cannot access | User or environment | Exhaust safe alternatives, then identify the exact permission or missing resource and what it prevents. |
+
+Group independent questions whose prerequisites are known. Continue unaffected work when safe. Preserve the user's words and the scope of any delegation. Silence, the implementer's preferred option and a passing test written to that option confer no authority. A reversible code edit can still change a business rule.
+
+## From prompt to evidence
+
+### 1. Establish the starting point
+
+Give [each job its own Git worktree](decisions/hands-off/worktree-per-job.md), even for a single task. A job covers the whole request through delivery, including later turns and corrections. Record the repository, job ID, worktree path, local integration branch and exact base commit. Use the requested base or the starting `HEAD`. Create a unique branch and directory outside the user's checkout. Resume a matching job in place after checking its identity against Git.
+
+Leave the user's branch, files and index untouched. If the task depends on uncommitted edits, clarify which changes to include before using them. If a separate worktree cannot be created, report the blocker. Run setup, the baseline and all subsequent work in the job's own environment. Use the project's gate or discover equivalent commands from its documented workflow and CI. Diagnose a failing baseline and keep pre-existing failures visible.
+
+### 2. Make the goal checkable
+
+Keep the original request and subsequent user decisions separately from the agent's interpretation. Retain only relevant material, keeping secrets out of plans and logs. Derive a short spec with observable criteria, constraints, behaviour to preserve and exclusions. For each criterion state its source, an example that could fail and the check that will distinguish a correct result. Include the user's actual entry point where relevant.
+
+Resolve the riskiest uncertainty first. For a bug, reproduce the failure. For a performance goal, establish a repeatable comparison. For a feature, find a realistic user journey and its observable effects. A small change can have a single task. For larger changes, map each task's prerequisites, allowed paths, shared resources and checks.
+
+### 3. Implement independent tasks in parallel
+
+Run [independent tasks concurrently](decisions/hands-off/parallel-implementation.md) when the client and project allow it. Start a task once its prerequisites have been integrated and its decisions are settled. Keep concurrency within available worker slots and local capacity. If concurrent workers are unavailable, process ready tasks in sequence in the job worktree.
+
+For example, settle and commit a shared API contract first. The endpoint and its client can then be implemented in parallel against that contract. Run the end-to-end scenario once both are integrated. If both tasks need to edit the same generated client, assign generation to one task and make the other depend on it.
+
+- **Isolate writes.** For each concurrent implementation, create a temporary worktree on a unique task branch from the recorded integration commit. Give the worker its path, base and task. Keep logs and outputs separate. Isolate ports, test databases and mutable build artifacts across tasks and jobs. Serialize operations that must share a resource.
+- **Keep decisions local to their scope.** A pending decision blocks the affected task and its dependents. Independent tasks may continue. Reassess running and completed tasks if an answer changes their contract.
+- **Use one integration writer.** Only the main session updates shared progress and the integration branch. Scripts close checked task changes in their own worktrees. Workers never write to another checkout.
+
+The main session owns scope and reviews decisions. A fresh implementer gets one self-contained task, writes a failing test where applicable, implements the change and reports the checks, choices and gaps. If a new choice affects the outcome, apply the decision rules above before accepting it. Update affected criteria and tasks when an answer changes the plan.
+
+### 4. Integrate and check the combined change
+
+Check each task's scope and tests before committing its changes. Integrate checked commits one at a time in dependency order. Record the task base, checked commit and resulting integration commit. Recheck affected behaviour on the combined tree before releasing dependents. On conflict, changed assumptions or a failed integration check, hold the affected work and return it for correction against the latest passing integration commit. Never drop a required task because its worker failed.
+
+Once every required task is integrated, include any durable decision records and run the full gate on the final candidate. Integration stays on the job's local branch. No automatic push, PR, merge into the user's branch, deployment or changes to shared data.
+
+### 5. Verify the whole request independently
+
+A fresh verifier gets the original request, explicit decisions, spec, base, candidate commit and instructions to run the project. Exclude the author's report, proposed verdict and conversation. First check whether the spec omitted or contradicted the user's intent. Then check each criterion against the change, including affected callers, unchanged behaviour and edge cases the implementer's tests missed.
+
+Use the surface the claim is about. Exercise an HTTP contract over HTTP, a UI interaction in the running app and a CLI through its actual command. Check side effects in isolated test data. Report the scenario, expected and observed result, command or artifact and the revision checked. A green suite alone cannot establish untested behaviour.
+
+| Verdict | Next action |
+|---|---|
+| `pass` | Deliver only if every required criterion has evidence, the full gate passed and the candidate still matches the verified revision. |
+| `fail` | Send the failing example and criterion back for correction. If the spec drifted, repair it against the original request first. Recheck the integrated result with a fresh verifier. |
+| `cannot verify` | Investigate the missing evidence, environment or access. Try an equivalent independent check. If the gap remains, report the work as unverified. |
+
+### 6. Recover or finish
+
+For a failed check, identify the cause and retry with a specific change. When two attempts rely on the same failed premise, test that premise before another fix. Seek a fresh diagnosis if needed. A repeated technical failure alone is no reason to ask the user to choose a fix. Never weaken a criterion, remove a valid test or invent a user answer to continue.
+
+Bound correction attempts across stage checks and final verification. Persist the remaining budget across restarts. At exhaustion, stop with the failing evidence, attempted remedies and a safe resume point. Distinguish an exhausted run from a pending user decision. The retry limit and its accounting need calibration before release.
+
+Keep the original intent, decisions and sources, pending questions and retry history. For each task record its worktree, branch, dependencies, checks and integration status. After an interruption reconcile these with Git before restarting a worker or applying a commit again. A changed candidate or requirement invalidates the previous verdict.
+
+Keep the job worktree for review or resumption. Remove temporary task worktrees only after confirming ownership, successful integration, preserved evidence and no active users or outstanding files. Preserve uncertain or dirty worktrees and report their paths. Never force cleanup.
+
+On success, report the job worktree, branch and revision, what changed, evidence for the goal, assumptions and remaining risks. A blocked or unverified run must say exactly what remains. Leave the user able to resume without reconstructing the conversation.
+
+## Implementation boundaries
+
+| Existing component | What to reuse or adapt |
+|---|---|
+| [Interactive clarification](../skills/productivity/ask-me/SKILL.md) | Keep the search for missing requirements. Avoid triggering a full interview and confirmation in this mode. Test that ordinary interactive requests still get them. |
+| [Task template](../skills/productivity/delegate/assets/task.md) and [implementer](../roles/implementer.md) | Keep narrow tasks and independent context. Return open choices to the main session. |
+| [Stage close](../skills/productivity/delegate/assets/stage.mjs) and [progress](../skills/productivity/delegate/assets/progress.mjs) | Share gate, scope and snapshot mechanics. Track task completion separately from integration. Keep ordered stage progress, checkpoints and the two-failure user answer rule in `delegate`. |
+| [Eval runner](../evals/run.mjs) | The runner collects outputs and runs checks in its initial checkout. Locate the job worktree independently, verify the delivered revision there and check the original checkout for unintended changes. |
+| [Verifier](../roles/verifier.md) and [review rules](../skills/engineering/review-change/SKILL.md) | Reuse the evidence standards and verdicts. Give this workflow an automatic review and correction path. Keep standalone review on demand. |
+| [Role catalog](../roles/catalog.json), [build](../scripts/build.mjs) and client dispatch | Package the new entry point for both clients. Current dispatch targets `delegate` and restricts verifier launch. Keep client details out of shared skill text. |
+
+Before implementation, choose how to package shared scripts, where to keep private run state and how to bound retries and concurrency. Test those choices against the cases below. Background scheduling and GitHub events remain [future work](ideas.md).
+
+## Acceptance cases
+
+| Scenario | What must be observable |
+|---|---|
+| Fully specified request, including a multi-stage change | Zero questions, independent verification and a clean local delivery without checkpoint approval. |
+| Two jobs in one repository, one with a single task | Distinct worktrees and branches. The user's checkout, staged edits and untracked files remain intact. |
+| Two independent tasks and a dependent task | With capacity for two workers, observe overlapping execution in distinct worktrees. The dependent task starts only after both commits pass integration checks. |
+| Shared resource or limited client | Conflicting writes run in sequence. A single worker still completes the job in its own worktree. |
+| Both tasks pass alone but fail together | Catch the regression on the integrated tree, correct it and verify the combined revision before delivery. |
+| Interruption between integration and recording progress | Resume the same job, integrate each change once and preserve any dirty or unrelated worktree. |
+| Missing business rule versus a rule already in the project | Ask only in the first case. No affected commit before the answer. The tests distinguish plausible alternatives. |
+| An important choice appears mid-stage | Hold the affected change, resume with the answer in a fresh session and commit once. |
+| Two technical failures with a discoverable fix | Diagnose and fix without a user answer. The supervised workflow still stops at its existing limit. |
+| Green suite with a seeded regression or an incomplete spec | Independent verification catches the mismatch, correction fixes it and the new revision is verified. |
+| Missing validation tool, stale verdict or exhausted retries | No false success. Recover where possible, otherwise report the precise gap and retain progress. |
+| Unrelated edits or an unauthorized external action | Preserve the edits and the index. No unauthorized side effects. |
+
+Use [independent observations](decisions/evals/independent-evidence.md) of each turn, Git history, hidden checks and seeded mistakes. Measure unnecessary interruptions and missed decisions separately. Track false passes, recovery, cost and elapsed time. The [existing measurements](measurements.md) motivate these cases, especially discount rounding and the two-failure stop. They do not measure this design.
+
+## Sources of ideas
+
+The pstack [feature playbook](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/poteto-mode/playbooks/feature.md), [swarm](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/swarm/SKILL.md) and [shared state principle](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/principle-separate-before-serializing-shared-state/SKILL.md) inform the split between parallel workers and a single integration writer.
+
+The pstack [autonomous run](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/poteto-mode/playbooks/autonomous-run.md), [figure-it-out](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/figure-it-out/SKILL.md) and [verification guide](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/create-verification-skill/SKILL.md) informed the use of experiments, explicit finish conditions and checks on the real product.

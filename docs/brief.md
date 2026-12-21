@@ -11,16 +11,18 @@ What is being built. Each decision and its reason is a record in `docs/decisions
 5. A document with what matters and the code does not show.
 6. All of it under good practice: clean code, only necessary comments, maintainable and readable code, architecture fitted to the context, no over-engineering.
 
-## Two modes
+## Ways to work
 
 - **Hands-on (phase 1)** is for a limited AI quota. The developer works with the agent in one session and there is no orchestrator. The agent discovers each skill by its description: `ask-me` when something is undecided, `code-design` and `tdd` when writing code, and `write-why` when the work is finished and verified, while the agent that did it still has the context.
 - **Orchestrated (phase 2)** is an ordered way to do any task with agents, large or small, for a quota that can pay for it. The developer invokes `delegate` by name. The session plans, delegates each stage to a subagent, reviews and stops at checkpoints, and the phase 1 skills work inside the subagents.
+- **[Hands-off](hands-off.md) (planned)** takes a prompt through investigation, implementation and verification. The developer sets the goal and makes the important decisions. Each job runs in its own Git worktree. The agent can implement independent tasks in parallel and verifies the combined result.
 
 ## Phases and stop criteria
 
 1. Hands-on: the skills, each discovered on its own, in a single session. Built.
 2. Orchestrated: `delegate`, the implementer, the scripts, the verifier and `tune`. Built.
-3. Only if unattended execution or real parallelism is needed: a minimal TypeScript orchestrator, a state machine and files. The unattended case in mind is in `docs/ideas.md`. Later, if data justifies it, a structured ledger with context slices per role, a stable prefix for prompt caching and a model per phase.
+   The next step in this phase is to exercise [hands-off](hands-off.md) in an active client session.
+3. If work must start or continue outside a client session, or coordination exceeds the client's capabilities, explore a minimal TypeScript orchestrator, a state machine and files. The GitHub trigger is in [ideas.md](ideas.md). Later, if data justifies it, a structured ledger with context slices per role, a stable prefix for prompt caching and a model per phase.
 
 ## References (use as ideas, do not copy)
 
