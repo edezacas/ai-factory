@@ -1,10 +1,10 @@
 # Hands-off
 
-**Experimental.** The packages have offline coverage. Live validation is pending. The human owns the intent and the important decisions. The agent owns the investigation, execution and verification.
+**Experimental.** The packages have offline coverage. An [independent review](hands-off/REVIEW.md) found defects to fix before live validation. The human owns the intent and the important decisions. The agent owns the investigation, execution and verification.
 
 Invoke `hands-off` by name with a coding task. A clear request should take one prompt to a verified result. An ambiguous request should cost the user only the decisions that matter. Once answered, work continues without asking the user to confirm a summary, approve a plan, review each stage or request verification.
 
-The [choice of a separate skill](decisions/hands-off/separate-skill.md) keeps `delegate` available for supervised work. This document describes the target behaviour. See the [implementation spec](hands-off/SPEC.md), [remaining work](../PLAN.md) and [session handoff](../PROGRESS.md).
+The [choice of a separate skill](decisions/hands-off/separate-skill.md) keeps `delegate` available for supervised work. This document describes the target behaviour. See the [implementation spec](hands-off/SPEC.md), [review](hands-off/REVIEW.md), [remaining work](../PLAN.md) and [session handoff](../PROGRESS.md).
 
 ## What the user experiences
 
@@ -97,7 +97,7 @@ Both clients start fresh general-purpose agents. The [build](../scripts/build.mj
 | [Implementer](../skills/productivity/hands-off/references/implementer.md) | [Test-driven development](../skills/engineering/tdd/SKILL.md) and [code design](../skills/engineering/code-design/SKILL.md) | Work within the assigned files and return test results and open decisions to the coordinator. |
 | [Verifier](../skills/productivity/hands-off/references/verifier.md) | [Evidence, impact and verdict criteria](../skills/engineering/review-change/SKILL.md#evidence) | Check the integrated candidate against the original request and return JSON with evidence for each criterion. |
 
-The coordinator decides what requires a user answer. The [job commands](../skills/productivity/hands-off/references/commands.md) enforce worktree identity, task scope, commit checks and the evidence required for a passing verdict.
+The coordinator decides what requires a user answer. The [job commands](../skills/productivity/hands-off/references/commands.md) enforce worktree identity, task scope, commit checks and the shape of a passing verdict. They cannot tell whether a fresh verifier produced it, so its independence rests on the instructions.
 
 ## Implementation boundaries
 

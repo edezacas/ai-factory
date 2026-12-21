@@ -15,6 +15,7 @@ codex plugin add ai-factory@edezacas                     # before --client codex
 | `delegate/decisions` | 25, 26, 27 | Open and settled decisions, and a whole work from the request to the delivery |
 | `delegate/resume` | 28 | A held stage resumed in a new session |
 | `delegate/limit` | 29 | The stop after two failed rounds |
+| `hands-off/pricing` | 1, 2 | A settled and an open rounding rule, delivered from a separate worktree |
 
 ## Before running or changing a case
 
@@ -133,7 +134,7 @@ node evals/run.mjs --suite hands-off/pricing --client claude --dry-run
 
 The calibration tries three pricing formulas and scripts a worker and verifier for each case. The previews schedule three runs per case and client without invoking an agent. For live runs check the installed package, choose an explicit permission mode for Claude and provide access to sibling worktrees. Each worker needs its own dependencies. Inspect the transcript and agent activity for unnecessary interruptions and independent review. The suite runs without a judge by default.
 
-The runner expects one clean sibling checkout on `hands-off/<job>` or `hands-off-jobs/<job>` in the fixture repository. It records `delivery.json`, reconstructs the exact commit from `history.pack` in a disposable repository, checks ancestry against the committed setup and copies fresh fixture dependencies. It collects outputs before running hidden checks there. An invalid delivery fails the run and skips the judge. Task worktrees and the starting checkout cannot substitute for the delivered commit.
+The runner expects one clean sibling checkout on `hands-off/<job>` or `hands-off-jobs/<job>` in the fixture repository. It records `delivery.json`, reconstructs the exact commit from `history.pack` in a disposable repository, checks ancestry against the committed setup and copies fresh fixture dependencies. It collects outputs before running hidden checks there. An invalid delivery fails the run and skips the judge. Task worktrees and the starting checkout cannot substitute for the delivered commit. The delivery does not read the job state yet, so a run that never used the skill or its verifier can pass, and process results are missing from the run line and the benchmark ([review](../docs/hands-off/REVIEW.md) H6). Read `process.json` for every run until that is fixed.
 
 ## Calibrate the delegate decision suite
 

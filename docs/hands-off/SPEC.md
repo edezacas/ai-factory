@@ -1,6 +1,6 @@
 # Hands-off implementation spec
 
-The [behaviour and acceptance cases](../hands-off.md) define success. This spec maps them to the code, the state that must survive a restart and the evidence to collect. See [PLAN.md](../../PLAN.md) for the next increments and [PROGRESS.md](../../PROGRESS.md) to resume development.
+The [behaviour and acceptance cases](../hands-off.md) define success. This spec maps them to the code, the state that must survive a restart and the evidence to collect. See [PLAN.md](../../PLAN.md) for the next increments and [PROGRESS.md](../../PROGRESS.md) to resume development. The [review](REVIEW.md) lists where the implementation does not yet meet this spec.
 
 ## What survives a change of client
 
@@ -56,7 +56,7 @@ Use the [eval conventions](../../evals/README.md) and real disposable Git reposi
 | Default | What to observe |
 |---|---|
 | Resume in the same local repository | Confirm both clients can access the common Git directory and sibling worktrees. Cross-clone transfer is outside the current contract. |
-| Continue safe, independent work after diagnosing an existing failure | Keep the failed baseline visible. All required checks must pass before verified delivery. Watch for unrelated failures consuming the retry allowance. |
+| Continue safe, independent work after diagnosing an existing failure | Not met yet, since every close reruns the failing step and is charged (review H1). Keep the failed baseline visible. All required checks must pass before verified delivery. Watch for unrelated failures consuming the retry allowance. |
 | At most two workers, with an explicit serial option | Record actual overlap, resource contention, setup cost and client limits. |
 | Three failed closes or failed reviews across the job | Count failed combined checks and failed final gates. Holds, an unavailable check and client restarts never reset the budget. A patch conflict before checking needs reconciliation and consumes no check attempt. |
 

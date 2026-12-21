@@ -1,15 +1,17 @@
 # Hands-off development handoff
 
-**Offline implementation complete. Live validation deferred by the user.** Work on branch `hands-off` from `master` at `f4b8615`. H1 began in `3279838`. Use `git status -sb` and `git log -3 --oneline` for the latest checkpoint. No merge, push or release is part of this work.
+**Offline implementation reviewed on 2026-12-21. Fixes pending before live validation.** Work on branch `hands-off` from `master` at `f4b8615`. H1 began in `3279838`. Use `git status -sb` and `git log -3 --oneline` for the latest checkpoint. No merge, push or release is part of this work.
 
 ## Resume here
 
-1. Read `AGENTS.md`, [the workflow](docs/hands-off.md), [implementation spec](docs/hands-off/SPEC.md) and [remaining work](PLAN.md). Read the [eval guide](evals/README.md) before touching or running evaluations.
+1. Read `AGENTS.md`, [the workflow](docs/hands-off.md), [implementation spec](docs/hands-off/SPEC.md), [the review](docs/hands-off/REVIEW.md) and [remaining work](PLAN.md). Read the [eval guide](evals/README.md) before touching or running evaluations.
 2. Keep `delegate` unchanged, including scripts, roles, dispatch, generated packages and checkpoint policy. Each workflow must work when installed alone. The [build](scripts/build.mjs) embeds the [shared engineering rules](docs/decisions/hands-off/shared-engineering-rules.md) in both clients' `hands-off` role files. The [standalone exporter](scripts/standalone.mjs) bundles companion instructions for `delegate` at export time. See the [installation examples](README.md#install-one-workflow-from-a-checkout).
-3. The next step is H10 live validation when authorized. The user explicitly requested offline testing only. Do not spend live quota on resumption without new instructions. Before live runs, ensure the client uses the package from this branch. An older installation can share the same plugin version.
+3. The next step is H11 in [PLAN.md](PLAN.md). An independent review found a false verification, several dead ends and a live eval that could pass by construction, none of which the offline tests caught. H10 live validation waits for H11 to H17 and for the user's authorization. Do not spend live quota on resumption without new instructions. Before live runs, ensure the client uses the package from this branch. An older installation can share the same plugin version.
 4. Keep this file current for a change of client. It tracks development of the skill. Jobs created by the installed skill have separate private records in the project's common Git directory.
 
 ## Implemented and exercised offline
+
+This table records what the offline tests exercise. The [review](docs/hands-off/REVIEW.md) lists where these mechanisms still fail.
 
 | ID | Evidence and locations |
 |---|---|
@@ -33,11 +35,11 @@ node evals/run.mjs --suite hands-off/pricing --client claude --dry-run
 git diff --exit-code master -- skills/productivity/delegate packages/codex/skills/delegate packages/claude-code/skills/delegate roles packages/codex/agents packages/claude-code/agents
 ```
 
-With the shared engineering rules, the full suite passed 228 tests with zero skips. All three calibration tests passed. The build and supervised tree comparison passed. Rebuild with `node scripts/build.mjs` after editing package inputs.
+With the shared engineering rules, the full suite passed 228 tests with zero skips. All three calibration tests passed. The review of 2026-12-21 repeated both results and the build check. The build and supervised tree comparison passed. Rebuild with `node scripts/build.mjs` after editing package inputs.
 
 ## Defaults and limits to revisit
 
 - Resume assumes one local clone and a shared PID namespace. A hard interruption can leave an inactive temporary index directory under the private job directory. Cleanup preserves task worktrees containing ignored files, including installed dependencies.
-- The coordinator can continue independent work after diagnosing an existing failure. Verified delivery requires all checks to pass. Baseline commands remain required even if a task edits the project harness.
-- The initial limits are two workers or serial execution and three failed closes or failed reviews across the job. Measure the effect of these limits before release.
+- The coordinator is meant to continue independent work after diagnosing an existing failure, but every close then fails and is charged, so the job exhausts (review H1). Verified delivery requires all checks to pass. Baseline commands remain required even if a task edits the project harness.
+- The initial limits are two workers or serial execution and three failed closes or failed reviews across the job. Today the budget is also charged for hooks, missing dependencies and other failures that are not defects (review H4). Measure the effect of these limits before release, serial first.
 - The first live batch would be 12 runs. Inspect transcripts and activity for unnecessary questions, missed decisions, actual isolation and independent review. The default suite uses executable checks only. Further acceptance cases and the measurement criteria are in [PLAN.md](PLAN.md).
