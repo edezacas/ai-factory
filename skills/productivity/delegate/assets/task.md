@@ -37,7 +37,7 @@
 
 ## Files
 
-- `<path>`: <what changes>. Each new behaviour has its test file; no test is optional.
+- `<full path from the project root>`: <what changes>. One file per line. Each new behaviour has its test file; no test is optional.
 
 ## Commands
 

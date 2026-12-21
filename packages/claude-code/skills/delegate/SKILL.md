@@ -5,7 +5,7 @@ name: delegate
 description: Use only when invoked by name with a coding task of any size. Plan the work, delegate one stage at a time, run scripted checks and stop at agreed checkpoints. Do not use it to answer a question.
 metadata:
   author: edezacas
-  version: "0.20.5"
+  version: "0.20.6"
 ---
 
 - Speak the user's language throughout, even after reading English files or reports.
@@ -34,7 +34,7 @@ In one shell call, branch from `HEAD` to `delegate/<work>`, fill the templates i
 
 - Keep stages small. A small change gets one stage and a final checkpoint. Split shared schema or public API changes into expand, migrate and contract.
 - Each task is the implementer's entire context. Respect the template limits and copy applicable project rules verbatim.
-- List every permitted path in backticks under `## Files`, including tests.
+- Under `## Files`, list every permitted file on its own line, tests included, with its full path from the project root in backticks.
 - Under `## Commands`, include focused TDD tests, existing tests for affected code and fast checks. Reserve full suites and slow steps such as production builds for the gate.
 
 ## 3. Build one stage at a time

@@ -458,6 +458,14 @@ test('free text including answers, reasons and the commit subject is literal on 
   assert.equal(failures(p).at(-1).reason, 'Fix `units`');
 });
 
+test('each review line in the notes is logged, in order, once the stage is committed', () => {
+  const p = work();
+  ok(p.run(['docs/plans/shop/01.md', '--notes'],
+    'commit: Read units\nreview main: the table overflowed\nreview user: use a fieldset\n'));
+  assert.deepEqual(failures(p).filter(l => l.script === 'review').map(l => [l.by, l.reason]),
+    [['main', 'the table overflowed'], ['user', 'use a fieldset']]);
+});
+
 test('trailers such as authorship go at the end of the commit message, not into the progress', () => {
   const p = work();
   ok(p.run(['docs/plans/shop/01.md', '--notes'], `commit: Read units

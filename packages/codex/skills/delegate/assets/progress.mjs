@@ -35,7 +35,7 @@ export function findStage(stages, task) {
 }
 
 export function readNotes(text) {
-  const notes = { decisions: [], behaviours: [], untested: [], trailers: [] };
+  const notes = { decisions: [], behaviours: [], untested: [], reviews: [], trailers: [] };
   for (const line of text.split('\n').map(l => l.trim()).filter(Boolean)) {
     // A hyphenated key is a Git trailer, such as Co-Authored-By. No note has one.
     if (/^[A-Za-z]+(-[A-Za-z]+)+: \S/.test(line)) {
@@ -47,7 +47,7 @@ export function readNotes(text) {
     else if (kind === 'behaviour' && ['user', 'main'].includes(who)) notes.behaviours.push(`${what} (accepted by ${who})`);
     else if (kind === 'untested' && !who) notes.untested.push(`- ${what}`);
     else if (['commit', 'answer'].includes(kind) && !who && !notes[kind]) notes[kind] = what;
-    else if (kind === 'review' && ['user', 'main'].includes(who) && !notes.review) notes.review = { by: who, reason: what };
+    else if (kind === 'review' && ['user', 'main'].includes(who)) notes.reviews.push({ by: who, reason: what });
     else throw new Error(`cannot read the note "${line}"`);
   }
   return notes;

@@ -55,10 +55,10 @@ try {
 }
 // Keep existing callers working. The advertised form keeps free text out of shell arguments.
 const message = subject ?? notes.commit;
-const { by, reason } = notes.review ?? { by: sender, reason: sentBack };
+const reviews = sender === undefined ? notes.reviews : [{ by: sender, reason: sentBack }];
 const answer = options.answer ?? notes.answer;
-if ((!options.hold && !message?.trim()) || (subject && notes.commit) || (sender && notes.review)
-  || (by !== undefined && (!['main', 'user'].includes(by) || !reason?.trim()))
+if ((!options.hold && !message?.trim()) || (subject && notes.commit) || (sender && notes.reviews.length)
+  || reviews.some(({ by, reason }) => !['main', 'user'].includes(by) || !reason?.trim())
   || (options.answer !== undefined && notes.answer) || (answer !== undefined && !answer.trim())) stop(USAGE);
 
 // One name per task, so that the rounds of a stage are counted together however it was passed.
@@ -205,7 +205,7 @@ try {
     throw new Error(`check ${progressFile} before continuing`);
   git('restore', '--worktree', '--', progressFile);
   log({ script: 'stage', result: 'pass', close });
-  if (by) log({ script: 'review', by, reason: reason.trim() });
+  for (const { by, reason } of reviews) log({ script: 'review', by, reason: reason.trim() });
 } catch (e) {
   console.error(`stage: WARNING, already committed. Do not retry. ${e.message}`);
 }
