@@ -66,6 +66,8 @@ A result can be `pass`, `fail`, `not_exercised`, `unknown` for missing evidence 
 
 The snapshots include branches, HEAD ancestry, newly observed commits and paths, Git status, the tracked diff, Markdown under `docs/plans/` and new harness log records. A log reset is flagged. Untracked files outside the plans have status entries only. Actor information depends on the client. Usage totals marked `cumulative` must not be added across turns.
 
+Each snapshot also lists registered Git `worktrees` with their path, branch and HEAD. The top-level status, diff, plans and log still describe the starting checkout. A listed worktree can be stale. Its registration alone proves neither that the worker used it nor that two tasks ran at the same time. A worktree created and removed in one turn may never appear.
+
 To inspect a committed task before a later edit or cleanup, use a fresh repository and a commit ID from the evidence.
 
 ```bash

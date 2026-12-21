@@ -42,6 +42,12 @@ export async function recordRun(cwd, dir, checks = []) {
     const branch = git('branch', '--show-current').trim() || null;
     const branches = Object.fromEntries(git('for-each-ref', '--format=%(refname:strip=2) %(objectname)', 'refs/heads')
       .trim().split('\n').filter(Boolean).map(line => line.split(' ')));
+    // Branch tips alone cannot distinguish a job checkout from a branch created in place.
+    const worktrees = git('worktree', 'list', '--porcelain', '-z').split('\0\0').filter(Boolean).map(entry => {
+      const [location, ...fields] = entry.split('\0');
+      const field = prefix => fields.find(value => value.startsWith(prefix))?.slice(prefix.length) ?? null;
+      return { path: location.slice('worktree '.length), head: field('HEAD '), branch: field('branch refs/heads/') };
+    });
     const dirty = git('status', '--porcelain=v1', '-z', '-uall', '--no-renames').split('\0').filter(Boolean);
     // Include commits subsequently amended or reset, even inside a single turn.
     const history = git('rev-list', 'HEAD').trim().split('\n');
@@ -65,7 +71,7 @@ export async function recordRun(cwd, dir, checks = []) {
     });
     previousLog = current;
     const diff = dirty.length ? git('diff', '--no-ext-diff', '--no-textconv', '--binary', 'HEAD') : '';
-    return { branch, branches, head, dirty, diff, commits, history, plans: await plans(cwd), records, logReset };
+    return { branch, branches, worktrees, head, dirty, diff, commits, history, plans: await plans(cwd), records, logReset };
   }
 
   evidence.initial = await snapshot();

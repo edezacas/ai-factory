@@ -1,10 +1,10 @@
 # Hands-off
 
-**Design for a planned skill.** The human owns the intent and the important decisions. The agent owns the investigation, execution and verification.
+**In development.** The human owns the intent and the important decisions. The agent owns the investigation, execution and verification.
 
 Invoke `hands-off` by name with a coding task. A clear request should take one prompt to a verified result. An ambiguous request should cost the user only the decisions that matter. Once answered, work continues without asking the user to confirm a summary, approve a plan, review each stage or request verification.
 
-The [choice of a separate skill](decisions/hands-off/separate-skill.md) keeps `delegate` available for supervised work. The rest of this document describes the proposed first version and how to test it. [PLAN.md](../PLAN.md) tracks the implementation.
+The [choice of a separate skill](decisions/hands-off/separate-skill.md) keeps `delegate` available for supervised work. This document describes the target behaviour. See the [implementation spec](hands-off/SPEC.md), [remaining work](../PLAN.md) and [session handoff](../PROGRESS.md).
 
 ## What the user experiences
 
@@ -99,7 +99,7 @@ On success, report the job worktree, branch and revision, what changed, evidence
 | [Verifier](../roles/verifier.md) and [review rules](../skills/engineering/review-change/SKILL.md) | Reuse the evidence standards and verdicts. Give this workflow an automatic review and correction path. Keep standalone review on demand. |
 | [Role catalog](../roles/catalog.json), [build](../scripts/build.mjs) and client dispatch | Package the new entry point for both clients. Current dispatch targets `delegate` and restricts verifier launch. Keep client details out of shared skill text. |
 
-Before implementation, choose how to package shared scripts, where to keep private run state and how to bound retries and concurrency. Test those choices against the cases below. Background scheduling and GitHub events remain [future work](ideas.md).
+The [implementation spec](hands-off/SPEC.md) separates proposed defaults from settled requirements. Background scheduling and GitHub events remain [future work](ideas.md).
 
 ## Acceptance cases
 
