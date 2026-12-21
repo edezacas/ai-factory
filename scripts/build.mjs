@@ -28,6 +28,19 @@ function skillBody(name) {
   return { name, body: text.slice(end + 5).trimStart() };
 }
 
+function handsOffGuidance({ name, body }) {
+  if (name !== 'review-change') return '# ' + name + '\n\n' + body.trimEnd();
+
+  // The coordinator owns dispatch and consumes JSON. Only the review criteria are shared.
+  const lines = body.split('\n');
+  const [start, callers, verdict, report] = ['Evidence', 'Past the diff', 'Verdict', 'Report']
+    .map(title => lines.indexOf('## ' + title));
+  if (start < 0 || callers <= start || verdict <= callers || report <= verdict) {
+    throw new Error('Cannot separate review-change criteria from the user report');
+  }
+  return '# Review criteria\n\n' + lines.slice(start, report).join('\n').trimEnd();
+}
+
 function files(dir, prefix = '') {
   return readdirSync(join(dir, prefix), { withFileTypes: true }).flatMap(entry => {
     const path = join(prefix, entry.name);
@@ -61,8 +74,14 @@ async function build(client, check) {
     write('skills/delegate/references/dispatch.md', adapter.renderDispatch?.(dispatch) ?? dispatch);
     for (const [name, meta] of Object.entries(json(join(root, 'roles/catalog.json')))) {
       const body = readFileSync(join(root, 'roles', name + '.md'), 'utf8');
-      const agent = adapter.renderAgent({ name, description: meta.description, body, skills: meta.skills.map(skillBody) });
+      const required = meta.skills.map(skillBody);
+      const agent = adapter.renderAgent({ name, description: meta.description, body, skills: required });
       write(agent.path, agent.text);
+      if (name === 'implementer' || name === 'verifier') {
+        const path = 'skills/hands-off/references/' + name + '.md';
+        const instructions = readFileSync(join(output, path), 'utf8');
+        write(path, [...required.map(handsOffGuidance), instructions].join('\n\n'));
+      }
     }
     const manifest = { ...json(join(source, 'plugin.json')), version, skills: './skills/' };
     write(adapter.manifestPath, JSON.stringify(manifest, null, 2) + '\n');

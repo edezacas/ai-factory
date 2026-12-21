@@ -5,7 +5,7 @@
 ## Resume here
 
 1. Read `AGENTS.md`, [the workflow](docs/hands-off.md), [implementation spec](docs/hands-off/SPEC.md) and [remaining work](PLAN.md). Read the [eval guide](evals/README.md) before touching or running evaluations.
-2. Keep `delegate` unchanged, including scripts, roles, dispatch, generated packages and checkpoint policy. Each workflow must work when installed alone. The [standalone exporter](scripts/standalone.mjs) bundles companion instructions only in the separate export. See the [installation examples](README.md#install-one-workflow-from-a-checkout).
+2. Keep `delegate` unchanged, including scripts, roles, dispatch, generated packages and checkpoint policy. Each workflow must work when installed alone. The [build](scripts/build.mjs) embeds the [shared engineering rules](docs/decisions/hands-off/shared-engineering-rules.md) in both clients' `hands-off` role files. The [standalone exporter](scripts/standalone.mjs) bundles companion instructions for `delegate` at export time. See the [installation examples](README.md#install-one-workflow-from-a-checkout).
 3. The next step is H10 live validation when authorized. The user explicitly requested offline testing only. Do not spend live quota on resumption without new instructions. Before live runs, ensure the client uses the package from this branch. An older installation can share the same plugin version.
 4. Keep this file current for a change of client. It tracks development of the skill. Jobs created by the installed skill have separate private records in the project's common Git directory.
 
@@ -14,7 +14,7 @@
 | ID | Evidence and locations |
 |---|---|
 | H1–H3 | [Evidence](evals/evidence.mjs) and [replay](evals/replay.mjs) check decision timing and original checkout digests. [Delivery](evals/delivery.mjs) reconstructs the job commit for hidden tests. Invalid candidates fail. Concurrent fixtures clean up after a setup failure. |
-| H4 | Both clients package local assets. Standalone exports work after removal of the source copy. Supervised source and generated trees match master. |
+| H4 | Both clients package local assets. Standalone exports work after removal of the source copy. [Build tests](evals/build.test.mjs) exercise propagation of testing, design and review changes while keeping the user report out of the autonomous verifier. Supervised source and generated trees match master. |
 | H5–H6 | [Instructions](skills/productivity/hands-off/SKILL.md), [commands](skills/productivity/hands-off/references/commands.md), explicit invocation and client dispatch are in place. The installed scripts resume a held task across clients in the same local clone. Both pricing cases pass with scripted worker and review inputs. |
 | H7–H8 | Real Git fixtures cover concurrent workers, dependencies, resource conflicts, serial fallback, revised scope, pinned checks, combined regressions, patch conflicts and recovery after Git advances. Recovery preserves divergent index and working contents. |
 | H9 | The review packet excludes implementation reports. Tests reject stale or incomplete verdicts and exercise corrections, unavailable evidence and a persistent failure budget. Actual independent judgement requires live validation. |
@@ -30,10 +30,10 @@ npm test
 node --test skills/productivity/hands-off/evals/calibrate.mjs
 node evals/run.mjs --suite hands-off/pricing --dry-run
 node evals/run.mjs --suite hands-off/pricing --client claude --dry-run
-git diff --exit-code master -- skills/productivity/delegate packages/codex/skills/delegate packages/claude-code/skills/delegate roles scripts/build.mjs
+git diff --exit-code master -- skills/productivity/delegate packages/codex/skills/delegate packages/claude-code/skills/delegate roles packages/codex/agents packages/claude-code/agents
 ```
 
-On 2026-12-21 the full suite passed 226 tests with zero skips. All three calibration tests passed. The build, skill metadata and supervised tree comparison passed. Rebuild with `node scripts/build.mjs` after editing package inputs.
+With the shared engineering rules, the full suite passed 228 tests with zero skips. All three calibration tests passed. The build and supervised tree comparison passed. Rebuild with `node scripts/build.mjs` after editing package inputs.
 
 ## Defaults and limits to revisit
 

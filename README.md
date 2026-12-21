@@ -88,7 +88,7 @@ node scripts/standalone.mjs codex hands-off ~/.agents/skills/hands-off
 node scripts/standalone.mjs claude-code delegate ~/.claude/skills/delegate
 ```
 
-Each export includes its own scripts, templates and instructions. For `delegate`, the exporter bundles the companion guidance and roles in the exported folder. The normal plugin keeps its registered agents. Use the exporter when installing that workflow alone.
+Each export includes its own scripts, templates and instructions. The build embeds the engineering rules in the `hands-off` role files. For `delegate`, the exporter bundles the companion guidance and roles in the exported folder. Rebuild and export again to pick up changes to the shared rules.
 
 ## 📦 What you get
 
@@ -116,6 +116,8 @@ Most skills activate from what you ask. Invoke `delegate`, `hands-off` and `tune
 |---|---|---|---|
 | 🔨 | [**implementer**](roles/implementer.md) | `delegate`, once per stage | Builds one stage from its task file using `tdd` and `code-design`, touching only the files the task lists |
 | 🔍 | [**verifier**](roles/verifier.md) | You, when you ask for a verification, or `delegate` | Checks a finished change against its criteria from empty context, tries the cases no test covers, reads who depends on what changed, and changes nothing. Carries `review-change` and runs on your session's model |
+
+`hands-off` starts fresh general-purpose agents with [their own role files](docs/hands-off.md#shared-engineering-rules). Each implementer receives `tdd` and `code-design`. The verifier applies the review criteria from `review-change` automatically and returns JSON so the coordinator can request corrections.
 
 ## 🧭 Three ways to work
 
@@ -248,7 +250,7 @@ Results land in `evals/workspace/iteration-N/`. The suites, the runner's options
 
 - **One skill, one problem.** If it needs an "and" to explain, it's two skills.
 - **Short.** The goal and the constraints, not steps a good model already knows.
-- **Discovered, not summoned.** A skill's description should get it used at the right moment, without anyone asking. `delegate` and `tune` are the exceptions, because you choose when to work that way and when to read the log. `review-change` opens only when you ask for a review.
+- **Activation.** Most skills activate from the request. Invoke `delegate`, `hands-off` and `tune` by name. The standalone `review-change` skill opens only when you ask for a review.
 - **Measured, or removed.** A piece stays only if the numbers show it helps, or if its work cannot be measured here and that is said.
 
 ## 📚 Go deeper

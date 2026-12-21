@@ -88,9 +88,18 @@ Keep the job worktree for review or resumption. Remove temporary task worktrees 
 
 On success, report the job worktree, branch and revision, what changed, evidence for the goal, assumptions and remaining risks. A blocked or unverified run must say exactly what remains. Leave the user able to resume without reconstructing the conversation.
 
-## Implementation boundaries
+## Shared engineering rules
 
-The [skill](../skills/productivity/hands-off/SKILL.md) owns its [commands](../skills/productivity/hands-off/references/commands.md), [implementation instructions](../skills/productivity/hands-off/references/implementer.md) and [verification instructions](../skills/productivity/hands-off/references/verifier.md). Both clients start fresh generic agents. The coordinator decides what requires a user answer. Scripts enforce worktree identity, task scope, commit checks and the evidence required for a passing verdict.
+Both clients start fresh general-purpose agents. The [build](../scripts/build.mjs) reads the same [role catalog](../roles/catalog.json) as `delegate` and embeds the [shared engineering rules](decisions/hands-off/shared-engineering-rules.md) in the role files.
+
+| Role | Shared guidance | Responsibility in `hands-off` |
+|---|---|---|
+| [Implementer](../skills/productivity/hands-off/references/implementer.md) | [Test-driven development](../skills/engineering/tdd/SKILL.md) and [code design](../skills/engineering/code-design/SKILL.md) | Work within the assigned files and return test results and open decisions to the coordinator. |
+| [Verifier](../skills/productivity/hands-off/references/verifier.md) | [Evidence, impact and verdict criteria](../skills/engineering/review-change/SKILL.md#evidence) | Check the integrated candidate against the original request and return JSON with evidence for each criterion. |
+
+The coordinator decides what requires a user answer. The [job commands](../skills/productivity/hands-off/references/commands.md) enforce worktree identity, task scope, commit checks and the evidence required for a passing verdict.
+
+## Implementation boundaries
 
 [Each workflow can be installed alone](decisions/hands-off/standalone.md). The supervised workflow retains its scripts, registered roles, checkpoints and failure policy. Use the [standalone exporter](../README.md#install-one-workflow-from-a-checkout) to bundle its companion instructions when installing it separately.
 

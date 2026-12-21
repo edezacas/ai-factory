@@ -3,7 +3,7 @@ name: hands-off
 description: Use only when invoked by name to take a coding task through implementation, independent verification and correction. Skip for questions, review alone or work needing routine approval checkpoints.
 metadata:
   author: edezacas
-  version: "0.1.2"
+  version: "0.1.3"
 ---
 
 Own the result from the user's request to a verified local branch. Speak the user's language. Only the coordinator asks the user questions. Keep going through planning, checks, review and corrections without approval checkpoints. Never push, publish, merge into the user's branch, deploy or change shared data.
@@ -29,7 +29,7 @@ For an open decision, `hold` each affected task before committing a choice. Cont
 
 ## Implement and integrate
 
-Use `dispatch` and [start a fresh subagent](references/dispatch.md) per newly running task. Give it only the absolute paths of [implementer.md](references/implementer.md) and its task `file`. Tell it to read the former first.
+Use `dispatch` and [start a fresh subagent](references/dispatch.md) per newly running task. Give it only the absolute paths of [implementer.md](references/implementer.md) and its task `file`. Tell it to read the full role file first and apply its testing and design rules.
 
 When project evidence changes the technical plan, stop the affected worker and use `revise` to update its brief or allowed files before resuming it. Use a hold for consequential decisions.
 
@@ -41,7 +41,7 @@ On repeated failures, test the premise behind the attempted fixes. Seek a fresh 
 
 ## Verify and deliver
 
-Before review include any durable decisions the code cannot explain, following the project's conventions. Run `review` on the integrated candidate. Give a fresh generic subagent only the [verifier instructions](references/verifier.md), the review packet and relevant setup and check commands. Exclude implementation reports, opinions and session history. Forward its JSON through `verdict` unchanged.
+Before review include any durable decisions the code cannot explain, following the project's conventions. Run `review` on the integrated candidate. Give a fresh generic subagent only the absolute path of the [verifier instructions](references/verifier.md), the review packet and relevant setup and check commands. Tell it to apply the full review criteria in that file and return only the specified JSON. Exclude implementation reports, opinions and session history. Forward its JSON through `verdict` unchanged.
 
 - On `fail`, reproduce the finding. Repair a mistaken spec against the original request. Use `correct` to append the necessary tasks, implement them and review again with a fresh verifier.
 - On `cannot verify`, diagnose the missing check. Retry review when evidence becomes available. Otherwise report an unverified result and the exact gap.
