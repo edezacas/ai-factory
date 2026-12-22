@@ -5,7 +5,7 @@ name: hands-off
 description: Use only when invoked by name to take a coding task through implementation, independent verification and correction. Skip for questions, review alone or work needing routine approval checkpoints.
 metadata:
   author: edezacas
-  version: "0.11.1"
+  version: "0.11.2"
 ---
 
 Own the result from the user's request to a verified local branch, without approval checkpoints.

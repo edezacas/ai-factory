@@ -335,15 +335,16 @@ test('the verifier can check its own verdict without recording it', t => {
   const { run, root } = candidate(t);
   const packet = run('review');
   const saved = join(root, 'original/.git/hands-off/shop/job.json');
-  const check = (verdict, cwd = packet.path) => {
+  // The verifier may stand outside the repository when it runs the command.
+  const check = verdict => {
     const before = readFileSync(saved, 'utf8');
     if (verdict) writeFileSync(packet.verdict, JSON.stringify(verdict));
-    const { status, stdout, stderr } = spawnSync('sh', ['-c', packet.check], { cwd, encoding: 'utf8' });
+    const { status, stdout, stderr } = spawnSync('sh', ['-c', packet.check], { cwd: root, encoding: 'utf8' });
     assert.equal(readFileSync(saved, 'utf8'), before);
     return { status, output: stdout + stderr };
   };
-  const refuse = (verdict, message, cwd) => {
-    const { status, output } = check(verdict, cwd);
+  const refuse = (verdict, message) => {
+    const { status, output } = check(verdict);
     assert.equal(status, 1, output);
     assert.match(output, message);
   };
@@ -359,7 +360,7 @@ test('the verifier can check its own verdict without recording it', t => {
   assert.deepEqual(check(result), { status: 0, output: '{"verdict":"pass","valid":true}\n' });
   assert.equal(check({ ...result, verdict: 'fail', checks: [] }).status, 0);
   assert.equal(run('verdict', result).status, 'verified');
-  refuse(result, /no pending review/i, join(root, 'original'));
+  run('check', undefined, /no pending review/i);
 });
 
 test('a pass needs every criterion covered and accepts extra passing checks', t => {

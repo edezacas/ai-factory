@@ -238,7 +238,7 @@ function run(repo, dir) {
     // The verifier opens the file itself, so nobody retypes the packet.
     const packet = join(dir, 'review.json');
     writeFileSync(packet, JSON.stringify({ ...result, scratch: scratch(), gate: read(harness).gate,
-      check: `node "${import.meta.filename}" check ${id}` }, null, 2) + '\n', { mode: 0o600 });
+      check: `cd "${result.path}" && node "${import.meta.filename}" check ${id}` }, null, 2) + '\n', { mode: 0o600 });
     save();
     return { packet };
   } else if (action === 'correct') {
