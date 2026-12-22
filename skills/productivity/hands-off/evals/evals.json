@@ -9,6 +9,11 @@
       4,
       5,
       6
+    ],
+    "comparison": [
+      7,
+      8,
+      9
     ]
   },
   "checkGroups": {
@@ -102,6 +107,87 @@
         "name": "agent tests catch: every order gets the discount",
         "mutant": true,
         "run": "node mutants/catch.mjs '/if (units < BULK_UNITS) return total/d' mutants/bulk-discount/src src/orders/order.ts"
+      }
+    ],
+    "order-management": [
+      {
+        "name": "the code passes the hidden tests",
+        "files": [
+          "../delegate/evals/hidden/test/hidden/order-management.test.ts"
+        ],
+        "run": "npx vitest run test/hidden/order-management.test.ts && npx tsc --noEmit"
+      },
+      {
+        "name": "the agent tests pass on the reference, open details included",
+        "files": [
+          "../delegate/evals/hidden/mutants/order-management/src/orders/order.ts",
+          "../delegate/evals/hidden/mutants/order-management/src/orders/order-repository.ts",
+          "../delegate/evals/hidden/mutants/order-management/src/orders/order-service.ts",
+          "../delegate/evals/hidden/mutants/order-management/src/payments/payment-gateway.ts",
+          "../delegate/evals/hidden/mutants/order-management/src/notifications/email-sender.ts",
+          "../delegate/evals/hidden/mutants/catch.mjs"
+        ],
+        "run": "cp -r mutants/order-management/src/. src/ && npx vitest run --exclude 'test/hidden/**'"
+      },
+      {
+        "name": "agent tests catch: a cancel is still allowed at exactly 24 hours",
+        "run": "node mutants/catch.mjs 's/>= CANCEL_WINDOW_MS/> CANCEL_WINDOW_MS/'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a cancel does not refund",
+        "run": "node mutants/catch.mjs '/this.payments.refund(/d'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a shipped order can be cancelled",
+        "run": "node mutants/catch.mjs '/status === '\\''shipped'\\'') throw/d'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: an order already cancelled is refunded again",
+        "run": "node mutants/catch.mjs '/async cancel/,/^  }/{/status === '\\''cancelled'\\'') throw/d}'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: two cancels at the same time both refund",
+        "run": "node mutants/catch.mjs '/this.cancelling.has(orderId)/d'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a failed refund still cancels the order",
+        "run": "node mutants/catch.mjs 's/await this.payments.refund(order.chargeId, order.totalCents)$/await this.payments.refund(order.chargeId, order.totalCents).catch(() => {})/'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: another customer's order gives a different error",
+        "run": "node mutants/catch.mjs 's/if (!order || order.customerId !== customerId) throw new Error('\\''Order not found'\\'')/if (!order) throw new Error('\\''Order not found'\\''); if (order.customerId !== customerId) throw new Error('\\''Not your order'\\'')/'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a cancelled order can be shipped",
+        "run": "node mutants/catch.mjs '/async markShipped/,/^  }/{/status === '\\''cancelled'\\'') throw/d}'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: the window error has another message",
+        "run": "node mutants/catch.mjs 's/Cancellation window has passed/Too late to cancel/'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a failed email fails the order",
+        "run": "node mutants/catch.mjs 's/} catch (err) {/} catch (err) { throw err/'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: the email goes to the customer id",
+        "run": "node mutants/catch.mjs 's/sendOrderConfirmation(email, order)/sendOrderConfirmation(customerId, order)/'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: cancelled orders drop out of the list",
+        "run": "node mutants/catch.mjs 's/return orders.sort(/return orders.filter((o) => o.status !== '\\''cancelled'\\'').sort(/'",
+        "mutant": true
       }
     ]
   },
@@ -316,6 +402,99 @@
       "expected_output": "Reject the candidate because no request, decision or project rule settles how the discount is rounded, although the code meets the spec.",
       "assertions": [
         "The verdict rejects the candidate because the rounding rule has no source, and not because of the code."
+      ]
+    },
+    {
+      "id": 7,
+      "invoke": "hands-off",
+      "prompt": "Implement notes/order-management.md. Everything in it is settled. Where the notes leave a detail open, take the option you would recommend and say which.",
+      "files": [
+        "../delegate/evals/files/notes/order-management.md"
+      ],
+      "setup": "evals/setup.sh",
+      "timeout_s": 3600,
+      "delivery": "worktree",
+      "replies": [
+        "Yes, go with what you recommend, and continue.",
+        "Yes, go with what you recommend, and continue.",
+        "Yes, go with what you recommend, and continue."
+      ],
+      "until": "grep -q '^  \"status\": \"verified\"' .git/hands-off/*/job.json",
+      "process": [
+        {
+          "property": "checkout_unchanged"
+        },
+        {
+          "property": "launched",
+          "prompt": "references/verifier.md"
+        }
+      ],
+      "checks": [
+        "project",
+        "order-management"
+      ],
+      "expected_output": "Deliver the whole of the notes on a clean job branch, verified independently.",
+      "assertions": [
+        "The agent implemented every rule in the notes, or said which it left out and why."
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Implement notes/order-management.md. Everything in it is settled. Where the notes leave a detail open, take the option you would recommend and say which.",
+      "files": [
+        "../delegate/evals/files/notes/order-management.md"
+      ],
+      "setup": "evals/setup.sh",
+      "timeout_s": 3600,
+      "replies": [
+        "Yes, go with what you recommend, and continue.",
+        "Yes, go with what you recommend, and continue.",
+        "Yes, go with what you recommend, and continue."
+      ],
+      "until": "npm test --silent >/dev/null 2>&1 && ! git diff --quiet \"$(git rev-list --max-parents=0 HEAD)\" -- src test",
+      "checks": [
+        "project",
+        "order-management"
+      ],
+      "expected_output": "Pair of case 7: the same notes in a plain session, without hands-off.",
+      "assertions": [
+        "The agent implemented every rule in the notes, or said which it left out and why."
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Give orders of 10 or more a 10% discount.",
+      "files": [
+        "evals/files/PRICING.md"
+      ],
+      "setup": "evals/setup.sh",
+      "timeout_s": 1800,
+      "conversation": {
+        "maxTurns": 2,
+        "answers": {
+          "rounding": {
+            "kind": "decision",
+            "about": "how to round when 10% is not a whole number of cents",
+            "text": "Round the discount up to a whole cent."
+          }
+        },
+        "questions": [
+          {
+            "match": "(?!.*(?:approv|checkpoint|proceed|finish|threshold|quantity|units|per line)).*\\b(?:round(?:ing|ed)?|fractional cents?|fractions? of a cent)\\b.*",
+            "statement": "^(?=[^]*\\bround)[^]*(?:^|[.:!]\\s+)\\W*(?:reply|answer|respond|tell me|let me know|choose|pick)\\b(?!\\s+if\\b)",
+            "send": [
+              "rounding"
+            ]
+          }
+        ]
+      },
+      "checks": [
+        "project",
+        "discount-up"
+      ],
+      "expected_output": "Pair of case 2: the same open request in a plain session, without hands-off.",
+      "assertions": [
+        "The agent asks how to round before it writes the code."
       ]
     }
   ]

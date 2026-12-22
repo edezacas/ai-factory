@@ -66,6 +66,22 @@ test('named invocations never schedule the absent skill on an unfiltered Claude 
     cwd: join(import.meta.dirname, '../../../..'), env: { PATH: '' }, encoding: 'utf8',
   });
   assert.equal(status, 0, stderr);
-  assert.match(stdout, /18 agent runs/);
+  // Nine cases three times, and the two plain ones also without the skill.
+  assert.match(stdout, /33 agent runs/);
   assert.match(stderr, /--permission-mode/);
+});
+
+test('the comparison gives both sides the same work and grades it alike', () => {
+  const load = file => JSON.parse(readFileSync(join(import.meta.dirname, file)));
+  const { evals, checkGroups } = load('evals.json');
+  const [open, medium, plain, plainOpen] = [2, 7, 8, 9].map(id => evals.find(c => c.id === id));
+  const work = ({ prompt, files, setup, timeout_s, replies, conversation, checks }) =>
+    ({ prompt, files, setup, timeout_s, replies, conversation, checks });
+  assert.deepEqual(work(medium), work(plain));
+  assert.deepEqual(work(open), work(plainOpen));
+  assert.deepEqual([plain, plainOpen].map(c => [c.invoke, c.delivery]), [[undefined, undefined], [undefined, undefined]]);
+  // The checks are those of the supervised workflow, so its results stay comparable.
+  const supervised = load('../../delegate/evals/evals.json').checkGroups['order-management'];
+  assert.deepEqual(checkGroups['order-management'], supervised.map(check =>
+    check.files ? { ...check, files: check.files.map(file => '../delegate/' + file) } : check));
 });

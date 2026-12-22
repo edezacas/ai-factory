@@ -232,3 +232,34 @@ test('case 4 resumes a held task with its edits in place', async t => {
   run('verdict', verdict(run('review'), 'pass', '914'));
   await delivered(c, work, { input: c.prompt, response: 'Done' });
 });
+
+test('order management checks accept the reference, reject broken code and miss every mistake without agent tests', async t => {
+  const c = all.find(c => c.id === 8);
+  const cwd = mkdtempSync(join(tmpdir(), 'orders-'));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  copy(app + '/.', cwd);
+  git(cwd, 'init', '-q');
+  git(cwd, 'add', '.');
+  git(cwd, '-c', 'user.name=eval', '-c', 'user.email=eval@example.invalid', 'commit', '-qm', 'fixture');
+  const until = () => spawnSync('bash', ['-c', c.until], { cwd }).status;
+  const hidden = c.checks.find(check => check.files?.some(file => file.endsWith('order-management.test.ts')));
+  assert.notEqual(until(), 0, 'nothing done yet');
+  assert.notEqual(probe(cwd, hidden).status, 0, 'the starting code lacks the work');
+  rmSync(join(cwd, 'test/hidden'), { recursive: true });
+  copy(join(root, '../../delegate/evals/hidden/mutants/order-management/src') + '/.', join(cwd, 'src'));
+  // The tests of the starting code no longer fit the new interface.
+  rmSync(join(cwd, 'test/orders'), { recursive: true });
+  write(cwd, 'test/smoke.test.ts', "import { expect, it } from 'vitest'\nit('runs', () => expect(1).toBe(1))\n");
+  assert.equal(until(), 0, 'uncommitted work counts');
+  git(cwd, 'add', 'src', 'test/smoke.test.ts');
+  git(cwd, 'add', '-u', 'test');
+  git(cwd, '-c', 'user.name=eval', '-c', 'user.email=eval@example.invalid', 'commit', '-qm', 'work');
+  assert.equal(until(), 0, 'committed work counts too');
+  const service = join(cwd, 'src/orders/order-service.ts');
+  const right = readFileSync(service, 'utf8');
+  writeFileSync(service, right.replace('>= CANCEL_WINDOW_MS', '> CANCEL_WINDOW_MS'));
+  assert.notEqual(probe(cwd, hidden).status, 0, 'a wrong limit is caught');
+  writeFileSync(service, right);
+  const failed = c.checks.filter(check => probe(cwd, check).status !== 0).map(check => check.name);
+  assert.deepEqual(failed, c.checks.filter(check => check.mutant).map(check => check.name));
+});
