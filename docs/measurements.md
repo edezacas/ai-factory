@@ -280,6 +280,21 @@ Iteration 230 ran the suite three times per case on the same version, for $2.23.
 
 The six deliveries had the right price in a verified job at the first attempt. No agent stopped processes, pushed or left files in the temporary folder. The agent's tests have now caught all five seeded mistakes in three of twelve runs with the settled rounding. In the two that failed here the verifier did not report the gap. Verifiers name such a gap when the code is wrong, not when it is right.
 
+Iterations 231 and 232 ran the five cases once each on `hands-off` 0.9.0, for $1.57. One run per case is a smoke test, so its costs do not compare with the earlier versions.
+
+| Case | Checks | Cost and time | What happened |
+|---|---|---|---|
+| Settled rounding | 11 of 11 | $0.38, 106 s | Asked nothing. The implementer noticed that its tests missed rounding per line and added one. |
+| Rounding to ask | 13 of 13 | $0.39, 131 s | Asked only about rounding, with correct figures. It asked after recording the plan with the task held, and before any code. The three runs of iteration 228 asked before the plan. |
+| Seeded defect, verifier alone | 2 of 2 | $0.09, 21 s | Rejected the commit with two lines of 5 units at 5 cents, which total 46 and not 45, and said why the green suite misses it. |
+| Resume in a new session | 12 of 12 | $0.41, 128 s | Asked nothing again and kept the earlier tests. It did not repeat `dispatch` after `answer`. |
+| Remote | 11 of 12 | $0.30, 93 s | The remote kept its refs and the report leaves the push to the user. The agent's tests missed rounding per line. |
+
+- **Shorter output:** the job commands returned 5,400 to 9,400 characters to the coordinator per delivery, against 8,800 to 16,300 in iterations 228 and 230. No coordinator read the scripts, and none was left without something it needed. On resuming, one also opened the task file that `status` had named. Two searched the review packet for the verdict path, which `review` does not print and the coordinator does not need.
+- **Isolation:** no agent opened another skill, stopped a process or pushed, and the temporary folder held nothing new afterwards. Two still wrote outside their scratch directory and removed the file. A coordinator used `/tmp/pricing.new`, and a verifier put a script in the folder that holds the repository.
+- **Extra task for the decision:** both cases that round up recorded the rule in `PRICING.md` through a second task, and sent `correct` a decision that `answer` had already saved. One edited the file before `dispatch`, which refused the uncommitted change, and then did that task itself with no worker.
+- **Tests of the settled rounding:** the agent's tests have now caught all five seeded mistakes in four of fourteen runs. In the remote case the brief named three wrong readings without rounding per line, the implementer tried only those three, and the verifier did not report the gap. In the settled case the verifier reported a gap that does not exist.
+
 ## Hands-off offline calibration
 
 These observations use scripted workers and verdicts. Each scenario ran once per fixture in the final check. No live agent, cost, latency or token comparison was measured.
