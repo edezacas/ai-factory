@@ -4,8 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { checkedCommit } from './checked.mjs';
-import { gate } from './gate.mjs';
+import { gate, quiet } from './gate.mjs';
 import { lock, recover } from './recovery.mjs';
+import { discard, review } from './review.mjs';
 
 const [action, id, arg] = process.argv.slice(2);
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trimEnd();
@@ -21,7 +22,18 @@ function known(object, ...keys) {
 const input = (...keys) => known(read(0), ...keys);
 const slug = s => typeof s === 'string' && /^[a-z0-9][a-z0-9-]{0,62}$/.test(s);
 const text = s => typeof s === 'string' && s.trim();
-const cleanTree = cwd => requireThat(!git(cwd, 'status', '--porcelain'), 'Reconcile uncommitted changes in ' + cwd);
+// A user may have configured Git to leave untracked files out of the status.
+const cleanTree = cwd => requireThat(!git(cwd, 'status', '--porcelain', '--untracked-files=normal'), 'Reconcile uncommitted changes in ' + cwd);
+
+// The verdict needs evidence for each line, so a line has to be one criterion.
+function criteria(spec) {
+  const lines = spec.split('\n').map(line => line.trim()).filter(Boolean);
+  const heading = lines.find(line => /^#+\s/.test(line));
+  requireThat(!heading, 'Each line of the spec is a criterion, remove the heading: ' + heading);
+  const repeated = lines.find((line, i) => lines.indexOf(line) !== i);
+  requireThat(!repeated, 'Repeated criterion: ' + repeated);
+  return spec;
+}
 
 function tasks(list, prior = []) {
   requireThat(Array.isArray(list) && list.length, 'Expected tasks');
@@ -51,7 +63,13 @@ function jobs(repo) {
     .map(entry => read(join(root, entry.name, 'job.json')));
 }
 
-async function run(repo, dir) {
+// The coordinator reads every answer, so a state change leaves the texts it just sent to `status`.
+function summary({ id, path, branch, base, head, status, revision, remaining, baseline, adopted, tasks }) {
+  return { id, path, branch, base, head, status, revision, remaining, baseline, adopted, tasks: tasks.map(
+    ({ id, state, file, question }) => ({ id, state, question, ...(state === 'running' && { file }) })) };
+}
+
+function run(repo, dir) {
   const file = join(dir, 'job.json');
   const harness = join(dir, 'harness.json');
   let job;
@@ -102,8 +120,7 @@ async function run(repo, dir) {
   }
   function setup(cwd) {
     if (!job.setup) return;
-    const result = spawnSync(job.setup, { cwd, shell: true, stdio: ['ignore', 2, 2] });
-    requireThat(result.status === 0, 'Setup failed: ' + job.setup);
+    requireThat(quiet(job.setup, cwd, dir) === 0, 'Setup failed: ' + job.setup);
   }
   if (action === 'start') {
     if (existsSync(file)) {
@@ -133,11 +150,30 @@ async function run(repo, dir) {
     clean();
     job.status = 'setup';
     save();
-    return job;
+    return summary(job);
   }
 
   job = read(file);
   requireThat(job.version === 1 && job.id === id && job.repo === repo, 'Unknown job identity or version');
+  if (action === 'abandon') {
+    const { path, branch } = job;
+    if (existsSync(path)) {
+      identity();
+      cleanTree(path);
+    }
+    discard(job);
+    // Without force Git also refuses to remove a folder with changes.
+    if (git(repo, 'worktree', 'list', '--porcelain').split('\n').includes('worktree ' + path)) git(repo, 'worktree', 'remove', path);
+    const own = 'refs/heads/' + branch;
+    const refs = (...args) => git(repo, 'for-each-ref', ...args).split('\n').filter(Boolean);
+    const [tip] = refs('--format=%(objectname)', own);
+    const kept = tip && refs('--format=%(refname)', '--contains', tip, 'refs/heads', 'refs/remotes', 'refs/tags').every(ref => ref === own);
+    if (tip && !kept) git(repo, 'branch', '-qD', branch);
+    dropScratch();
+    rmSync(path + '.verdict.json', { force: true });
+    rmSync(dir, { recursive: true });
+    return { id, status: 'abandoned', ...(kept && { kept: branch }) };
+  }
   requireThat(job.status !== 'starting', 'Interrupted while starting, repeat start');
   identity();
   function finish(task) {
@@ -189,16 +225,15 @@ async function run(repo, dir) {
     requireThat(job.baseline === 'pass', 'Planning needs a passing baseline');
     const { request, spec, ...rest } = input('request', 'spec', 'tasks', 'decisions');
     requireThat(text(request) && text(spec), 'Request and spec required');
-    Object.assign(job, { requests: [request], spec, tasks: tasks(rest.tasks), decisions: decisions(rest.decisions),
+    Object.assign(job, { requests: [request], spec: criteria(spec), tasks: tasks(rest.tasks), decisions: decisions(rest.decisions),
       status: 'active', revision: 1 });
   } else if (action === 'review' || action === 'verdict') {
-    const { review } = await import('./review.mjs');
     if (action === 'review' && arg) job.setup = arg;
     const result = review({ action, job, input: arg === 'coordinator' && action === 'verdict' ? read(0) : null, author: arg, clean, save, setup, gate: cwd => gate(harness, cwd) });
     if (action === 'verdict') {
       dropScratch();
       save();
-      return result;
+      return { ...summary(job), review: result };
     }
     // The verifier opens the file itself, so nobody retypes the packet.
     const packet = join(dir, 'review.json');
@@ -211,7 +246,7 @@ async function run(repo, dir) {
     const respecified = text(spec) && spec !== job.spec;
     requireThat(rest.tasks?.length || respecified || rest.decisions?.length, 'Expected tasks, a changed spec or decisions');
     if (rest.tasks?.length) job.tasks.push(...tasks(rest.tasks, job.tasks));
-    if (respecified) job.spec = spec;
+    if (respecified) job.spec = criteria(spec);
     if (text(request)) job.requests.push(request);
     job.decisions.push(...decisions(rest.decisions));
     job.revision++;
@@ -222,7 +257,8 @@ async function run(repo, dir) {
     const task = job.tasks.find(t => t.id === arg);
     if (action === 'dispatch') {
       const active = started();
-      requireThat(!active, `Finish task ${active?.id} first, it is ${active?.state}`);
+      requireThat(!active, active?.state === 'held' ? `Task ${active.id} waits for an answer`
+        : `Task ${active?.id} is already running, its worker needs ${active?.file}`);
       clean();
       const next = job.tasks.find(t => t.state === 'pending' && t.after.every(dep =>
         job.tasks.some(d => d.id === dep && d.state === 'integrated')));
@@ -245,7 +281,7 @@ async function run(repo, dir) {
       job.decisions.push({ task: arg, question: task.question, answer, source: 'user' });
       task.brief = brief;
       delete task.question;
-      if (text(spec)) job.spec = spec;
+      if (text(spec)) job.spec = criteria(spec);
       task.state = task.base ? 'running' : 'pending';
       job.revision++;
     } else if (action === 'close') {
@@ -271,20 +307,21 @@ async function run(repo, dir) {
     } else throw Error('Unknown action');
   }
   save();
-  return job;
+  return summary(job);
 }
 
 try {
   const repo = common('.');
   if (action === 'list') {
-    console.log(JSON.stringify(jobs(repo).map(({ id, path, branch, status }) => ({ id, path, branch, status }))));
+    console.log(JSON.stringify(jobs(repo).map(({ id, path, branch, status, tasks }) => ({ id, path, branch, status,
+      held: tasks.filter(t => t.state === 'held').map(t => t.id) }))));
     process.exit(0);
   }
   requireThat(slug(id), 'Expected action and lowercase job ID');
   const dir = join(repo, 'hands-off', id);
   if (action === 'start') mkdirSync(dir, { recursive: true, mode: 0o700 });
   const release = lock(dir);
-  try { console.log(JSON.stringify(await run(repo, dir))); }
+  try { console.log(JSON.stringify(run(repo, dir))); }
   finally { release(); }
 } catch (e) {
   console.error(e.message);

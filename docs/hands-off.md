@@ -84,7 +84,7 @@ Bound correction attempts across stage checks and final verification. Only defec
 
 Keep the original intent, decisions and sources, pending questions and retry history. For each task record its base, dependencies, checks and resulting commit. After an interruption reconcile these with Git before restarting a worker or applying a commit again. A changed candidate or requirement invalidates the previous verdict.
 
-Keep the job worktree for review or resumption. Never remove it by force.
+Keep the job worktree for review or resumption. When the user no longer needs a job, [remove its folder and state](decisions/hands-off/abandon-never-discards-work.md) without ever discarding uncommitted changes or commits that exist nowhere else.
 
 On success, report the job worktree, branch and revision, what changed, evidence for the goal, assumptions and remaining risks. A blocked or unverified run must say exactly what remains. Leave the user able to resume without reconstructing the conversation.
 

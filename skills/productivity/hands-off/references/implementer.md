@@ -1,6 +1,6 @@
 # Implement one task
 
-Read the supplied task file. Verify the working directory and base against Git. Only edit the listed files in that worktree. Inspect relevant project instructions and code. Preserve unrelated work. Stay out of the coordinator's private state and other checkouts. Keep backups and scratch files in the task's scratch directory, because other agents share the temporary folder. Stop only processes that you started, by their process ID and never by name.
+Read the supplied task file. Verify the working directory and base against Git. Only edit the listed files in that worktree. Inspect relevant project instructions and code. Preserve unrelated work. Stay out of the coordinator's private state and other checkouts. Open no other installed skill, because this file already holds the rules of your role and another skill may write files outside the task. Keep backups and scratch files in the task's scratch directory, because other agents share the temporary folder. Stop only processes that you started, by their process ID and never by name.
 
 For behaviour changes, list the plausible wrong readings of each rule and test an input that gives a different result under each one. If the brief's examples do not separate them, add one that does and derive its result from the rule.
 

@@ -1,19 +1,21 @@
 # Job commands
 
-Run `node "<skill-dir>/assets/job.mjs" <action> <job> [argument]` from the original repository root or any checkout of that repository. Use Git and Node 20.11 or later. Give each job and task a unique lowercase ID of 1–63 letters, digits or hyphens, starting with a letter or digit. Read stdout as JSON and check the exit code. Diagnostics and project command output go to stderr. On errors inspect `status` and Git before retrying.
+Run `node "<skill-dir>/assets/job.mjs" <action> <job> [argument]` from the original repository root or any checkout of that repository. Use Git and Node 20.11 or later. Give each job and task a unique lowercase ID of 1–63 letters, digits or hyphens, starting with a letter or digit. Read stdout as JSON and check the exit code. `status` returns the whole job. The commands that change it return only its position, budget and tasks, with the `file` of the running one. Diagnostics go to stderr. Of the project's own output you see only the end of a failure, with the path of the full log. On errors inspect `status` and Git before retrying.
 
 Supply JSON to commands that take input on stdin, using a quoted heredoc or equivalent. Keep secrets out of the input. The private state lives in the repository's common Git directory. Reopen it from the same local repository, even when switching clients.
 
 ## Discovery and preparation
 
-- `list` takes no job ID. It returns IDs, paths, branches and statuses. `status <job>` reconciles the recorded state with Git and returns the job. A pending question lives on the held task.
+- `list` takes no job ID. It returns IDs, paths, branches, statuses and the tasks `held` by a question. `status <job>` reconciles the recorded state with Git and returns the job. A pending question lives on the held task.
 - Someone else's commit on the job branch joins the job when no task is started. `adopted` lists its range, the revision advances, the verdict is dropped and the job needs another review. Before planning, it needs a passing baseline again. With a started task, or when the recorded commit is no longer in the branch, every command fails and prints how to return to that commit without losing the changes. That rewrites the branch, so ask the user first unless you know that one of your workers made the commit.
 - `start <job> [base]` creates a sibling worktree at the given revision or HEAD. Use the returned absolute `path` and branch throughout. From another job's worktree it begins at the project that job came from. Repeat it if it was interrupted. Never substitute the original checkout after a setup failure.
 - `baseline <job> [setup]` runs the setup command in the job worktree, then the project's harness.json checks. Quote the command as one argument, such as `"npm ci"`, and omit it to keep the last one. It must work twice in the same folder. When harness.json is absent, send a private equivalent derived from the accepted project workflow, for example `{"gate":[{"name":"tests","run":"npm test"}]}`. Inspect commands before using them. `plan` requires a passing baseline. Until then, repair the environment and repeat it. Without a harness.json, send a new gate to replace the private one, or nothing to run the last one again. If the starting commit is broken, a job started from a repaired commit needs a new ID.
 
+- `abandon <job>` removes the job worktree, the review copy and the private state, and works even if the folder is already gone. It refuses while the worktree has uncommitted changes. The branch goes only if its commits are also in another branch or a tag. Otherwise it stays and `kept` names it, so tell the user. Ignored files in the worktree are deleted with it. Never clear the way by discarding changes yourself. Ask the user what to do with them.
+
 ## Planning and decisions
 
-`plan <job>` takes the user's request verbatim, a string with one distinct observable criterion per line, the decisions already settled and an array of tasks. The `source` of a decision is `user`, with their words as the answer, or the path of a committed project file. A file also needs a `quote` with its exact words, and the command checks that they are there. Each file path is relative to the worktree root. Use one task for a small change. Commands reject unknown keys.
+`plan <job>` takes the user's request verbatim, a string with one distinct observable criterion per line and no headings, the decisions already settled and an array of tasks. The `source` of a decision is `user`, with their words as the answer, or the path of a committed project file. A file also needs a `quote` with its exact words, and the command checks that they are there. Each file path is relative to the worktree root. Use one task for a small change. Commands reject unknown keys.
 
 ```json
 {
@@ -35,7 +37,7 @@ Supply JSON to commands that take input on stdin, using a quoted heredoc or equi
 
 - `revise <job> <task>` takes `{"brief":"updated complete task","files":["src/orders.ts","test/orders.test.ts"]}` for a pending or running task. Omit files to retain them. It preserves prerequisites, decisions and correction budget.
 - `hold <job> <task>` takes `{"question":"..."}` while pending or running. Stop that worker first. Do this before waiting for a user decision, including one discovered while planning.
-- `answer <job> <task>` takes `{"answer":"verbatim user reply","brief":"updated complete task","spec":"updated complete criteria"}`. Omit spec if unchanged. For multiple affected tasks update each hold. A task held before it started returns to pending. A started one returns to running with its edits in place.
+- `answer <job> <task>` takes `{"answer":"verbatim user reply","brief":"updated complete task","spec":"updated complete criteria"}`. Omit spec if unchanged. For multiple affected tasks update each hold. A task held before it started returns to pending. A started one returns to running with its edits in place, so give its `file` to a worker without another `dispatch`.
 
 ## Work
 

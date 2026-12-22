@@ -3,7 +3,7 @@ name: hands-off
 description: Use only when invoked by name to take a coding task through implementation, independent verification and correction. Skip for questions, review alone or work needing routine approval checkpoints.
 metadata:
   author: edezacas
-  version: "0.8.4"
+  version: "0.9.0"
 ---
 
 Own the result from the user's request to a verified local branch. Speak the user's language. Only the coordinator asks the user questions. Keep going through planning, checks, review and corrections without approval checkpoints. Never push, publish, merge into the user's branch, deploy or change shared data.
@@ -29,7 +29,7 @@ For an open decision, `hold` each affected task before committing a choice. A qu
 
 ## Implement
 
-Use `dispatch` and [start a fresh subagent](references/dispatch.md) for the running task. Give it only the absolute paths of [implementer.md](references/implementer.md) and its task `file`. Tell it to read the full role file first and apply its testing and design rules.
+Use `dispatch` and [start a fresh subagent](references/dispatch.md) for the running task. An answered task that had already started is running again, so launch its worker without another `dispatch`. Give it only the absolute paths of [implementer.md](references/implementer.md) and its task `file`. Tell it to read the full role file first and apply its testing and design rules.
 
 When project evidence changes the technical plan, stop the affected worker and use `revise` to update its brief or allowed files before resuming it. Use a hold for consequential decisions.
 
@@ -45,6 +45,6 @@ Before review include any durable decisions the code cannot explain, following t
 
 - On `fail`, reproduce the finding. Repair a mistaken spec against the original request, with `correct` and the spec alone if the code is right. Otherwise use `correct` to append the necessary tasks, implement them and review again with a fresh verifier.
 - On `cannot verify`, diagnose the missing check. Retry review when evidence becomes available. After three on the same candidate, stop and tell the user exactly what is missing. Record their answer as a decision with `correct` before reviewing again.
-- Report success only when `status` confirms `verified` for the same clean candidate. Preserve the job worktree. The review copy is removed with each verdict.
+- Report success only when `status` confirms `verified` for the same clean candidate. Preserve the job worktree. The review copy is removed with each verdict. Use `abandon` only when the user asks to remove a job, after stopping its workers.
 
 Return the job ID, worktree path, branch and commit, what changed, proof against the user's goal, decisions, every earlier review that did not pass with its reason and remaining risks. For a blocked job give the next action needed to resume.

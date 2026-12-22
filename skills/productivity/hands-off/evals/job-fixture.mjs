@@ -27,6 +27,7 @@ export function fixture(t, gate = 'node -v', client = 'codex') {
     // The verifier leaves its verdict in the file named by the packet.
     if (cmd === 'verdict' && !args.length) writeFileSync(`${original}-hands-off-${id}.verdict.json`, JSON.stringify(input));
     const r = spawnSync(process.execPath, [script, cmd, ...(cmd === 'list' ? [] : [id]), ...args], { cwd, input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, TMPDIR: root } });
+    run.stderr = r.stderr;
     if (failure) {
       assert.notEqual(r.status, 0);
       assert.match(r.stderr, failure);

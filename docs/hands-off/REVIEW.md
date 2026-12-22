@@ -25,7 +25,7 @@ One problem still blocks trusting the workflow with autonomous work.
 | State and recovery | Mixed | Correct lock and exactly-once recovery after Git advances, both tested. No data loss found | Exhaustion is final |
 | Verification | Sound mechanics, unguaranteed independence | Verdict bound to head and revision, full gate at review, recheck in `status` | Nothing proves who wrote a verdict |
 | Tests and evals | Strong offline, unproven live | Real Git, SIGKILL recovery, delivery rebuilt from a pack, a hidden test that separates four rounding rules | About 2 of 12 acceptance cases have a live case |
-| User experience | Unmeasured, predictable friction | Simple build and export, resume by job ID | Worktrees that accumulate, context that grows with the full job JSON and gate output |
+| User experience | Unmeasured, predictable friction | Simple build and export, resume by job ID | Only the end of a run shows whether workers ignored their limits |
 
 ## Findings
 
@@ -35,27 +35,13 @@ Each finding is demonstrated (D), confirmed by reading the code (C) or a risk ar
 
 | # | Where | Problem and scenario | Evidence | Impact | Minimal fix | Cost |
 |---|---|---|---|---|---|---|
-| M6 | `job.mjs` | No command removes a job | D | Job folders and branches pile up next to the user's project | Add an `abandon` command that refuses to delete unsaved work | S–M |
 | M10 | `scripts/standalone.mjs:5,26` | A fixed client list and client-specific dispatch text inside the script | C | Breaks "adding a client touches only `clients/<client>/`" | Read clients from `clients/` and move the text to each client | S |
 | M11 | `scripts/standalone.mjs:22-29` | The exported `delegate` differs from the plugin. The Claude implementer loses `model: sonnet` and its limited tools, the Codex implementer loses `reasoning_effort: low` | D, comparing generated dispatch files | The measured `delegate` figures do not apply to the export, and the README implies equivalence | Render model and effort from `agents.json`, or document the difference | S |
 | M12 | `package.json:3` | The plugin version stays at 0.25.6, the same as `master`, while a skill is added | C | The Codex preflight and the plugin cache may not pick up hands-off | Bump to 0.26.0 when merging | S |
-| M15 | `references/dispatch.md` of both clients | With the plugin installed, generic Claude workers can open discovered skills such as one that records decisions before reporting, and a verifier could open the review skill | R | A record outside the task fails scope and is charged. A Markdown report breaks the JSON contract | Tell both roles to use no other installed skill, then observe it live | S |
-| M17 | `SKILL.md:38`, `job.mjs:260`, `gate.mjs:22` | Every command prints the full job, every gate's output reaches the coordinator, and every task runs the full gate | D, the job grew from 0.4 to 1.4 KB after two tasks. Now N+2 gates for N tasks, about 11 minutes for three tasks at 130 s, estimated | Growing context and latency, against the goal of a lean main session | A quiet gate that prints only a failure's tail, and a job summary in place of the full JSON | S |
 | M18 | `evals/evidence.mjs:75` | `checkout_unchanged` ignores ignored files and `.git/config` | D, deleting `.env`, rewriting `node_modules` and setting `core.hooksPath` all passed | An `npm install` in the original checkout goes undetected | Digest the top-level ignored entries and the config | S |
-
-### Low
-
-| # | Where | Problem | Fix | Cost |
-|---|---|---|---|---|
-| L1 | `review.mjs:4` | A heading in the spec counts as a criterion and duplicate lines collapse | Validate the spec at `plan` | S |
-| L4 | `list` | It shows `active` while a question waits | Show the waiting question | S |
-| L6 | `clients/*/skills/hands-off/references/dispatch.md` | No word on stopping, resuming or detecting a worker, which `SKILL.md` asks for | One line per client | S |
-| L7 | `recovery.mjs:15` | A reused PID in a stale lock gives no remedy | Name the remedy | S |
-| L9 | `evals/clients/claude.mjs:306` | A branch specific to hands-off | Generalize to `invoke` | S |
 
 ## What to simplify or remove
 
-- Stop printing the full job and passing gate output.
 - Drop the claim that the commands enforce the evidence for a pass. They enforce its shape.
 
 ## What to keep

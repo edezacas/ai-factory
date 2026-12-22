@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { withIndex } from './checked.mjs';
 
@@ -12,7 +12,7 @@ export function lock(dir) {
     if (!/^[1-9]\d*$/.test(owner)) throw Error('Invalid job lock');
     try {
       process.kill(Number(owner), 0);
-      throw Error('Job locked by process ' + owner);
+      throw Error(`Job locked by process ${owner}. If that is not a job command, remove ${target}`);
     } catch (error) {
       if (error.code !== 'ESRCH') throw error;
       rmdirSync(join(target, owner));
@@ -28,7 +28,8 @@ export function lock(dir) {
     rmdirSync(claim);
     throw error;
   }
-  return () => rmdirSync(join(target, pid));
+  // Abandoning a job removes the lock with it.
+  return () => rmSync(join(target, pid), { recursive: true, force: true });
 }
 
 // Returns whether HEAD is the commit that an interrupted close had prepared.

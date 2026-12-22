@@ -32,7 +32,7 @@ case " $* " in *" commit "*) touch "${root}/advanced"; exec sleep 20;; esac
       assert.ok(child.exitCode === null && Date.now() - start < 10000, 'close did not commit');
       await wait(20);
     }
-    run('status', undefined, /lock|busy/i);
+    run('status', undefined, /locked by process \d+.*remove .*\/lock/i);
   } finally {
     if (child.exitCode === null) process.kill(-child.pid, 'SIGKILL');
     await exited;
@@ -54,7 +54,8 @@ test('restart records an interrupted close exactly once without charging a retry
 
 test('the next task can start directly after an interrupted close', async t => {
   const { run, head } = await interruptClose(t);
-  const { tasks: [one, two] } = run('dispatch');
+  run('dispatch');
+  const { tasks: [one, two] } = run('status');
   assert.equal(one.integrated, head);
   assert.equal(two.state, 'running');
   assert.equal(two.base, head);

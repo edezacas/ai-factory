@@ -51,14 +51,17 @@ test('a revised task can include a discovered file and keeps its base and prereq
   const job = run('start');
   run('baseline');
   run('plan', plan(task('one'), task('two', ['one'])));
-  const [one] = run('dispatch').tasks;
+  run('dispatch');
+  const [one] = run('status').tasks;
   const brief = 'Add one and its regression test';
   run('revise one', { brief, files: ['../outside'] }, /file list/);
-  const update = run('revise one', { brief, files: ['one.txt', 'test.txt'] });
+  run('revise one', { brief, files: ['one.txt', 'test.txt'] });
+  const update = run('status');
   assert.equal(update.revision, 2);
   assert.equal(update.tasks[0].base, one.base);
   assert.match(readFileSync(one.file, 'utf8'), /regression test[^]*test.txt/);
-  const revised = run('revise two', { brief: 'Use the new contract' });
+  run('revise two', { brief: 'Use the new contract' });
+  const revised = run('status');
   assert.deepEqual(revised.tasks[1].after, ['one']);
   write(job.path, 'one.txt', 'one');
   write(job.path, 'test.txt', 'test');
@@ -131,7 +134,7 @@ test('tasks run one at a time in the job worktree and a dependent waits for its 
   run('plan', plan(task('three', ['one', 'two']), task('one'), task('two')));
   const states = state => state.tasks.map(t => t.state);
   assert.deepEqual(states(run('dispatch')), ['pending', 'running', 'pending']);
-  run('dispatch', undefined, /one/);
+  run('dispatch', undefined, /one is already running.*one\.task\.md/i);
   write(job.path, 'one.txt', 'one');
   run('close one');
   assert.deepEqual(states(run('dispatch')), ['pending', 'integrated', 'running']);
@@ -139,7 +142,7 @@ test('tasks run one at a time in the job worktree and a dependent waits for its 
   run('close two');
   const last = run('dispatch');
   assert.deepEqual(states(last), ['running', 'integrated', 'integrated']);
-  assert.equal(last.tasks[0].base, git(job.path, 'rev-parse', 'HEAD'));
+  assert.equal(run('status').tasks[0].base, git(job.path, 'rev-parse', 'HEAD'));
   for (const id of ['one', 'two']) assert.equal(git(job.path, 'show', 'HEAD:' + id + '.txt'), id);
   assert.equal(git(job.path, 'worktree', 'list').split('\n').length, 2);
 });
@@ -173,7 +176,7 @@ test('a question raised in a started task blocks other work until the answer and
   run('dispatch');
   write(job.path, 'a.txt', 'draft');
   run('hold a', { question: 'Use a?' });
-  run('dispatch', undefined, /\ba\b/);
+  run('dispatch', undefined, /task a.*waits for an answer/i);
   assert.deepEqual(run('status').tasks.map(t => t.state), ['held', 'pending']);
   assert.equal(run('answer a', { answer: 'yes', brief: 'Add a' }).tasks[0].state, 'running');
   assert.equal(readFileSync(join(job.path, 'a.txt'), 'utf8'), 'draft');
@@ -193,7 +196,8 @@ test('a fresh client can find two jobs without exposing either request or changi
   const second = run('start', undefined, null, original, undefined, 'other');
   const jobs = run('list', undefined, null, second.path);
   assert.deepEqual(jobs.map(j => j.id).sort(), ['other', 'shop']);
-  assert.ok(jobs.some(j => j.path === first.path && j.status === 'active'));
+  assert.deepEqual(jobs.map(j => [j.id, j.path, j.status, j.held]).sort(),
+    [['other', second.path, 'setup', []], ['shop', first.path, 'active', ['one']]]);
   assert.doesNotMatch(JSON.stringify(jobs), /Private question|Add files/);
   assert.notEqual(first.path, second.path);
   assert.equal(git(original, 'branch', '--show-current'), 'main');
@@ -327,6 +331,7 @@ test('a plan with invalid tasks, request, spec or decisions is rejected whole an
     [{ tasks: [{ ...one, brief: ' ' }] }, /invalid or duplicate/i],
     [{ tasks: [{ ...one, files: 'one.txt' }] }, /file list/i], [{ tasks: [{ ...one, files: [] }] }, /file list/i],
     [{ tasks: [{ ...one, after: 'zero' }] }, /invalid dependencies/i], [{ tasks: [{ ...one, after: [''] }] }, /invalid dependencies/i],
+    [{ spec: 'One\n\n# Rules\nTwo' }, /# Rules/], [{ spec: 'One\nTwo\n One ' }, /repeated.*One/i],
     [{ request: '' }, /request and spec/i], [{ spec: ' ' }, /request and spec/i],
     [{ decisions: decision }, /expected decisions/i], [{ decisions: [{ ...decision, answer: '' }] }, /needs a question/i],
   ]) run('plan', { ...plan(one), ...change }, message);
@@ -341,7 +346,8 @@ test('each command is refused outside its moment and leaves the job as it was', 
   run('review', undefined, /integrate all/i);
   run('correct', { spec: 'Other' }, /finish current/i);
   run('baseline');
-  const planned = run('plan', plan(task('one'), task('two', ['one'])));
+  run('plan', plan(task('one'), task('two', ['one'])));
+  const planned = run('status');
   run('plan', plan(task('other')), /plan exists/i);
   run('baseline', { gate: [{ run: 'true' }] }, /already established/i);
   run('answer one', { answer: 'Yes', brief: 'Write one' }, /held/i);
@@ -406,13 +412,13 @@ test('a job refuses a replaced worktree and a saved state that is not its own', 
   run('status', undefined, /identity/i);
   rmSync(job.path, { recursive: true });
   renameSync(moved, job.path);
-  run('status');
+  const state = run('status');
 
   const saved = join(original, '.git/hands-off');
   cpSync(join(saved, 'shop'), join(saved, 'copy'), { recursive: true });
   run('status', undefined, /unknown job/i, original, undefined, 'copy');
   for (const change of [{ version: 2 }, { repo: root }]) {
-    write(saved, 'shop/job.json', JSON.stringify({ ...job, ...change }));
+    write(saved, 'shop/job.json', JSON.stringify({ ...state, ...change }));
     run('status', undefined, /unknown job/i);
   }
 });
@@ -442,7 +448,8 @@ test('a commit made between tasks joins the job as a new revision', t => {
   assert.deepEqual([adopted.head, adopted.revision, adopted.status, adopted.base], [head, revision + 1, 'active', job.base]);
   assert.deepEqual(adopted.adopted, [{ from: job.base, to: head }]);
   assert.deepEqual(run('status'), adopted);
-  assert.equal(run('dispatch').tasks[0].base, head);
+  run('dispatch');
+  assert.equal(run('status').tasks[0].base, head);
 });
 
 test('a commit made before planning needs its own passing baseline', t => {
@@ -533,7 +540,8 @@ test('a job started from another job or its review copy begins at the project', 
   run('close one');
   const { path } = run('review');
   for (const [id, cwd] of [['next', job.path], ['after', path]]) {
-    const next = run('start', undefined, null, cwd, undefined, id);
+    run('start', undefined, null, cwd, undefined, id);
+    const next = run('status', undefined, null, cwd, undefined, id);
     assert.equal(next.base, job.base);
     assert.equal(next.original, original);
     assert.equal(next.path, original + '-hands-off-' + id);
@@ -544,4 +552,121 @@ test('a job started from another job or its review copy begins at the project', 
   git(original + '-mine', 'commit', '-qam', 'mine');
   const own = run('start', undefined, null, original + '-mine', undefined, 'own');
   assert.equal(own.base, git(original, 'rev-parse', 'mine'));
+});
+
+test('a corrected or answered spec has to be a list of distinct criteria too', t => {
+  const { run } = started(t);
+  run('hold one', { question: 'Why?' });
+  run('answer one', { answer: 'Because', brief: 'Write one', spec: 'Same\nSame' }, /repeated.*Same/i);
+  run('answer one', { answer: 'Because', brief: 'Write one' });
+  run('close one');
+  run('correct', { spec: '## Behaviour' }, /## Behaviour/);
+  assert.equal(run('status').revision, 2);
+});
+
+test('a state change prints what the next step needs, and status the whole job', t => {
+  const { run, job } = started(t);
+  const next = run('hold one', { question: 'Which text?' });
+  assert.deepEqual(next.tasks, [{ id: 'one', state: 'held', question: 'Which text?' }]);
+  const { tasks: [one], ...rest } = run('answer one', { answer: 'one', brief: 'Write the word one' });
+  assert.match(readFileSync(one.file, 'utf8'), /Write the word one/);
+  assert.deepEqual([one.id, one.state, rest.path, rest.remaining], ['one', 'running', job.path, 3]);
+  assert.doesNotMatch(JSON.stringify([one, rest]), /Add files|contains its name|the word one/);
+  const { requests, spec, decisions, tasks } = run('status');
+  assert.deepEqual([requests, spec, decisions[0].answer, tasks[0].brief],
+    [['Add files'], 'Each file contains its name', 'one', 'Write the word one']);
+});
+
+test('project output stays in a log, and a failure shows only its end', t => {
+  const { run, job } = started(t, 'seq -f "line %g" 1000; test ! -f one.txt || grep -q fixed one.txt');
+  run('close one', undefined, /FAIL at check/);
+  assert.match(run.stderr, /line 1000\n/);
+  assert.doesNotMatch(run.stderr, /line 900\n/);
+  const [log] = run.stderr.match(/\/\S.*\.log/);
+  assert.match(readFileSync(log, 'utf8'), /^line 1\n[^]*line 1000\n/);
+  write(job.path, 'one.txt', 'fixed');
+  run('close one');
+  assert.match(run.stderr, /gate: pass/);
+  assert.doesNotMatch(run.stderr, /line \d/);
+});
+
+test('a failed setup shows the end of its output too', t => {
+  const { run } = fixture(t);
+  run('start');
+  run(['baseline', 'seq -f "line %g" 1000; exit 1'], undefined, /line 1000\n[^]*setup failed/i);
+  assert.doesNotMatch(run.stderr, /line 900\n/);
+  run(['baseline', 'echo installed']);
+  assert.doesNotMatch(run.stderr, /^installed/m);
+});
+
+const gone = (p, id = 'shop') => {
+  assert.deepEqual(p.run('list').map(j => j.id).filter(other => other === id), []);
+  assert.ok(!existsSync(join(p.original, '.git/hands-off', id)));
+  assert.ok(!existsSync(p.original + '-hands-off-' + id));
+  assert.doesNotMatch(git(p.original, 'worktree', 'list'), new RegExp('hands-off-' + id));
+};
+
+test('abandoning a merged job removes its folders, state and branch, and nothing else', t => {
+  const p = started(t);
+  const { run, original, job } = p;
+  run('close one');
+  const { path, scratch } = run('review');
+  write(path, 'probe', 'left behind');
+  run('start', undefined, null, original, undefined, 'other');
+  git(original, 'merge', '-q', '--ff-only', job.branch);
+  write(original, 'note', 'mine');
+  // From inside the folder that goes away.
+  assert.deepEqual(run('abandon', undefined, null, job.path), { id: 'shop', status: 'abandoned' });
+  gone(p);
+  assert.ok(!existsSync(path) && !existsSync(scratch));
+  assert.equal(git(original, 'branch', '--list', job.branch), '');
+  assert.equal(readFileSync(join(original, 'note'), 'utf8'), 'mine');
+  assert.equal(run('status', undefined, null, original, undefined, 'other').status, 'setup');
+  assert.equal(run('start').base, git(original, 'rev-parse', 'HEAD'));
+});
+
+test('abandoning a job keeps a branch whose commits are nowhere else', t => {
+  const p = started(t);
+  p.run('close one');
+  const head = git(p.job.path, 'rev-parse', 'HEAD');
+  assert.deepEqual(p.run('abandon'), { id: 'shop', status: 'abandoned', kept: p.job.branch });
+  gone(p);
+  assert.equal(git(p.original, 'rev-parse', p.job.branch), head);
+});
+
+test('abandoning refuses while the worktree holds uncommitted work', t => {
+  const { run, job } = started(t);
+  git(job.path, 'config', 'status.showUntrackedFiles', 'no');
+  run('abandon', undefined, /uncommitted/i);
+  assert.equal(readFileSync(join(job.path, 'one.txt'), 'utf8'), 'one');
+  assert.equal(run('status').tasks[0].state, 'running');
+  rmSync(join(job.path, 'one.txt'));
+  // The folder may now serve something else.
+  git(job.path, 'switch', '-qc', 'mine');
+  run('abandon', undefined, /branch changed/i);
+  git(job.path, 'switch', '-q', job.branch);
+  run('abandon');
+  assert.ok(!existsSync(job.path));
+});
+
+test('abandoning finishes when the folder is already gone', t => {
+  const p = started(t);
+  rmSync(p.job.path, { recursive: true });
+  p.run('status', undefined, /./);
+  p.run('abandon');
+  gone(p);
+});
+
+test('abandoning an interrupted start clears it and spares a folder of the user', t => {
+  const p = fixture(t);
+  const path = p.original + '-hands-off-shop';
+  interruptStart(p, '"$git" branch hands-off/shop');
+  mkdirSync(path);
+  write(path, 'note', 'mine');
+  p.run('abandon', undefined, /not a git repository/i);
+  assert.equal(readFileSync(join(path, 'note'), 'utf8'), 'mine');
+  rmSync(path, { recursive: true });
+  p.run('abandon');
+  gone(p);
+  assert.equal(git(p.original, 'branch', '--list', 'hands-off/*'), '');
 });

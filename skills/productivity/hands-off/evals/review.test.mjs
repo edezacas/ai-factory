@@ -328,7 +328,8 @@ test('three reviews without a result stop until the user settles what is missing
   const packet = run('review');
   const result = pass(packet);
   run('verdict coordinator', result, /coordinator/i);
-  const { reviews, remaining } = run('verdict', result);
+  assert.equal(run('verdict', result).review.evidence, result.evidence);
+  const { reviews, remaining } = run('status');
   assert.deepEqual(reviews.map(r => r.author), ['verifier', 'coordinator', 'verifier', 'verifier']);
   assert.equal(remaining, 3);
 });
@@ -422,7 +423,8 @@ test('each worker gets a private scratch directory that goes away with its work'
   const { path } = run('start');
   run('baseline');
   run('plan', { request, spec, tasks: [task('one')] });
-  const { scratch, tasks: [{ file }] } = run('dispatch');
+  run('dispatch');
+  const { scratch, tasks: [{ file }] } = run('status');
   assert.match(readFileSync(file, 'utf8'), new RegExp(`Scratch directory: ${scratch}\n`));
   write(scratch, 'backup', 'mine');
   run('hold one', { question: 'Which text?' });
@@ -430,10 +432,12 @@ test('each worker gets a private scratch directory that goes away with its work'
   assert.ok(existsSync(join(scratch, 'backup')));
   // A reboot can clear temporary folders under a running task.
   rmSync(scratch, { recursive: true });
-  const again = run('revise one', { brief: 'Write one' }).scratch;
+  run('revise one', { brief: 'Write one' });
+  const again = run('status').scratch;
   assert.ok(existsSync(again));
   write(path, 'one.txt', 'one\n');
-  assert.equal(run('close one').scratch, undefined);
+  run('close one');
+  assert.equal(run('status').scratch, undefined);
   assert.ok(!existsSync(again));
   const packet = run('review');
   assert.ok(existsSync(packet.scratch));

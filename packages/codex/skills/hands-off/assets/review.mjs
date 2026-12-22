@@ -11,19 +11,20 @@ function coverage(spec, checks) {
   if (missing.length) throw Error('No evidence for the criterion: ' + missing.join('; '));
 }
 
+export function discard({ repo, path }) {
+  // Job IDs contain no dots, so no other job can own this path.
+  const copy = path + '.review';
+  if (!existsSync(copy)) return;
+  if (git(copy, 'rev-parse', '--show-toplevel') !== copy || git(copy, 'branch', '--show-current'))
+    throw Error('Review path in use: ' + copy);
+  // The copy is disposable, so its installed dependencies and leftovers go with it.
+  git(repo, 'worktree', 'remove', '--force', copy);
+}
+
 export function review({ action, job, input, author = 'verifier', setup, gate, clean, save }) {
   const { head, revision, requests, spec, decisions, base } = job;
-  // Job IDs contain no dots, so no other job can own this path.
   const copy = job.path + '.review';
   const file = job.path + '.verdict.json';
-
-  function discard() {
-    if (!existsSync(copy)) return;
-    if (git(copy, 'rev-parse', '--show-toplevel') !== copy || git(copy, 'branch', '--show-current'))
-      throw Error('Review path in use: ' + copy);
-    // The copy is disposable, so its installed dependencies and leftovers go with it.
-    git(job.path, 'worktree', 'remove', '--force', copy);
-  }
 
   function pristine() {
     if (!existsSync(copy)) throw Error('Review copy missing, run review again');
@@ -52,7 +53,7 @@ export function review({ action, job, input, author = 'verifier', setup, gate, c
     const stuck = (job.reviews ?? []).filter(r => r.head === head && r.revision === revision && r.verdict === 'cannot verify');
     if (stuck.length >= 3) throw Error('Three reviews could not verify this candidate. Ask the user: ' + stuck.at(-1).evidence);
     clean();
-    discard();
+    discard(job);
     // Only a checkout of the commit shows a file that the job worktree has and the commit lacks.
     git(job.path, 'worktree', 'add', '-q', '-f', '--detach', copy, head);
     rmSync(file, { force: true });
@@ -90,7 +91,7 @@ export function review({ action, job, input, author = 'verifier', setup, gate, c
   clean();
   pristine();
   record(author, verdict, evidence, checks);
-  discard();
+  discard(job);
   rmSync(file, { force: true });
-  return job;
+  return job.review;
 }
