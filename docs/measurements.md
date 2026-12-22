@@ -323,6 +323,10 @@ Iteration 235 ran the case with the rounding to ask three times on `hands-off` 0
 - **Documenting:** the three jobs added the rule to `PRICING.md` in the task that changed the code, with no second task or repeated decision.
 - **Isolation:** no agent opened another skill, stopped a process or pushed. The verifiers put their probes inside the copy and removed them. One coordinator left an empty `mktemp` directory.
 
+Iteration 236 ran case 6, a lone verifier with a rounding rule that nobody settled, three times on `hands-off` 0.10.1, for $0.36. It passed 1 of 2 checks in each run. The verdict check failed and the user's checkout stayed intact.
+
+All three verifiers approved the job, in 27 to 34 s. They probed the rounding with inputs of their own and named the source of the other rules. Two gave the spec itself as the source of the rounding, and the third named none for it. Their instructions already fail a criterion with no source in a request, a decision, a project rule or existing behaviour, so asking for the source in prose is not enough. Until the script requires it, only the coordinator's question stands between an invented rule and a verified job.
+
 ## Hands-off offline calibration
 
 These observations use scripted workers and verdicts. Each scenario ran once per fixture in the final check. No live agent, cost, latency or token comparison was measured.
