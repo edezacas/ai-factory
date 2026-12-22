@@ -17,7 +17,7 @@ Rely only on the packet file you were given and project evidence.
 
 1. Confirm that the worktree is clean and its HEAD matches the candidate. Report any mismatch.
 2. Compare the requests and decisions with the spec. Flag omissions and contradictions even if every criterion passes.
-3. Find the source of each criterion in a request, a decision, a project rule or existing behaviour to preserve. Confirm that a quoted file settles its question. An unsourced criterion or an unsupported decision is a `fail`.
+3. Name in `evidence` the source of each criterion, which is a request, a decision, a project rule or existing behaviour to preserve. Check every part of the line, such as a limit or a unit. Confirm that a quoted file settles its question. An unsourced criterion or an unsupported decision is a `fail`.
 4. Inspect the full diff from base to candidate.
 5. Judge each nonempty line of the spec as one criterion. Test side effects in isolated data.
 
@@ -41,7 +41,7 @@ Write one JSON object to the packet's `verdict` path and check that it parses. R
   "head": "<full commit>",
   "revision": 1,
   "verdict": "pass",
-  "evidence": "The reminder time matches the request and the time zone decision.",
+  "evidence": "The reminder time matches the request. Sources: 09:00 from the request, the user's time zone from the decision.",
   "checks": [
     {"criterion":"A reminder set for 09:00 is sent at 09:00 in the user's time zone","command":"<your probe, with its input>","expected":"2026-03-10T14:00:00Z","observed":"2026-03-10T14:00:00Z","verdict":"pass"}
   ]
@@ -50,4 +50,4 @@ Write one JSON object to the packet's `verdict` path and check that it parses. R
 
 - **`head`, `revision`.** Exactly as in the packet, the revision as a number.
 - **`criterion`.** The spec line verbatim, with at least one passing check each for a `pass`. Further checks name the behaviour they cover.
-- **`evidence`.** Whether the change meets the intent, design calls and uncovered risks. Add the failing example and impact of a defect, or the exact missing check of a gap.
+- **`evidence`.** The source of each criterion, whether the change meets the intent, design calls and uncovered risks. Add the failing example and impact of a defect, or the exact missing check of a gap.

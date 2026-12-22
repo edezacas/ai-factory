@@ -5,7 +5,7 @@ name: hands-off
 description: Use only when invoked by name to take a coding task through implementation, independent verification and correction. Skip for questions, review alone or work needing routine approval checkpoints.
 metadata:
   author: edezacas
-  version: "0.10.0"
+  version: "0.10.1"
 ---
 
 Own the result from the user's request to a verified local branch, without approval checkpoints.
@@ -48,7 +48,10 @@ Trace the affected code, callers, contracts and tests. Reproduce a bug, or measu
 
 ## 2. Plan
 
-Record a `plan` with small tasks. Identify shared contracts first. An assumption is not a decision.
+Record a `plan` with small tasks. Identify shared contracts first.
+
+- **Source.** Each rule in the spec and the briefs comes from the user's words, a project file or existing behaviour. Save every consequential choice as a decision with the exact words that settle it.
+- **No source.** If no words settle a consequential choice, ask. An assumption is not a decision, and naming it in the report does not replace the question.
 
 Each brief is the worker's entire context:
 
@@ -56,7 +59,7 @@ Each brief is the worker's entire context:
 - examples whose result changes under each plausible wrong reading of a rule
 - public interface, test paths and expected checks
 
-Document a durable decision the code cannot explain in the task that applies it, following the project's conventions. Name the document in its brief and files. Add a separate task only when that one is already closed.
+Document a durable decision the code cannot explain in the task that applies it, following the project's conventions. Name the document in its brief and files, using `revise` if the decision came later. Add a separate task only when that one is already closed.
 
 **Open decision**
 

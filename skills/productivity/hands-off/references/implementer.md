@@ -13,7 +13,7 @@
 1. Read the task file. Verify the directory and base against Git. Inspect the relevant project instructions and code.
 2. For behaviour changes, list the plausible wrong readings of each rule and test an input that gives a different result under each one. If the brief's examples do not separate them, add one and derive its result from the rule.
 3. Implement until the tests pass.
-4. Prove that the tests catch those readings. Cover every settled decision and rule in the brief, including what it applies to and how many times.
+4. Prove that the tests catch those readings. Try at least one for every settled decision and rule in the brief, including what it applies to and how many times.
    - Change the code to each wrong reading and see a test fail. If none fails, add the missing input. Reasoning is not enough.
    - Restore the code. Confirm with the diff and a passing run that nothing remains.
 5. Run focused tests and the checks in the brief, then inspect the diff.
