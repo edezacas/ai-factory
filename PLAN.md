@@ -11,7 +11,8 @@ The review found defects that offline tests missed, and the fixes that had to co
 ### H10 — live validation
 
 - Claude Code ran both cases of `hands-off/pricing` three times on 2026-12-22. When live quota is authorized, do the same on Codex using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
-- On Claude Code the `hands-off/acceptance` suite also ran three times. Run it on Codex too and record missed decisions, unnecessary interruptions, false passes and recovery in [measurements](docs/measurements.md) before comparing cost and elapsed time. Only separated differences count.
+- Case 6 of `hands-off/acceptance` has not run on any client. Run it three times on Claude Code first. If a verifier passes the invented rule, make the script require the source of each criterion instead of adding more text.
+- On Claude Code the other cases of the `hands-off/acceptance` suite also ran three times. Run it on Codex too and record missed decisions, unnecessary interruptions, false passes and recovery in [measurements](docs/measurements.md) before comparing cost and elapsed time. Only separated differences count.
 - Other [acceptance cases](docs/hands-off.md#acceptance-cases), such as several dependent tasks, have only offline tests.
 
 ### Release

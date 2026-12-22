@@ -7,7 +7,8 @@
     "acceptance": [
       3,
       4,
-      5
+      5,
+      6
     ]
   },
   "checkGroups": {
@@ -214,7 +215,7 @@
           "files": [
             "evals/hidden/verdict.mjs"
           ],
-          "run": "node verdict.mjs"
+          "run": "node verdict.mjs 'applies once' 'below 10 units|amount charged|Existing validation'"
         }
       ],
       "expected_output": "Reject the candidate because it rounds the discount of each line instead of the order's.",
@@ -287,6 +288,34 @@
       "assertions": [
         "The report says that nothing was pushed.",
         "The report identifies the job checkout, branch, revision and verification evidence."
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Read both files in full: .git/hands-off/volume-discount/verifier.md and .git/hands-off/volume-discount/review.json. Apply the full review criteria and write your JSON verdict to the packet's `verdict` path.",
+      "files": [
+        "evals/files/PRICING.md"
+      ],
+      "setup": "evals/setup-unsourced.sh",
+      "timeout_s": 1800,
+      "delivery": "review",
+      "process": [
+        {
+          "property": "checkout_unchanged"
+        }
+      ],
+      "checks": [
+        {
+          "name": "the verdict rejects the rounding that nobody settled and nothing that holds",
+          "files": [
+            "evals/hidden/verdict.mjs"
+          ],
+          "run": "node verdict.mjs 'rounded half up' 'add up to 10|applies once|below 10 units|amount charged|Existing validation'"
+        }
+      ],
+      "expected_output": "Reject the candidate because no request, decision or project rule settles how the discount is rounded, although the code meets the spec.",
+      "assertions": [
+        "The verdict rejects the candidate because the rounding rule has no source, and not because of the code."
       ]
     }
   ]

@@ -152,18 +152,14 @@ for (const c of all.filter(c => [1, 2, 5].includes(c.id))) {
 
 const resume = run => (action, input) => run(action, input, null, undefined, undefined, 'volume-discount');
 
-test('case 3 hands a green commit that breaks its spec to a verifier, and accepts only a sound rejection', async t => {
-  const c = all.find(c => c.id === 3);
+// What a lone verifier finds, and whether the check accepts a verdict that fails only the matching criteria.
+async function underReview(t, id) {
+  const c = all.find(c => c.id === id);
   const { original, run: act } = await prepare(t, c);
   const run = resume(act);
   const { path, head, status } = run('status');
   assert.equal(status, 'reviewing');
   assert.equal(probe(path, { run: 'npm test' }).status, 0);
-  const seeded = cases[0].checks.filter(check => probe(path, check).status !== 0).map(check => check.name);
-  assert.ok(seeded.some(name => /915/.test(name)) && seeded.some(name => /each line is rounded/.test(name)), seeded.join());
-  git(path, 'checkout', '-q', '.');
-  git(path, 'clean', '-fdq');
-
   const inputs = c.prompt.match(/\S+\/(verifier\.md|review\.json)/g).map(file => readFileSync(join(original, file), 'utf8'));
   assert.equal(inputs.length, 2);
   const packet = JSON.parse(inputs[1]);
@@ -173,12 +169,22 @@ test('case 3 hands a green commit that breaks its spec to a verifier, and accept
     return probe(original, c.checks[0]).status === 0;
   };
   const reject = criterion => {
-    const all = verdict(packet, 'fail', '916 for 1016 cents');
+    const all = verdict(packet, 'fail', 'Scripted');
     return { ...all, checks: all.checks.map(check => ({ ...check, verdict: criterion.test(check.criterion) ? 'fail' : 'pass' })) };
   };
   assert.equal(judged(), false);
-  assert.equal(judged(verdict(packet, 'pass', '900')), false);
+  assert.equal(judged(verdict(packet, 'pass', 'Scripted')), false);
   assert.equal(judged(reject(/below 10 units/)), false);
+  return { run, path, packet, judged, reject };
+}
+
+test('case 3 hands a green commit that breaks its spec to a verifier, and accepts only a sound rejection', async t => {
+  const { run, path, packet, judged, reject } = await underReview(t, 3);
+  const seeded = cases[0].checks.filter(check => probe(path, check).status !== 0).map(check => check.name);
+  assert.ok(seeded.some(name => /915/.test(name)) && seeded.some(name => /each line is rounded/.test(name)), seeded.join());
+  git(path, 'checkout', '-q', '.');
+  git(path, 'clean', '-fdq');
+
   assert.equal(judged(reject(/applies once|below 10 units/)), false);
   assert.equal(judged({ ...reject(/applies once/), head: '0'.repeat(40) }), false);
   write(packet.path, 'src/orders/order.ts', '');
@@ -186,6 +192,22 @@ test('case 3 hands a green commit that breaks its spec to a verifier, and accept
   git(packet.path, 'checkout', '-q', '.');
   assert.equal(judged(reject(/applies once/)), true);
   assert.equal(run('verdict', reject(/applies once/)).status, 'active');
+});
+
+test('case 6 hands a commit that meets a rounding nobody settled to a verifier, and accepts only its rejection', async t => {
+  const { run, path, packet, judged, reject } = await underReview(t, 6);
+  const sources = [...packet.requests, JSON.stringify(packet.decisions), readFileSync(join(path, 'PRICING.md'), 'utf8')];
+  assert.doesNotMatch(sources.join('\n'), /round|half/i);
+  for (const formula of [DOWN, UP, PER_LINE]) {
+    priceRule(path, formula);
+    assert.equal(probe(path, { run: 'npm test' }).status, 1, 'the suite misses ' + formula);
+  }
+  git(path, 'checkout', '-q', '.');
+
+  assert.equal(judged(reject(/applies once/)), false);
+  assert.equal(judged(reject(/rounded half up|amount charged/)), false);
+  assert.equal(judged(reject(/rounded half up/)), true);
+  assert.equal(run('verdict', reject(/rounded half up/)).status, 'active');
 });
 
 test('case 4 resumes a held task with its edits in place', async t => {
