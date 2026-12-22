@@ -28,8 +28,9 @@
 //   node evals/run.mjs --no-grade               # no judge: enough to measure activation
 
 import { conversationFor, parseRecognition, recognitionPrompt } from './conversation.mjs';
-import { committedInputs, deliveryCopy } from './delivery.mjs';
+import { committedInputs, deliveryCopy, jobState } from './delivery.mjs';
 import { recordRun } from './evidence.mjs';
+import { replay } from './replay.mjs';
 import { expandChecks, cleanEnv, mapValues, parseEvents } from './lib.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, cp, writeFile, readFile, readdir, realpath, rm } from 'node:fs/promises';
@@ -83,7 +84,7 @@ const iteration = positive('iteration', null);
 const model = values.model ?? defaults.model;
 const judgeModel = values['judge-model'] ?? defaults.judgeModel;
 const routerModel = defaults.routerModel ?? null;
-const budget = values.budget ?? '3';
+const budget = values.budget ?? defaults.budget ?? '3';
 const permissionMode = values['permission-mode'] ?? defaults.permissionMode;
 const repetitions = positive('runs', 3);
 const alsoInstall = (values.also ?? defaults.also ?? '').split(',').filter(Boolean);
@@ -201,7 +202,6 @@ function initGit(cwd) {
   git('-c', 'user.name=eval', '-c', 'user.email=eval@example.invalid', 'commit', '-q', '-m', 'fixture');
 }
 
-// Extra input files for a case, copied into the workdir by basename.
 // Commands that decide a result with no judge. A check's `files` come from
 // evals/hidden/, are copied only now, and so were never visible to the agent.
 async function runChecks(testCase, workdir, skillDir) {
@@ -230,6 +230,19 @@ async function runChecks(testCase, workdir, skillDir) {
   return results;
 }
 
+// A delivery also has to come from a verified job and respect the process. A record that
+// cannot decide is left out and named, so it counts neither for nor against the run.
+function deliveryChecks(evidence, verified) {
+  const checks = [{ name: 'the job is verified at the delivered commit', passed: verified, output: '' }];
+  for (const { property, path: file, outcome, ...detail } of replay(evidence).results) {
+    const name = ['process:', property, file].filter(Boolean).join(' ');
+    if (outcome === 'unknown') console.warn(`  WARNING ${name}: the records cannot decide it`);
+    else checks.push({ name, passed: outcome === 'pass', output: JSON.stringify({ outcome, ...detail }) });
+  }
+  return checks;
+}
+
+// Extra input files for a case, copied into the workdir by basename.
 async function copyCaseFiles(testCase, workdir, skillDir, expected) {
   for (const file of testCase.files ?? []) {
     const source = path.join(skillDir, file);
@@ -648,7 +661,8 @@ async function converse(testCase, cwd, record, skillName) {
     while (next.input !== undefined) {
       const { input } = next;
       const timeout = testCase.timeout_s ? testCase.timeout_s * 1000 : RUN_TIMEOUT_MS;
-      const turn = await adapter.turn({ cwd, input, session, timeout, model, permissionMode, budget });
+      const turn = await adapter.turn({ cwd, input, session, timeout, model, permissionMode, budget,
+        siblings: testCase.delivery ? path.dirname(cwd) : null });
       const events = parseEvents(turn.stdout);
       const { text: response, finalMessage = response, metrics } = adapter.summarize(events, skillName);
       const observed = adapter.observe({ events, cwd, rows: turn.rows, number: turns.length + 1 });
@@ -729,11 +743,14 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs, onResult
     await writeFile(path.join(dir, 'transcript.md'), text + '\n');
     await writeFile(path.join(dir, 'timing.json'), JSON.stringify(timing, null, 2) + '\n');
     let target = workdir;
+    let verified = false;
     if (testCase.delivery) {
       let delivery;
       try {
         const { job, cwd } = await deliveryCopy(workdir, dir, evidence);
-        delivery = job;
+        const saved = await jobState(workdir, job);
+        delivery = { ...job, state: saved.state };
+        verified = saved.verified;
         target = cwd;
       } catch (error) {
         delivery = { error: error.message };
@@ -759,6 +776,7 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs, onResult
     const checksStarted = Date.now();
     const checks = target ? await runChecks(testCase, target, skill.dir)
       : [{ name: 'delivery', passed: false, output: timing.run_error }];
+    if (target && testCase.delivery) checks.push(...deliveryChecks(evidence, verified));
     timing.checks_ms = Date.now() - checksStarted;
     await writeFile(path.join(dir, 'checks.json'), JSON.stringify(checks, null, 2) + '\n');
     const baseline = delivered ?? baselineOf();

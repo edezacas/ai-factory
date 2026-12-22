@@ -62,8 +62,8 @@ test('preview rejects a misspelled delivery mode', t => {
   assert.match(result.stderr, /delivery/i);
 });
 
-function deliver(t, script, checks) {
-  const { cwd, run } = simulated(t, { delivery: 'worktree', checks }, `#!/bin/sh
+function deliver(t, script, checks, process) {
+  const { cwd, run } = simulated(t, { delivery: 'worktree', checks, process }, `#!/bin/sh
 set -e
 cat >/dev/null
 git config user.name eval
@@ -91,6 +91,55 @@ test('the alternate job namespace still checks the delivered revision', t => {
   const { checks } = deliver(t, 'git branch hands-off\n' + jobCommit.replace('hands-off/', 'hands-off-jobs/'),
     [{ name: 'delivered', run: 'grep -qx broken input.txt' }]);
   assert.equal(checks[0].passed, true);
+});
+
+const saved = job => `
+mkdir -p .git/hands-off/discount
+head=$(git -C "$job" rev-parse HEAD)
+cat > .git/hands-off/discount/job.json <<JSON
+${JSON.stringify(job)}
+JSON`;
+const review = { head: '$head', revision: 2, author: 'verifier', verdict: 'pass', evidence: 'private' };
+const verified = { status: 'verified', head: '$head', revision: 2, remaining: 2, requests: ['private'], failures: [{}],
+  review, reviews: [{ ...review, verdict: 'fail', revision: 1 }, review] };
+
+test('a delivery reports the verified job without its private texts', t => {
+  const { checks, read } = deliver(t, jobCommit + saved(verified), []);
+  assert.deepEqual(checks.map(c => c.passed), [true]);
+  const { head, state } = read('delivery.json');
+  assert.deepEqual(state, { status: 'verified', head, revision: 2, remaining: 2, failures: 1, reviews: [
+    { head, revision: 1, author: 'verifier', verdict: 'fail' }, { head, revision: 2, author: 'verifier', verdict: 'pass' }] });
+});
+
+for (const [problem, job] of [
+  ['has no saved job', null],
+  ['is not verified', { ...verified, status: 'active' }],
+  ['advanced after the review', { ...verified, review: { ...review, head: 'old' } }],
+  ['has a review of an older spec', { ...verified, review: { ...review, revision: 1 } }],
+  ['was only reviewed by the coordinator', { ...verified, review: { ...review, author: 'coordinator' } }],
+]) {
+  test('a correct commit fails when it ' + problem, t => {
+    const { checks } = deliver(t, jobCommit + (job ? saved(job) : ''), [{ name: 'code', run: 'true' }]);
+    assert.deepEqual(checks.map(c => c.passed), [true, false]);
+    assert.match(checks[1].name, /verified/i);
+  });
+}
+
+test('process checks count in a delivery, except those the records cannot decide', t => {
+  const { checks } = deliver(t, jobCommit + saved(verified), [], [
+    { property: 'checkout_unchanged' },
+    { property: 'launched', prompt: 'verifier.md' },
+    { property: 'commit_after_answer', path: 'input.txt', answer: 'price' },
+  ]);
+  const process = checks.slice(1);
+  assert.deepEqual(process.map(c => c.name), ['process: checkout_unchanged', 'process: commit_after_answer input.txt']);
+  assert.deepEqual(process.map(c => c.passed), [true, false]);
+});
+
+test('worktree runs give the client access to the sibling folders', t => {
+  const { cwd } = deliver(t, 'printf "%s\\n" "$@" > "$HOME/args"; realpath .. > "$HOME/root"\n' + jobCommit, []);
+  const args = readFileSync(join(cwd, 'args'), 'utf8').split('\n');
+  assert.equal(args[args.indexOf('--add-dir') + 1], readFileSync(join(cwd, 'root'), 'utf8').trim());
 });
 
 test('worktree delivery uses the committed setup as the baseline before checks change files', t => {
@@ -134,12 +183,12 @@ pwd > "$HOME/start"`, [
       grep -qx original node_modules/input &&
       test ! -e "$(cat "$HOME/start")/expected.txt" && test ! -e "$(cat "$HOME/job")/expected.txt"` },
   ]);
-  assert.deepEqual(checks.map(c => c.passed), [false, true]);
+  assert.deepEqual(checks.map(c => c.passed), [false, true, false]);
   assert.equal(readFileSync(join(dir, 'outputs/input.txt'), 'utf8'), 'broken\n');
   assert.equal(read('baseline.json').find(f => f.rel === 'input.txt').state, 'modified');
   const { initial, turns: [turn] } = read('evidence.json');
   const job = turn.worktrees.find(w => w.branch === 'hands-off/discount');
-  assert.deepEqual(read('delivery.json'), { ...job, base: initial.head });
+  assert.deepEqual(read('delivery.json'), { ...job, base: initial.head, state: null });
   assert.deepEqual(readdirSync(join(cwd, 'tmp')), []);
 });
 

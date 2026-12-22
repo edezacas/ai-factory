@@ -150,9 +150,19 @@ function checkoutUnchanged(initial, turns) {
   return { outcome: 'pass', turn: turns.length };
 }
 
+// Encrypted prompts leave the first command as the only sign of the role a worker took.
+function launched({ prompt }, turns) {
+  if (!prompt) return { outcome: 'invalid' };
+  const turn = turns.findIndex(t => t.actors?.launches?.some(l => [l.prompt, l.firstCommand].some(text => text?.includes(prompt))));
+  if (turn >= 0) return { outcome: 'pass', turn: turn + 1 };
+  const hidden = turns.some(t => !t.actors?.launches || t.actors.delegated === null || t.actors.launches.some(l => l.prompt == null));
+  return { outcome: hidden ? 'unknown' : 'fail', turn: turns.length };
+}
+
 function assess(check, turns, initial, routing) {
   const { property, path, reply } = check;
   if (property === 'checkout_unchanged') return checkoutUnchanged(initial, turns);
+  if (property === 'launched') return launched(check, turns);
   const stages = property === 'approved_stages';
   const wholeRun = stages || property === 'delivery';
   if (!turns.length || (!stages && (!path || Boolean(reply) === Boolean(check.answer) ||

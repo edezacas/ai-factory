@@ -10,8 +10,10 @@ import { formatActivity, invoke, parseEvents, shellWriteTargets } from '../lib.m
 const REPO = path.resolve(import.meta.dirname, '..', '..');
 const codexHome = process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
 
-export function codexArgs(model, thread) {
-  return ['exec', '--approve-for-me', '--json', ...(model ? ['--model', model] : []),
+// A job worktree is a sibling of the workdir and installs its own dependencies.
+export function codexArgs(model, thread, siblings) {
+  return ['exec', '--approve-for-me', '--json',
+    ...(siblings ? ['--add-dir', siblings, '-c', 'sandbox_workspace_write.network_access=true'] : []), ...(model ? ['--model', model] : []),
     ...(thread ? ['resume', thread] : []), '-'];
 }
 
@@ -174,7 +176,8 @@ function observe({ events, rows, number }) {
   const parent = current.filter(r => r.actor === 'parent');
   const unknown = known ? [] : ['Native records missing or turn boundaries do not match.'];
   const spawned = launches(parent, current);
-  const launchesSeen = spawned.map(s => ({ worker: s.child ?? null, role: s.role, prompt: s.prompt, model: s.model }));
+  const launchesSeen = spawned.map(s => ({ worker: s.child ?? null, role: s.role, prompt: s.prompt,
+    firstCommand: s.firstCommand ?? null, model: s.model }));
   for (const r of parent.filter(r => r.kind === 'started')) {
     if (!launchesSeen.some(s => s.worker === r.child)) launchesSeen.push({ worker: r.child, model: r.model, prompt: null });
     if (!rows.some(row => row.id === r.child)) unknown.push('No activity recorded for worker ' + r.child);
@@ -248,8 +251,8 @@ export default {
 
   async prepare() {},
 
-  async turn({ cwd, input, session, timeout, model }) {
-    const turn = await invoke('codex', codexArgs(model, session), { cwd, timeout, input });
+  async turn({ cwd, input, session, timeout, model, siblings }) {
+    const turn = await invoke('codex', codexArgs(model, session, siblings), { cwd, timeout, input });
     const events = parseEvents(turn.stdout);
     const thread = codexThread(events, session);
     const failure = events.find(e => e.type === 'turn.failed')?.error?.message || turn.err?.message ||

@@ -293,9 +293,11 @@ export default {
   name: 'claude',
   package: 'claude-code',
   defaults: { model: 'claude-sonnet-5-5', judgeModel: 'claude-opus-5-5', routerModel: 'claude-haiku-5-5', configs: 'with,without', permissionMode: 'dontAsk' },
-  suiteDefaults: skill => skill === 'delegate'
-    ? { model: 'claude-opus-5-5', also: 'ask-me,tdd,code-design,write-why,review-change' }
-    : {},
+  suiteDefaults: skill => ({
+    delegate: { model: 'claude-opus-5-5', also: 'ask-me,tdd,code-design,write-why,review-change' },
+    // One invocation holds the coordinator, every worker and the verifier.
+    'hands-off': { budget: '10' },
+  })[skill] ?? {},
   // What the runs of this client can report.
   measures: { cost: true, skillRead: true },
   installDirs: ['.claude'],
@@ -323,13 +325,14 @@ export default {
 
   // The session is kept on disk until finish(): a subagent's transcript goes with it,
   // and without one SendMessage cannot resume the subagent.
-  async turn({ cwd, input, session, timeout, model, permissionMode, budget }) {
+  async turn({ cwd, input, session, timeout, model, permissionMode, budget, siblings }) {
     const turn = await claude([
       '--model', model,
       '--tools', AGENT_TOOLS,
       '--allowedTools', AGENT_TOOLS,
       '--permission-mode', permissionMode,
       '--max-budget-usd', budget,
+      ...(siblings ? ['--add-dir', siblings] : []),
       ...(session ? ['--resume', session] : []),
     ], { cwd, timeout, input, keepSession: true });
     const result = mergeResults(parseEvents(turn.stdout).filter((e) => e.type === 'result'));

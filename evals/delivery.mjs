@@ -51,3 +51,16 @@ export async function deliveryCopy(original, dir, evidence) {
   }
   return { cwd, job };
 }
+
+// Whether the skill itself verified this commit. Only what decides that is kept, never the
+// request, the spec or the evidence.
+export async function jobState(original, { branch, head }) {
+  const file = join(original, '.git/hands-off', branch.split('/').at(-1), 'job.json');
+  const job = await readFile(file, 'utf8').then(JSON.parse).catch(() => null);
+  if (!job) return { verified: false, state: null };
+  const { status, revision, remaining, failures = [], review, reviews = [] } = job;
+  const verified = status === 'verified' && job.head === head && review?.head === head
+    && review.revision === revision && review.verdict === 'pass' && review.author === 'verifier';
+  return { verified, state: { status, head: job.head, revision, remaining, failures: failures.length,
+    reviews: reviews.map(r => ({ head: r.head, revision: r.revision, author: r.author, verdict: r.verdict })) } };
+}

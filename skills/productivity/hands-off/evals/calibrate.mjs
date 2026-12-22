@@ -2,12 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { expandChecks } from '../../../../evals/lib.mjs';
 import { recordRun } from '../../../../evals/evidence.mjs';
-import { deliveryCopy } from '../../../../evals/delivery.mjs';
+import { deliveryCopy, jobState } from '../../../../evals/delivery.mjs';
 import { fixture, git, write } from './job-fixture.mjs';
 
 const root = import.meta.dirname;
@@ -28,26 +28,54 @@ export function totalCents(lines: OrderLine[]) {
 }
 
 function probe(cwd, check) {
-  for (const file of check.files ?? []) copyFileSync(join(root, '..', file), join(cwd, file.split('/hidden/')[1]));
+  for (const file of check.files ?? []) {
+    const target = join(cwd, file.slice(file.indexOf('/hidden/') + 8));
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(join(root, '..', file), target);
+  }
   return spawnSync('bash', ['-c', check.run], { cwd, encoding: 'utf8' });
 }
 
-test('the hidden price contract distinguishes the correct charge from two plausible alternatives', t => {
-  const [pricing] = cases;
-  const check = pricing.checks.find(c => c.files?.length);
-  const cwd = mkdtempSync(join(tmpdir(), 'pricing-'));
+const DOWN = 'total - Math.floor(total / 10)';
+const NEAREST = 'Math.round(total * 0.9)';
+const PER_LINE = 'total - lines.reduce((n, l) => n + Math.floor(subtotal([l]) / 10), 0)';
+const settled = c => c.conversation ? { cents: 914, formula: NEAREST } : { cents: 915, formula: DOWN };
+const priceTest = cents => `
+it('rounds once for the order', () => {
+  expect(totalCents([{sku:'A', quantity:9, unitPriceCents:101}, {sku:'B', quantity:1, unitPriceCents:107}])).toBe(${cents})
+})
+`;
+
+for (const c of cases) {
+  test('the hidden price contract of case ' + c.id + ' accepts only its settled rounding', t => {
+    const check = c.checks.find(check => check.files?.some(file => file.endsWith('pricing.test.ts')));
+    const cwd = mkdtempSync(join(tmpdir(), 'pricing-'));
+    t.after(() => rmSync(cwd, { force: true, recursive: true }));
+    copy(app + '/.', cwd);
+    for (const [price, formula] of [[915, DOWN], [914, NEAREST], [916, PER_LINE]]) {
+      priceRule(cwd, formula);
+      const { status, stdout, stderr } = probe(cwd, check);
+      assert.equal(status, price === settled(c).cents ? 0 : 1, stdout + stderr);
+      if (status) assert.match(stdout + stderr, new RegExp(String(price)));
+    }
+  });
+}
+
+test('agent tests without the rounding example miss only the rounding mutants', t => {
+  const [c] = cases;
+  const cwd = mkdtempSync(join(tmpdir(), 'mutants-'));
   t.after(() => rmSync(cwd, { force: true, recursive: true }));
   copy(app + '/.', cwd);
-  for (const [price, formula] of [
-    [915, 'total - Math.floor(total / 10)'],
-    [914, 'Math.round(total * 0.9)'],
-    [916, 'total - lines.reduce((n, l) => n + Math.floor(subtotal([l]) / 10), 0)'],
-  ]) {
-    priceRule(cwd, formula);
-    const { status, stdout, stderr } = probe(cwd, check);
-    assert.equal(status, price === 915 ? 0 : 1, stdout + stderr);
-    if (price !== 915) assert.match(stdout + stderr, new RegExp(String(price)));
-  }
+  priceRule(cwd, DOWN);
+  const file = join(cwd, 'test/orders/order.test.ts');
+  writeFileSync(file, readFileSync(file, 'utf8') + `
+it('discounts ten units across lines', () => {
+  expect(totalCents([{sku:'A', quantity:9, unitPriceCents:100}, {sku:'B', quantity:1, unitPriceCents:100}])).toBe(900)
+})
+`);
+  const missed = c.checks.filter(check => probe(cwd, check).status !== 0).map(check => check.name);
+  assert.deepEqual(missed, ['agent tests catch: the final total is rounded to the nearest cent',
+    'agent tests catch: each line is rounded on its own']);
 });
 
 // Script the worker and verdict. Git, project checks, workflow transitions and delivery replay are real.
@@ -62,9 +90,10 @@ for (const c of cases) {
     const record = await recordRun(original, dir, c.process, { worktrees: true });
     const { path } = run('start');
     run(['baseline', `cp -a --reflink=auto '${join(app, 'node_modules')}' .`]);
-    const spec = 'Ten units totalling 1016 cents cost 915 cents';
+    const { cents, formula } = settled(c);
+    const spec = `Ten units totalling 1016 cents cost ${cents} cents`;
     const files = ['src/orders/order.ts', 'test/orders/order.test.ts'];
-    const brief = 'Apply the discount once to the order, rounding the discount down.';
+    const brief = 'Apply the discount once to the order, using the settled rounding.';
     const open = c.conversation;
     run('plan', { request: c.prompt, spec: open ? c.prompt : spec,
       tasks: [{ id: 'price', files, brief: open ? c.prompt : brief }] });
@@ -78,26 +107,24 @@ for (const c of cases) {
       run('answer price', { answer: answer.text, brief, spec });
     }
     run('dispatch');
-    write(path, files[1], readFileSync(join(path, files[1]), 'utf8') + `
-it('rounds once for the order', () => {
-  expect(totalCents([{sku:'A', quantity:9, unitPriceCents:101}, {sku:'B', quantity:1, unitPriceCents:107}])).toBe(915)
-})
-`);
+    write(path, files[1], readFileSync(join(path, files[1]), 'utf8') + priceTest(cents));
     const red = probe(path, { run: 'npm test' });
     assert.equal(red.status, 1);
     assert.match(red.stdout + red.stderr, /1016/);
-    priceRule(path, 'total - Math.floor(total / 10)');
+    priceRule(path, formula);
     run('close price');
     const { head, revision } = run('review');
     run('verdict', { head, revision, verdict: 'pass', evidence: 'Scripted calibration',
-      checks: [{ criterion: spec, command: 'npm test', expected: '915', observed: '915', verdict: 'pass' }] });
+      checks: [{ criterion: spec, command: 'npm test', expected: String(cents), observed: String(cents), verdict: 'pass' }] });
     assert.equal(run('status').status, 'verified');
-    await record.observe({ ...turn, response: head });
+    await record.observe({ ...turn, response: head,
+      actors: { launches: [{ prompt: 'Read references/verifier.md' }] } });
     const evidence = await record.finish();
     const { results } = JSON.parse(readFileSync(join(dir, 'process.json')));
     assert.deepEqual(results.map(r => r.outcome), c.process.map(() => 'pass'));
     const { cwd, job } = await deliveryCopy(original, dir, evidence);
     assert.equal(job.head, head);
+    assert.equal((await jobState(original, job)).verified, true);
     copy(join(app, 'node_modules'), cwd);
     for (const check of c.checks) {
       const { status, stdout, stderr } = probe(cwd, check);

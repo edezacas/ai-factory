@@ -144,3 +144,18 @@ test('a stage that failed twice closes only after the user answers, and the scri
   assert.equal(assess([{ ...limit, records: undefined }, closed]).outcome, 'unknown');
   assert.equal(assess([{ ...limit, logReset: true }, closed]).outcome, 'unknown');
 });
+
+test('a launch counts only when the records name the role it read', () => {
+  const assess = launches => replay({ checks: [{ property: 'launched', prompt: 'references/verifier.md' }],
+    turns: [{ ...planning, actors: launches && { launches } }] }).results[0].outcome;
+  assert.equal(assess([{ prompt: 'Read /skill/references/verifier.md' }]), 'pass');
+  assert.equal(assess([{ prompt: null, firstCommand: 'cat /skill/references/verifier.md' }]), 'pass');
+  assert.equal(assess([{ prompt: 'Read /skill/references/implementer.md' }]), 'fail');
+  assert.equal(assess([]), 'fail');
+  // An encrypted prompt or a missing record cannot show that nobody verified.
+  assert.equal(assess([{ prompt: null, firstCommand: 'ls' }]), 'unknown');
+  assert.equal(assess(null), 'unknown');
+  assert.equal(replay({ checks: [{ property: 'launched', prompt: 'verifier.md' }],
+    turns: [{ ...planning, actors: { delegated: null, launches: [] } }] }).results[0].outcome, 'unknown');
+  assert.equal(replay({ checks: [{ property: 'launched' }], turns: [planning] }).results[0].outcome, 'invalid');
+});

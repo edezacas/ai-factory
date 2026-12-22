@@ -176,6 +176,18 @@ You get a local branch, commit and evidence, or an explanation of what remains u
 
 Use Git, Node.js 20.11 or later and a client with subagents and write access to the Git directory and sibling worktrees. The job worktree needs its own project setup. The scripts have offline coverage. Live agent behaviour and cost remain unmeasured.
 
+<details>
+<summary>Access to the job worktree</summary>
+
+The job worktree is a sibling of your project, so the client needs write access to the parent folder. Installing dependencies there may need the network. Start the session from the project with one of these commands, or approve each request as it comes. Both give the session access to every project in that folder.
+
+```sh
+claude --add-dir ..
+codex --add-dir .. -c sandbox_workspace_write.network_access=true
+```
+
+</details>
+
 ### Which one?
 
 | | Hands-on | Delegate | Hands-off |

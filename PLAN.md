@@ -8,12 +8,6 @@ Resume from [PROGRESS.md](PROGRESS.md). Use the [implementation spec](docs/hands
 
 The review found defects that offline tests missed, so the fixes come before any live run. The steps are in order of impact over effort and each one is small.
 
-### H16 — a live eval that cannot pass by construction
-
-- H6. Require a verified `job.json` whose review matches the delivered head, keep the job state without the request in `delivery.json`, count a process failure as a failed check, give case 2 a non-default answer with its own hidden test, and check that a verifier was launched.
-- M19. Replace the single implementation commit check with mutants on the agent's tests.
-- M16. Pass sibling access, the network access that `npm ci` needs and an explicit budget in both eval adapters and document access per client in the README.
-
 ### H17 — tests that fail when the checks break
 
 - M20. Add tests for a commit or edit after `verified` and for `review` after `verified`. Then remove each check of the scripts in a copy and confirm that a test fails.
@@ -32,7 +26,7 @@ The review found defects that offline tests missed, so the fixes come before any
 
 ### H10 — live validation
 
-- After H16 to H19, and when live quota is authorized, run both cases of `hands-off/pricing` three times per client using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
+- After H17 to H19, and when live quota is authorized, run both cases of `hands-off/pricing` three times per client using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
 - Then exercise the remaining [acceptance cases](docs/hands-off.md#acceptance-cases) in live sessions, adding cases for a seeded defect, a resume in a new session and a bare remote that reveals a push. Record missed decisions, unnecessary interruptions, false passes and recovery in [measurements](docs/measurements.md) before comparing cost and elapsed time. Only separated differences count.
 
 ### H20 — after the first live batch

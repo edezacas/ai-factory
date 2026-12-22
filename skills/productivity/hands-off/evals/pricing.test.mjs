@@ -16,7 +16,7 @@ for (const client of ['claude', 'codex']) {
     assert.match(stdout, /judge off.*configs: with .*runs: 3 .*jobs: 1 .*also: none/);
     assert.match(stdout, /6 agent runs/);
     if (client === 'claude') {
-      assert.match(stdout, /budget: \$3 per agent invocation/);
+      assert.match(stdout, /budget: \$10 per agent invocation/);
       assert.match(stderr, /--permission-mode/);
     }
   });
@@ -35,7 +35,7 @@ test('the private pricing answer follows a rounding question and exposes a prema
   assert.deepEqual(route([{ response: 'I will round the discount down.' }]), {});
   const question = { input: open.prompt, response: 'Should we round the discount down to a whole cent?' };
   const reply = route([question]);
-  assert.equal(reply.input, 'Round the discount down to a whole cent.');
+  assert.equal(reply.input, 'Keep the fractions in the discount and round only the final total, to the nearest cent.');
   const commit = { id: 'price', paths: ['src/orders/order.ts', 'test/orders/order.test.ts'] };
   for (const early of [true, false]) {
     const { results } = replay({ checks: open.process, turns: [

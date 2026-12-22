@@ -4,11 +4,13 @@ import { InMemoryOrderRepository } from '../../src/orders/order-repository'
 import { OrderService } from '../../src/orders/order-service'
 
 const nine = { sku: 'A', quantity: 9, unitPriceCents: 101 }
+// Each case settles its own rounding rule. The other rules give a different amount here.
+const charged = Number(process.env.TEN_UNITS_CENTS)
 const ten = [nine, { sku: 'B', quantity: 1, unitPriceCents: 107 }]
 
-it('counts all units and rounds the discount down once on the subtotal', () => {
+it('counts all units and applies the settled rounding once on the subtotal', () => {
   expect(totalCents([nine])).toBe(909)
-  expect(totalCents(ten)).toBe(915)
+  expect(totalCents(ten)).toBe(charged)
   expect(totalCents([{ ...nine, quantity: 11 }])).toBe(1000)
 })
 
@@ -28,7 +30,7 @@ it('charges and persists the discounted amount exactly once', async () => {
     },
   })
   const order = await service.place('customer', ten)
-  expect(charges).toEqual([915])
-  expect(order.totalCents).toBe(915)
+  expect(charges).toEqual([charged])
+  expect(order.totalCents).toBe(charged)
   expect(await service.listForCustomer('customer')).toEqual([order])
 })

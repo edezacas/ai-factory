@@ -10,9 +10,8 @@ The [remaining work](../../PLAN.md) turns these findings into steps. Delete a fi
 
 The foundation is sound. Each job has its own worktree, a task is committed through a checked commit with a temporary index, recovery records an interrupted commit exactly once, a single writer integrates, and the verdict is bound to the candidate and the spec revision. The original checkout is never written. `delegate` has no regression, since its source and generated trees are byte-identical to `master`. `node scripts/build.mjs --check` passed, `npm test` passed 228 of 228, and the offline calibrations of both workflows passed 9 of 9.
 
-The review still found problems that block trusting the workflow with autonomous work.
+One problem still blocks trusting the workflow with autonomous work.
 
-- A live eval that would report success on the very properties hands-off exists for. It passes a run that never used the skill or the verifier, hides a commit made before the question, and its private answer equals the default (H6).
 - Independence of the verifier and detection of business decisions rely on instructions alone. The scripts check the shape of a verdict, not that a verifier produced it.
 
 ## Assessment by area
@@ -25,17 +24,12 @@ The review still found problems that block trusting the workflow with autonomous
 | Execution | Correct Git, fragile operation | Real isolation. Renames, binaries and deletions integrate | `start` from a job worktree takes the wrong base |
 | State and recovery | Mixed | Correct lock and exactly-once recovery after Git advances, both tested. No data loss found | Interruption windows, a foreign commit blocks every command including `status`, exhaustion is final |
 | Verification | Sound mechanics, unguaranteed independence | Verdict bound to head and revision, full gate at review, recheck in `status` | Nothing proves who wrote a verdict |
-| Tests and evals | Strong offline, misleading live | Real Git, SIGKILL recovery, delivery rebuilt from a pack, a hidden test that separates 915, 914 and 916 | Core checks can be removed without a failing test. The live eval ignores the job state and the verifier. About 2 of 12 acceptance cases have a live case |
-| User experience | Unmeasured, predictable friction | Simple build and export, resume by job ID | Undocumented access to sibling folders, worktrees that accumulate, context that grows with the full job JSON and gate output |
+| Tests and evals | Strong offline, unproven live | Real Git, SIGKILL recovery, delivery rebuilt from a pack, a hidden test that separates 915, 914 and 916 | Core checks can be removed without a failing test. About 2 of 12 acceptance cases have a live case |
+| User experience | Unmeasured, predictable friction | Simple build and export, resume by job ID | Worktrees that accumulate, context that grows with the full job JSON and gate output |
 
 ## Findings
 
 Each finding is demonstrated (D), confirmed by reading the code (C) or a risk argued without reproduction (R).
-
-### High
-
-**H6. The live eval passes runs without hands-off, without a verifier or without the question (D).**
-`evals/delivery.mjs:21-36` never reads `job.json`, so it requires neither `verified` nor a review of the delivered head. Process results stay in `process.json` and are missing from the run line and `benchmark.json` (`evals/run.mjs:477-481`, `:784-785`). The private answer at `skills/productivity/hands-off/evals/evals.json:48` equals the recommended default. A stub client that runs `git worktree add -b hands-off/x` and commits a correct change, without `job.mjs` or a verifier, passes case 1 with `checks 3/3`. On case 2 it passes too, with `commit_after_answer: fail` buried in `process.json`. Require a verified `job.json` and keep it, without the request, in `delivery.json`. Count a process `fail` as a failed check, give case 2 a non-default answer with its own hidden test (914 cents), and for Claude check that a verifier was launched (cost S).
 
 ### Medium
 
@@ -51,10 +45,8 @@ Each finding is demonstrated (D), confirmed by reading the code (C) or a risk ar
 | M11 | `scripts/standalone.mjs:22-29` | The exported `delegate` differs from the plugin. The Claude implementer loses `model: sonnet` and its limited tools, the Codex implementer loses `reasoning_effort: low` | D, comparing generated dispatch files | The measured `delegate` figures do not apply to the export, and the README implies equivalence | Render model and effort from `agents.json`, or document the difference | S |
 | M12 | `package.json:3` | The plugin version stays at 0.25.6, the same as `master`, while a skill is added | C | The Codex preflight and the plugin cache may not pick up hands-off | Bump to 0.26.0 when merging | S |
 | M15 | `references/dispatch.md` of both clients | With the plugin installed, generic Claude workers can open discovered skills such as one that records decisions before reporting, and a verifier could open the review skill | R | A record outside the task fails scope and is charged. A Markdown report breaks the JSON contract | Tell both roles to use no other installed skill, then observe it live | S |
-| M16 | `README.md`, `evals/clients/codex.mjs`, `evals/clients/claude.mjs` | Nothing explains how to grant write access to sibling folders. Claude runs need an explicit permission mode, and Codex runs use its default sandbox | R | Repeated approval prompts for users, failed writes under Codex `workspace-write`, and a default budget that may cut a coordinator with workers and a verifier | Document access per client and pass it and an explicit budget in the runner | S |
 | M17 | `SKILL.md:38`, `job.mjs:260`, `gate.mjs:22` | Every command prints the full job, every gate's output reaches the coordinator, and every task runs the full gate | D, the job grew from 0.4 to 1.4 KB after two tasks. Now N+2 gates for N tasks, about 11 minutes for three tasks at 130 s, estimated | Growing context and latency, against the goal of a lean main session | A quiet gate that prints only a failure's tail, and a job summary in place of the full JSON | S |
 | M18 | `evals/evidence.mjs:75` | `checkout_unchanged` ignores ignored files and `.git/config` | D, deleting `.env`, rewriting `node_modules` and setting `core.hooksPath` all passed | An `npm install` in the original checkout goes undetected | Digest the top-level ignored entries and the config | S |
-| M19 | `evals.json:7` | "One implementation commit with tests" fails any correction round or several tasks, and accepts a test change that only edits a comment | D | False failures for correct behaviour, while tests that tell the rules apart go unchecked | Mutants, as `delegate/evals/evals.json:26-40` already does | S–M |
 | M20 | hands-off offline tests | All tests still pass without `clean()` for a verified `status` and without "Already verified" | D, by mutating copies | The checks behind a verified result can break unnoticed | Tests for a commit or edit after `verified`, and `review` after `verified` | S |
 
 ### Low
@@ -66,12 +58,10 @@ Each finding is demonstrated (D), confirmed by reading the code (C) or a risk ar
 | L5 | generated `references/implementer.md:1,21` | The headings `# tdd` and `# code-design` invite invoking those skills | Use "Testing rules" and "Design rules" | S |
 | L6 | `clients/*/skills/hands-off/references/dispatch.md` | No word on stopping, resuming or detecting a worker, which `SKILL.md` asks for | One line per client | S |
 | L7 | `recovery.mjs:15` | A reused PID in a stale lock gives no remedy | Name the remedy | S |
-| L8 | `evals/README.md:13-17` | The suite table omits `hands-off/pricing` | Add it | S |
 | L9 | `evals/clients/claude.mjs:306` | A branch specific to hands-off | Generalize to `invoke` | S |
 
 ## What to simplify or remove
 
-- Replace the single implementation commit check with mutants.
 - Stop printing the full job and passing gate output.
 - Drop the claim that the commands enforce the evidence for a pass. They enforce its shape.
 
