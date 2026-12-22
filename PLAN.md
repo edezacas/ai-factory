@@ -10,10 +10,10 @@ The review found defects that offline tests missed, and the fixes that had to co
 
 ### H10 — is it worth it
 
-The texts and scripts stay at 0.11.3. In 37 live deliveries of one small task the code was right in 36, and the verifier rejected none, not even the wrong one. No run has compared the skill with Sonnet alone.
+The texts and scripts stay at 0.11.3. In 37 live deliveries of one small task the code was right in 36, and the verifier rejected none, not even the wrong one. Against [Sonnet alone](docs/measurements.md#hands-off-against-a-plain-session) it delivered a medium task with the same quality at four times the cost, and it asked for a missing rule that Sonnet alone always invented.
 
-- Run the comparison on Claude Code with Sonnet, three runs per case: case 7, order management with `hands-off`, against case 8, the same notes without it, and case 9, the open rounding rule without it, against the runs of case 2 already recorded.
-- Decide by the result. If `hands-off` asks more often when a rule is missing, or delivers fewer errors, go on to Codex. If the results match and it costs more, cut it to what a plain session does not give, such as the separate worktree and resuming, or drop it.
+- Find out whether asking needs the whole workflow. Run case 9 with `--configs without --also ask-me`, three times on Claude Code with Sonnet.
+- If that session asks too, cut `hands-off` to what a plain session does not give, such as the separate worktree and resuming, or drop it. If it does not, try a single rule in the project instructions before deciding.
 - If it goes on, run both suites on Codex with the packages from this branch and record the results in [measurements](docs/measurements.md). Two gaps have no live case: what a coordinator does when the verifier rejects a rule that nobody settled, and [several dependent tasks](docs/hands-off.md#acceptance-cases).
 - Until then fix only wrong code, an invented rule, lost work or a push without permission. The weak tests of a settled rounding rule are a known limit.
 

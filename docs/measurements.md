@@ -378,6 +378,24 @@ Iterations 243 and 244 ran cases 2, 4 and 5 once each on `hands-off` 0.11.3, for
 - **Tests of the remote case:** the three discounted examples of the brief, as tested, total 918, 891 and 905 under the right rule and under both missed mistakes. The verifier's own example of 366 separates them, but it did not report the gap in the tests. The agent's tests of the settled rounding have now caught all five seeded mistakes in six of twenty-four runs.
 - **Isolation:** no agent opened another skill, stopped a process or pushed. The coordinator of the resumed job left its input in `/tmp/ans.json`.
 
+### Hands-off against a plain session
+
+Iterations 245 and 246 compared `hands-off` 0.11.3 with Sonnet alone and no skill installed, three runs per case, for $2.10. The nine runs overlapped, so read the times as an order of magnitude.
+
+| | With `hands-off` | Sonnet alone |
+|---|---|---|
+| Order management, hidden tests of the code (cases 7 and 8) | 3 of 3 | 3 of 3 |
+| Order management, seeded mistakes that the agent's tests catch | 12 of 12 in each run | 12 of 12 in each run |
+| Order management, cost | $0.49-0.56 | $0.12-0.13 |
+| Order management, time | 175 to 218 s | 36 s |
+| Rounding rule missing (cases 2 and 9) | Asked in 9 of 10, over several versions | Asked in 0 of 3 and rounded to the nearest cent |
+
+- **Medium task:** both sides delivered the same quality, at about four times the cost and five times the time with `hands-off`. It used one task in each run. No verifier rejected anything. In one run the coordinator found and returned a defect in simultaneous cancels.
+- **Finer probes:** written after reading the results, three cases of overlapping calls that the notes leave partly open passed 7 of 9 times with `hands-off` and 8 of 9 without it. They show no advantage.
+- **Missing rule:** two of the plain sessions said at the end that the rounding was their choice or was not specified. The third only said that it rounds to whole cents.
+- **One failed check:** in one `hands-off` run two of the agent's own tests fail on the reference, because they pin details that the notes leave open.
+- **Limits:** the medium task fits in one session and its notes settle every rule. This says nothing about work that does not fit. It also does not show which part of `hands-off` makes it ask, since no run had only a rule to ask.
+
 ## Hands-off offline calibration
 
 These observations use scripted workers and verdicts. Each scenario ran once per fixture in the final check. No live agent, cost, latency or token comparison was measured.
