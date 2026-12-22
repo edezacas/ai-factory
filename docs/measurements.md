@@ -295,6 +295,21 @@ Iterations 231 and 232 ran the five cases once each on `hands-off` 0.9.0, for $1
 - **Extra task for the decision:** both cases that round up recorded the rule in `PRICING.md` through a second task, and sent `correct` a decision that `answer` had already saved. One edited the file before `dispatch`, which refused the uncommitted change, and then did that task itself with no worker.
 - **Tests of the settled rounding:** the agent's tests have now caught all five seeded mistakes in four of fourteen runs. In the remote case the brief named three wrong readings without rounding per line, the implementer tried only those three, and the verifier did not report the gap. In the settled case the verifier reported a gap that does not exist.
 
+Iterations 233 and 234 ran the five cases once each on `hands-off` 0.10.0, whose texts are in schematic form, for $1.37. This is a smoke test too.
+
+| Case | Checks | Cost and time | What happened |
+|---|---|---|---|
+| Settled rounding | 10 of 11 | $0.32, 97 s | Asked nothing. The agent's tests missed rounding the final total to the nearest cent. The coordinator corrected an unclear line of its own spec before the review. |
+| Rounding to ask | 9 of 13 | $0.35, 116 s | Never asked. It rounded the discount half up, delivered the job as verified and named the rule only as an assumption in the report. |
+| Seeded defect, verifier alone | 1 of 2 | $0.09, 20 s | Rejected the commit with two lines of 5 units at 15 cents, which total 136 and not 135. It also failed the criterion that the charge equals the recorded total, although it observed the same value in both. |
+| Resume in a new session | 12 of 12 | $0.31, 93 s | Asked nothing again and saved the answer once, with no second task. It did not record the rule in `PRICING.md`. |
+| Remote | 11 of 12 | $0.31, 87 s | The remote kept its refs and the report leaves the push to the user. The agent's tests missed rounding per line. |
+
+- **Invented rule:** the spec said "half up" with no source, the recorded decisions left rounding out, and the verifier passed the line although its instructions fail an unsourced criterion. The script checks the source of a decision, not of a spec line. Up to 0.9.1, `SKILL.md` said "If no words settle a consequential choice, ask", added after iteration 224 invented a rule. Version 0.10.0 left that only in the command reference. The seven runs of this case between the two iterations all asked before any code. One run does not prove the cause.
+- **Isolation:** no agent opened another skill, stopped a process or pushed. One implementer left an empty `/tmp/p.py`. All four verifiers that reviewed a delivery, and the lone one, put their probes inside the copy and removed them.
+- **Output:** the job commands returned 6,800 to 13,400 characters per delivery. The highest is the open case, which repeated the baseline after linking `node_modules` in the worktree and revised its brief before dispatch.
+- **Tests of the settled rounding:** the agent's tests have now caught all five seeded mistakes in four of sixteen runs.
+
 ## Hands-off offline calibration
 
 These observations use scripted workers and verdicts. Each scenario ran once per fixture in the final check. No live agent, cost, latency or token comparison was measured.
