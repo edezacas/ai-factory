@@ -60,7 +60,7 @@ The main session owns scope and reviews decisions. A fresh implementer gets one 
 
 Check each task's scope and tests before committing its changes to the job branch. Every check runs on top of the tasks already integrated, so it covers the combined change. The commit [skips the project's Git hooks](decisions/hands-off/job-commits-skip-hooks.md), so it holds exactly what passed. Record the task's base and resulting commit. When a check fails, return the task for correction before starting another. Never drop a required task because its worker failed.
 
-Once every required task is integrated, include any durable decision records and run the full gate on the final candidate. Integration stays on the job's local branch. No automatic push, PR, merge into the user's branch, deployment or changes to shared data.
+Each task documents the durable decisions it applies. Once every required task is integrated, run the full gate on the final candidate. Integration stays on the job's local branch. No automatic push, PR, merge into the user's branch, deployment or changes to shared data.
 
 ### 5. Verify the whole request independently
 

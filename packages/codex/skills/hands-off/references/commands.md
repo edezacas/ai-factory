@@ -37,7 +37,7 @@ Supply JSON to commands that take input on stdin, using a quoted heredoc or equi
 
 - `revise <job> <task>` takes `{"brief":"updated complete task","files":["src/orders.ts","test/orders.test.ts"]}` for a pending or running task. Omit files to retain them. It preserves prerequisites, decisions and correction budget.
 - `hold <job> <task>` takes `{"question":"..."}` while pending or running. Stop that worker first. Do this before waiting for a user decision, including one discovered while planning.
-- `answer <job> <task>` takes `{"answer":"verbatim user reply","brief":"updated complete task","spec":"updated complete criteria"}`. Omit spec if unchanged. For multiple affected tasks update each hold. A task held before it started returns to pending. A started one returns to running with its edits in place, so give its `file` to a worker without another `dispatch`.
+- `answer <job> <task>` takes `{"answer":"verbatim user reply","brief":"updated complete task","spec":"updated complete criteria"}`. Omit spec if unchanged. It saves the reply as a decision with the user as its source. To change the files of the task use `revise` afterwards. For multiple affected tasks update each hold. A task held before it started returns to pending. A started one returns to running with its edits in place, so give its `file` to a worker without another `dispatch`.
 
 ## Work
 
