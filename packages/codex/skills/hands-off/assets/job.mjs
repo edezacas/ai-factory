@@ -43,6 +43,13 @@ function tasks(list, prior = []) {
   return result;
 }
 
+function jobs(repo) {
+  const root = join(repo, 'hands-off');
+  return (existsSync(root) ? readdirSync(root, { withFileTypes: true }) : [])
+    .filter(entry => entry.isDirectory() && slug(entry.name) && existsSync(join(root, entry.name, 'job.json')))
+    .map(entry => read(join(root, entry.name, 'job.json')));
+}
+
 async function run(repo, dir) {
   const file = join(dir, 'job.json');
   const harness = join(dir, 'harness.json');
@@ -85,23 +92,39 @@ async function run(repo, dir) {
     requireThat(result.status === 0, 'Setup failed: ' + job.setup);
   }
   if (action === 'start') {
-    requireThat(!existsSync(file), 'Job exists, resume with status');
-    const original = realpathSync(git('.', 'rev-parse', '--show-toplevel'));
-    const base = git(original, 'rev-parse', '--verify', '--end-of-options', (arg || 'HEAD') + '^{commit}');
-    // Git cannot create a child ref when the prefix is itself a branch.
-    const taken = git(original, 'branch', '--list', 'hands-off');
-    const branch = (taken ? 'hands-off-jobs/' : 'hands-off/') + id;
-    const path = join(dirname(original), basename(original) + '-hands-off-' + id);
-    requireThat(!existsSync(path), 'Job path exists');
-    git(original, 'worktree', 'add', '-q', '-b', branch, path, base);
-    job = { version: 1, repo, id, original, path, branch, base, head: base, status: 'setup',
-      revision: 0, tasks: [], decisions: [], failures: [], remaining: 3 };
+    if (existsSync(file)) {
+      job = read(file);
+      requireThat(job.status === 'starting', 'Job exists, resume with status');
+    } else {
+      const here = realpathSync(git('.', 'rev-parse', '--show-toplevel'));
+      // Another job's checkout holds its unintegrated work, so begin at the project it came from.
+      const original = jobs(repo).find(other => [other.path, other.path + '.review'].includes(here))?.original ?? here;
+      const base = git(original, 'rev-parse', '--verify', '--end-of-options', (arg || 'HEAD') + '^{commit}');
+      // Git cannot create a child ref when the prefix is itself a branch.
+      const taken = git(original, 'branch', '--list', 'hands-off');
+      const branch = (taken ? 'hands-off-jobs/' : 'hands-off/') + id;
+      const path = join(dirname(original), basename(original) + '-hands-off-' + id);
+      requireThat(!existsSync(path), 'Job path exists');
+      requireThat(!git(original, 'branch', '--list', branch), 'Branch exists: ' + branch);
+      job = { version: 1, repo, id, original, path, branch, base, head: base, status: 'starting',
+        revision: 0, tasks: [], decisions: [], failures: [], remaining: 3 };
+      // Saved first, so a repeated start can tell its own branch and worktree from the user's.
+      save();
+    }
+    const { original, path, branch, base } = job;
+    if (!existsSync(path)) {
+      const created = git(original, 'branch', '--list', branch);
+      git(original, 'worktree', 'add', '-q', ...(created ? [path, branch] : ['-b', branch, path, base]));
+    }
+    clean();
+    job.status = 'setup';
     save();
     return job;
   }
 
   job = read(file);
   requireThat(job.version === 1 && job.id === id && job.repo === repo, 'Unknown job identity or version');
+  requireThat(job.status !== 'starting', 'Interrupted while starting, repeat start');
   identity();
   function finish(task) {
     cleanTree(job.path);
@@ -112,11 +135,23 @@ async function run(repo, dir) {
   const started = () => job.tasks.find(t => t.base && t.state !== 'integrated');
   // Git can advance before the coordinator writes progress. A matching parent and
   // tree identify the checked snapshot even if the previous session disappeared.
-  if (head(job.path) !== job.head) {
+  const current = head(job.path);
+  if (current !== job.head) {
     const task = started();
-    requireThat(task?.state === 'running', 'Unexpected job HEAD');
-    recover(job, join(dir, task.id + '.intent'));
-    finish(task);
+    if (task?.state === 'running' && recover(job, join(dir, task.id + '.intent'))) finish(task);
+    else {
+      const descends = spawnSync('git', ['merge-base', '--is-ancestor', job.head, current], { cwd: job.path }).status === 0;
+      requireThat(!task && descends, `Unexpected job HEAD${task ? `, task ${task.id} is ${task.state}` : ''}. `
+        + `To return to the recorded commit and keep the changes, run git -C "${job.path}" reset --soft ${job.head}`);
+      // Nobody can tell who made these commits, so they join the job without its verdict.
+      (job.adopted ??= []).push({ from: job.head, to: current });
+      job.head = current;
+      job.revision++;
+      delete job.review;
+      if (!job.tasks.length) delete job.baseline;
+      else if (job.status !== 'exhausted') job.status = 'active';
+      save();
+    }
   }
   if (job.status === 'verified') clean();
   if (action === 'status') return job;
@@ -217,15 +252,7 @@ async function run(repo, dir) {
 try {
   const repo = common('.');
   if (action === 'list') {
-    const root = join(repo, 'hands-off');
-    const jobs = [];
-    for (const entry of existsSync(root) ? readdirSync(root, { withFileTypes: true }) : []) {
-      const file = join(root, entry.name, 'job.json');
-      if (!entry.isDirectory() || !slug(entry.name) || !existsSync(file)) continue;
-      const { id, path, branch, status } = read(file);
-      jobs.push({ id, path, branch, status });
-    }
-    console.log(JSON.stringify(jobs));
+    console.log(JSON.stringify(jobs(repo).map(({ id, path, branch, status }) => ({ id, path, branch, status }))));
     process.exit(0);
   }
   requireThat(slug(id), 'Expected action and lowercase job ID');

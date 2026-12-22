@@ -417,9 +417,131 @@ test('a job refuses a replaced worktree and a saved state that is not its own', 
   }
 });
 
-test('a commit the job did not make is reported while a task runs', t => {
+test('a commit made while a task runs is reported with a remedy that keeps its changes', t => {
   const { run, job } = started(t);
   git(job.path, 'add', '.');
   git(job.path, 'commit', '-qm', 'by hand');
-  run('status', undefined, /unexpected job HEAD/i);
+  run('status', undefined, /unexpected job HEAD.*task one is running/i);
+  // The message has to be enough to continue.
+  git(job.path, 'reset', '-q', '--soft', job.base);
+  const { head, remaining } = run('close one');
+  assert.equal(git(job.path, 'show', head + ':one.txt'), 'one');
+  assert.equal(remaining, 3);
+});
+
+test('a commit made between tasks joins the job as a new revision', t => {
+  const { run } = fixture(t);
+  const job = run('start');
+  run('baseline');
+  const { revision } = run('plan', plan(task('one'), task('two')));
+  run('hold two', { question: 'Which text?' });
+  write(job.path, 'user', 'by hand');
+  git(job.path, 'commit', '-qam', 'by hand');
+  const head = git(job.path, 'rev-parse', 'HEAD');
+  const adopted = run('status');
+  assert.deepEqual([adopted.head, adopted.revision, adopted.status, adopted.base], [head, revision + 1, 'active', job.base]);
+  assert.deepEqual(adopted.adopted, [{ from: job.base, to: head }]);
+  assert.deepEqual(run('status'), adopted);
+  assert.equal(run('dispatch').tasks[0].base, head);
+});
+
+test('a commit made before planning needs its own passing baseline', t => {
+  const { run } = fixture(t, 'grep -q base user');
+  const job = run('start');
+  run('baseline');
+  write(job.path, 'user', 'broken');
+  git(job.path, 'commit', '-qam', 'by hand');
+  run('plan', plan(task('one')), /baseline/i);
+  run('baseline', undefined, /FAIL/);
+  write(job.path, 'user', 'base again');
+  git(job.path, 'commit', '-qam', 'repair');
+  assert.equal(run('baseline').baseline, 'pass');
+  assert.equal(run('plan', plan(task('one'))).status, 'active');
+});
+
+test('a commit made by hand does not renew an exhausted budget', t => {
+  const { run, root, job } = started(t, 'test ! -f ../block');
+  run('close one');
+  write(root, 'block', '');
+  for (let i = 0; i < 3; i++) run('review', undefined, /FAIL/);
+  assert.equal(run('status').status, 'exhausted');
+  git(job.path, 'commit', '-q', '--allow-empty', '-m', 'by hand');
+  const { status, remaining } = run('status');
+  assert.deepEqual([status, remaining], ['exhausted', 0]);
+});
+
+// Runs `command` where Git would create the worktree, then kills the coordinator.
+function interruptStart({ run, root }, command) {
+  const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  mkdirSync(join(root, 'bin'));
+  write(root, 'bin/git', `#!/bin/sh
+git="${real}"
+case " $* " in *" worktree add "*) ${command || ':'}; echo killed >&2; kill -9 $PPID; exit 1;; esac
+exec "$git" "$@"
+`);
+  chmodSync(join(root, 'bin/git'), 0o755);
+  const { PATH } = process.env;
+  process.env.PATH = join(root, 'bin') + ':' + PATH;
+  try { run('start', undefined, /^/); } finally { process.env.PATH = PATH; }
+}
+
+for (const [moment, command] of [
+  ['before the worktree exists', ''],
+  ['with only the branch created', '"$git" branch hands-off/shop'],
+  ['before the job records the worktree', '"$git" "$@"'],
+]) {
+  test('a start interrupted ' + moment + ' can be repeated', t => {
+    const p = fixture(t);
+    const { run, original } = p;
+    interruptStart(p, command);
+    run('status', undefined, /start/i);
+    write(original, 'user', 'later');
+    git(original, 'commit', '-qam', 'later');
+    const job = run('start');
+    assert.equal(job.status, 'setup');
+    assert.equal(job.base, git(original, 'rev-parse', 'HEAD^'));
+    assert.equal(git(job.path, 'rev-parse', 'HEAD'), job.base);
+    assert.equal(readFileSync(join(job.path, 'user'), 'utf8'), 'base');
+    assert.equal(run('baseline').baseline, 'pass');
+    run('start', undefined, /job exists/i);
+  });
+}
+
+test('repeating a start refuses a folder of the user or a half-written worktree', t => {
+  const p = fixture(t);
+  const path = p.original + '-hands-off-shop';
+  interruptStart(p, '');
+  mkdirSync(path);
+  p.run('start', undefined, /not a git repository/i);
+  rmSync(path, { recursive: true });
+  git(p.original, 'worktree', 'add', '-qb', 'hands-off/shop', path);
+  rmSync(join(path, 'user'));
+  p.run('start', undefined, /uncommitted/i);
+  git(path, 'restore', 'user');
+  assert.equal(p.run('start').status, 'setup');
+});
+
+test('starting never adopts a branch of the user', t => {
+  const { run, original } = fixture(t);
+  git(original, 'branch', 'hands-off/shop');
+  run('start', undefined, /branch exists/i);
+  assert.deepEqual(run('list'), []);
+});
+
+test('a job started from another job or its review copy begins at the project', t => {
+  const { run, job, original } = started(t);
+  run('close one');
+  const { path } = run('review');
+  for (const [id, cwd] of [['next', job.path], ['after', path]]) {
+    const next = run('start', undefined, null, cwd, undefined, id);
+    assert.equal(next.base, job.base);
+    assert.equal(next.original, original);
+    assert.equal(next.path, original + '-hands-off-' + id);
+  }
+  // A worktree of the user is a project checkout like any other.
+  git(original, 'worktree', 'add', '-qb', 'mine', original + '-mine');
+  write(original + '-mine', 'user', 'mine');
+  git(original + '-mine', 'commit', '-qam', 'mine');
+  const own = run('start', undefined, null, original + '-mine', undefined, 'own');
+  assert.equal(own.base, git(original, 'rev-parse', 'mine'));
 });

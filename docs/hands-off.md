@@ -114,6 +114,7 @@ The [implementation spec](hands-off/SPEC.md) describes the current limits and th
 | Several tasks with a dependency | One task runs at a time in the job worktree. The dependent task starts only after its prerequisites are committed with passing checks. |
 | Interruption between a commit and recording progress | Resume the same job, record each change once and preserve any unexpected edits. |
 | Missing business rule versus a rule already in the project | Ask only in the first case. No affected commit before the answer. The tests distinguish plausible alternatives. |
+| Someone commits on the job branch | Between tasks the commit joins the job and the result needs another review. With a started task, explain how to return to the recorded commit without losing the changes. |
 | An important choice appears mid-stage | Hold the affected change and start no other task. Resume with the answer in a fresh session, with the edits in place, and commit once. |
 | Two technical failures with a discoverable fix | Diagnose and fix without a user answer. The supervised workflow still stops at its existing limit. |
 | Green suite with a seeded regression or an incomplete spec | Independent verification catches the mismatch, correction fixes it and the new revision is verified. |

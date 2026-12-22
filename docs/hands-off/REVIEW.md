@@ -21,8 +21,8 @@ One problem still blocks trusting the workflow with autonomous work.
 | Architecture | Sound base | Separate roles, small self-contained scripts, private state in the common Git directory written atomically | Independence and decisions depend on the model |
 | Engineering skills | Good | Composed at build time with `--check` in CI, so changes to the testing, design and review rules propagate. The verifier gets only the criteria. Atomic build | Generic workers see the installed skills |
 | Autonomy and decisions | Weak guarantees | Only the coordinator asks the user. `hold` and `answer` let independent work continue | Nothing prevents `close` without `hold`. Nothing proves that the stored request and decisions are the user's words |
-| Execution | Correct Git, fragile operation | Real isolation. Renames, binaries and deletions integrate | `start` from a job worktree takes the wrong base |
-| State and recovery | Mixed | Correct lock and exactly-once recovery after Git advances, both tested. No data loss found | Interruption windows, a foreign commit blocks every command including `status`, exhaustion is final |
+| Execution | Correct Git | Real isolation. Renames, binaries and deletions integrate | None known |
+| State and recovery | Mixed | Correct lock and exactly-once recovery after Git advances, both tested. No data loss found | Exhaustion is final |
 | Verification | Sound mechanics, unguaranteed independence | Verdict bound to head and revision, full gate at review, recheck in `status` | Nothing proves who wrote a verdict |
 | Tests and evals | Strong offline, unproven live | Real Git, SIGKILL recovery, delivery rebuilt from a pack, a hidden test that separates 915, 914 and 916 | About 2 of 12 acceptance cases have a live case |
 | User experience | Unmeasured, predictable friction | Simple build and export, resume by job ID | Worktrees that accumulate, context that grows with the full job JSON and gate output |
@@ -35,10 +35,7 @@ Each finding is demonstrated (D), confirmed by reading the code (C) or a risk ar
 
 | # | Where | Problem and scenario | Evidence | Impact | Minimal fix | Cost |
 |---|---|---|---|---|---|---|
-| M3 | `job.mjs:100-109`, `recovery.mjs:36,39` | A commit by the user, the verifier or a worker makes every command fail, `status` included, with no task or remedy named | D | A blocked job without data loss. `list` still says `verified` | Adopt a descendant head with a new revision and no verdict, let `status` report instead of throwing, name task and remedy | S–M |
-| M4 | `job.mjs:77-81` | `start` creates the worktree before `save()`, after which "Job path exists" never clears | D, killed process | A job that can neither resume nor start again | Adopt a registered worktree on the expected branch | S |
 | M6 | `job.mjs` | No command removes a job | D | Job folders and branches pile up next to the user's project | Add an `abandon` command that refuses to delete unsaved work | S–M |
-| M7 | `job.mjs:71-72` | `start` from a previous job's worktree takes that job's head as base and that worktree as the original checkout | D | A second request in the same session carries unintegrated work | Resolve the main worktree, or require an explicit base | S |
 | M10 | `scripts/standalone.mjs:5,26` | A fixed client list and client-specific dispatch text inside the script | C | Breaks "adding a client touches only `clients/<client>/`" | Read clients from `clients/` and move the text to each client | S |
 | M11 | `scripts/standalone.mjs:22-29` | The exported `delegate` differs from the plugin. The Claude implementer loses `model: sonnet` and its limited tools, the Codex implementer loses `reasoning_effort: low` | D, comparing generated dispatch files | The measured `delegate` figures do not apply to the export, and the README implies equivalence | Render model and effort from `agents.json`, or document the difference | S |
 | M12 | `package.json:3` | The plugin version stays at 0.25.6, the same as `master`, while a skill is added | C | The Codex preflight and the plugin cache may not pick up hands-off | Bump to 0.26.0 when merging | S |

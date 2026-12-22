@@ -338,8 +338,19 @@ test('a verified job stops vouching for a changed worktree and accepts no second
   write(job.path, 'one.txt', 'one\n');
   assert.equal(run('status').status, 'verified');
 
-  git(job.path, 'commit', '-q', '--allow-empty', '-m', 'later');
-  run('status', undefined, /HEAD/);
+  write(job.path, 'user', 'by hand');
+  git(job.path, 'commit', '-qam', 'later');
+  const { status, review, remaining } = run('status');
+  assert.deepEqual([status, review, remaining], ['active', undefined, 3]);
+  assert.equal(run('list')[0].status, 'active');
+  const packet = run('review');
+  assert.equal(packet.head, git(job.path, 'rev-parse', 'HEAD'));
+  assert.equal(run('verdict', pass(packet)).status, 'verified');
+
+  git(job.path, 'reset', '-q', '--hard', 'HEAD^');
+  run('status', undefined, /unexpected job HEAD/i);
+  git(job.path, 'reset', '-q', '--hard', packet.head);
+  assert.equal(run('status').status, 'verified');
 });
 
 test('the review never removes a worktree of the user at its path', t => {

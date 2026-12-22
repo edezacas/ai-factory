@@ -31,13 +31,13 @@ export function lock(dir) {
   return () => rmdirSync(join(target, pid));
 }
 
+// Returns whether HEAD is the commit that an interrupted close had prepared.
 export function recover(job, intent) {
   const git = (...args) => execFileSync('git', args, { cwd: job.path, encoding: 'utf8' }).trimEnd();
-  if (!existsSync(intent)) throw Error('Unexpected job HEAD');
+  if (!existsSync(intent)) return false;
   const { tree } = JSON.parse(readFileSync(intent, 'utf8'));
   const current = git('rev-parse', 'HEAD');
-  if (git('show', '-s', '--format=%P %T', current) !== job.head + ' ' + tree)
-    throw Error('Unexpected job HEAD');
+  if (git('show', '-s', '--format=%P %T', current) !== job.head + ' ' + tree) return false;
 
   // A crash after commit may have left the real index at its pre-commit tree.
   if (git('write-tree') !== tree) {
@@ -50,4 +50,5 @@ export function recover(job, intent) {
     // Git refuses to replace an entry staged since then.
     git('read-tree', '-i', '-m', job.head, current);
   }
+  return true;
 }
