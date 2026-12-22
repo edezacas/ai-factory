@@ -310,6 +310,19 @@ Iterations 233 and 234 ran the five cases once each on `hands-off` 0.10.0, whose
 - **Output:** the job commands returned 6,800 to 13,400 characters per delivery. The highest is the open case, which repeated the baseline after linking `node_modules` in the worktree and revised its brief before dispatch.
 - **Tests of the settled rounding:** the agent's tests have now caught all five seeded mistakes in four of sixteen runs.
 
+Iteration 235 ran the case with the rounding to ask three times on `hands-off` 0.10.1, for $1.04. The runs went at once, so their times do not compare with the others.
+
+| Run | Checks | Cost | What happened |
+|---|---|---|---|
+| 1 | 13 of 13 | $0.37 | Asked only about rounding, before creating the job. Its example gave the same total for two of its three options. |
+| 2 | 13 of 13 | $0.33 | Asked only about rounding, before creating the job. |
+| 3 | 13 of 13 | $0.34 | Asked only about rounding, before creating the job. |
+
+- **Asking:** version 0.10.1 returns to `SKILL.md` the rule to ask when no words settle a choice. The ten runs of this case with that rule there all asked before any code, and the one without it did not.
+- **Sources:** the three verifiers named where each rule came from, and gave the user's answer as the source of the rounding. No run tested whether they reject an invented rule.
+- **Documenting:** the three jobs added the rule to `PRICING.md` in the task that changed the code, with no second task or repeated decision.
+- **Isolation:** no agent opened another skill, stopped a process or pushed. The verifiers put their probes inside the copy and removed them. One coordinator left an empty `mktemp` directory.
+
 ## Hands-off offline calibration
 
 These observations use scripted workers and verdicts. Each scenario ran once per fixture in the final check. No live agent, cost, latency or token comparison was measured.
