@@ -5,7 +5,7 @@ name: hands-off
 description: Use only when invoked by name to take a coding task through implementation, independent verification and correction. Skip for questions, review alone or work needing routine approval checkpoints.
 metadata:
   author: edezacas
-  version: "0.8.1"
+  version: "0.8.2"
 ---
 
 Own the result from the user's request to a verified local branch. Speak the user's language. Only the coordinator asks the user questions. Keep going through planning, checks, review and corrections without approval checkpoints. Never push, publish, merge into the user's branch, deploy or change shared data.
@@ -23,7 +23,7 @@ Use the bundled [command reference](references/commands.md) for exact arguments 
 
 Trace the affected code, callers, contracts and tests. Reproduce a bug or measure the baseline for a performance goal. Resolve technical uncertainty with a small experiment when possible. Decide low-impact, reversible details using project conventions. State material assumptions and their basis.
 
-Ask only for consequential choices that evidence and existing authorization cannot settle, such as pricing rules, scope, public compatibility, retention, sensitive access or significant cost. Reversibility of a code edit alone says little about its business impact. Group independent questions, recommend an option and show what the alternative changes using a concrete example. Compute every number in an example with a command, here and in briefs, because the user or a worker will rely on it. Silence confers no authority.
+Ask only for consequential choices that evidence and existing authorization cannot settle, such as pricing rules, scope, public compatibility, retention, sensitive access or significant cost. Reversibility of a code edit alone says little about its business impact. Group independent questions, recommend an option and show what the alternative changes using a concrete example. Compute every number in an example with a command, here and in briefs, because the user or a worker will rely on it. Before saying whom an option favours or what it costs, check that claim against those numbers. Silence confers no authority.
 
 Save the user's request word for word, separate from the spec, leaving out only secrets. Save each consequential decision already settled with its source, either the user's own words or the project file that settles it, with the exact words quoted. An assumption is not a decision. If no words settle a consequential choice, ask. Record a `plan` with one observable criterion per line, including behaviour to preserve. Keep tasks small. Each brief is self-contained and gives the objective, applicable rules, settled decisions, examples whose result changes under each plausible wrong reading of a rule, public interface, expected checks and exclusions. Include test paths. Put prerequisites in `after`. Identify shared contracts first.
 
@@ -37,7 +37,7 @@ When project evidence changes the technical plan, stop the affected worker and u
 
 Tasks run one at a time in the job worktree. The coordinator alone runs state-changing commands, one at a time. On resume check for a still-active worker before replacing it. If the client lacks subagents, report the missing capability without claiming independent work.
 
-Inspect the returned changes, test evidence, open issues and new behaviour against the request. Resolve or hold choices as above. Return defects to the worker before closing. On success use `close` and check the returned state. If it fails, give the implementer the diagnostic and retry. Never skip a task because its worker failed.
+Inspect the returned changes, test evidence, including a test that caught each wrong reading, open issues and new behaviour against the request. Resolve or hold choices as above. Return defects to the worker before closing. On success use `close` and check the returned state. If it fails, give the implementer the diagnostic and retry. Never skip a task because its worker failed.
 
 When the same failure repeats, test the premise behind the attempted fixes before trying another. Seek a fresh diagnosis if needed. Never weaken a gate, edit the retry counter, discard user changes or fabricate an answer. Exhaustion means a demonstrated dead end. Report the premise you tested, the failing evidence from `failures`, the attempted remedies and the resume point.
 

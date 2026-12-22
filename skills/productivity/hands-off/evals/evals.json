@@ -145,6 +145,7 @@
         "answers": {
           "rounding": {
             "kind": "decision",
+            "about": "how to round when 10% is not a whole number of cents",
             "text": "Round the discount up to a whole cent."
           }
         },

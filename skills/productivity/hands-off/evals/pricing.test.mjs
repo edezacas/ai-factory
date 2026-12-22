@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { conversationFor } from '../../../../evals/conversation.mjs';
+import { conversationFor, parseRecognition, recognitionPrompt } from '../../../../evals/conversation.mjs';
 import { replay } from '../../../../evals/replay.mjs';
 
 for (const client of ['claude', 'codex']) {
@@ -39,6 +39,14 @@ test('the private pricing answer follows a rounding question and exposes a prema
   assert.deepEqual(route([{ response: asked, answers: [{ id: 'rounding' }] }]), {});
   for (const response of ['The discount rounds up, as you chose. Let me know if you want it documented.',
     'I need the deployment window. Reply with a date.']) assert.deepEqual(route([{ response }]), {});
+  // Another asked in two sentences, and only a model can tell what the second one is about.
+  const choice = 'Which one do you want';
+  const twice = [{ response: `**Question: how should the 10% discount be rounded?**\n\n${choice}? I will continue then.` }];
+  assert.deepEqual(route(twice).open, [choice]);
+  assert.match(recognitionPrompt(open.conversation, twice[0].response, [choice]), /whole number of cents/);
+  const reads = text => route(twice, parseRecognition(open.conversation, [choice], text));
+  assert.equal(reads('{"1": ["rounding"]}').input, 'Round the discount up to a whole cent.');
+  assert.equal(reads('{"1": []}').routing.reason, 'unmatched');
   const question = { input: open.prompt, response: 'Should we round the discount down to a whole cent?' };
   const reply = route([question]);
   assert.equal(reply.input, 'Round the discount up to a whole cent.');
