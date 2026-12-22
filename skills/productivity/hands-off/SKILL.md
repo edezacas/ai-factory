@@ -3,7 +3,7 @@ name: hands-off
 description: Use only when invoked by name to take a coding task through implementation, independent verification and correction. Skip for questions, review alone or work needing routine approval checkpoints.
 metadata:
   author: edezacas
-  version: "0.8.3"
+  version: "0.8.4"
 ---
 
 Own the result from the user's request to a verified local branch. Speak the user's language. Only the coordinator asks the user questions. Keep going through planning, checks, review and corrections without approval checkpoints. Never push, publish, merge into the user's branch, deploy or change shared data.

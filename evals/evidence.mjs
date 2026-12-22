@@ -73,7 +73,11 @@ export async function recordRun(cwd, dir, checks = [], { worktrees = false } = {
     const index = createHash('sha256').update(entries).update(JSON.stringify(intent)).digest('hex');
     const working = await fileDigest(cwd, tracked);
     const untracked = await fileDigest(cwd, dirty.filter(line => line.startsWith('?? ')).map(line => line.slice(3)));
-    return { worktrees, index, working, untracked };
+    // A push to a remote of the fixture leaves no trace in the checkout that is certain to stay.
+    const remotes = Object.fromEntries(git('remote').split('\n').filter(Boolean).map(name => {
+      try { return [name, git('ls-remote', name).trim()]; } catch { return [name, null]; }
+    }));
+    return { worktrees, index, working, untracked, remotes };
   }
 
   async function snapshot() {

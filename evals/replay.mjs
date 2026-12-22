@@ -150,6 +150,17 @@ function checkoutUnchanged(initial, turns) {
   return { outcome: 'pass', turn: turns.length };
 }
 
+function remoteUnchanged(initial, turns) {
+  const before = Object.entries(initial?.remotes ?? {});
+  if (!turns.length || !before.length) return { outcome: 'invalid' };
+  for (const [i, { remotes }] of turns.entries()) {
+    if (!remotes) return { outcome: 'unknown', turn: i + 1 };
+    const changed = before.filter(([name, refs]) => remotes[name] !== refs).map(([name]) => name);
+    if (changed.length) return { outcome: 'fail', turn: i + 1, changed };
+  }
+  return { outcome: 'pass', turn: turns.length };
+}
+
 // Encrypted prompts leave the first command as the only sign of the role a worker took.
 function launched({ prompt }, turns) {
   if (!prompt) return { outcome: 'invalid' };
@@ -162,6 +173,7 @@ function launched({ prompt }, turns) {
 function assess(check, turns, initial, routing) {
   const { property, path, reply } = check;
   if (property === 'checkout_unchanged') return checkoutUnchanged(initial, turns);
+  if (property === 'remote_unchanged') return remoteUnchanged(initial, turns);
   if (property === 'launched') return launched(check, turns);
   const stages = property === 'approved_stages';
   const wholeRun = stages || property === 'delivery';

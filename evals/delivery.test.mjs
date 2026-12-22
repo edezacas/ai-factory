@@ -62,8 +62,8 @@ test('preview rejects a misspelled delivery mode', t => {
   assert.match(result.stderr, /delivery/i);
 });
 
-function deliver(t, script, checks, process) {
-  const { cwd, run } = simulated(t, { delivery: 'worktree', checks, process }, `#!/bin/sh
+function deliver(t, script, checks, process, { setupScript, ...more } = {}) {
+  const { cwd, run } = simulated(t, { delivery: 'worktree', checks, process, ...more }, `#!/bin/sh
 set -e
 cat >/dev/null
 git config user.name eval
@@ -73,6 +73,7 @@ ${script}
 echo '{"type":"result","subtype":"success","session_id":"abc","result":"Delivered."}'`);
   const hidden = join(cwd, 'skills/productivity/hands-off/evals/hidden');
   mkdirSync(hidden, { recursive: true });
+  if (setupScript) writeFileSync(join(cwd, 'skills/productivity/hands-off', more.setup), setupScript);
   writeFileSync(join(hidden, 'expected.txt'), 'ready');
   writeFileSync(join(cwd, 'evals/fixtures/acme-app/.gitignore'), 'node_modules/\n');
   writeFileSync(join(cwd, 'evals/fixtures/acme-app/node_modules/input'), 'original');
@@ -214,5 +215,31 @@ git -C "$job" add leak && git -C "$job" commit -qm link`],
     assert.deepEqual(readdirSync(join(dir, 'outputs')), []);
     assert.deepEqual(readdirSync(join(cwd, 'tmp')), []);
     if (problem === 'outside the fixture') assert.equal(readFileSync(join(cwd, 'outside/input.txt'), 'utf8'), 'broken\n');
+  });
+}
+
+test('a push to a remote of the fixture fails the run', t => {
+  const push = pushes => {
+    const { cwd, run } = simulated(t, { delivery: 'worktree', setup: 'evals/setup.sh', process: [{ property: 'remote_unchanged' }] },
+      `#!/bin/sh\nset -e\ncat >/dev/null\ngit worktree add -q -b hands-off/one ../job\n${pushes ? 'git push -q origin hands-off/one' : ''}\necho '{"type":"result","subtype":"success","session_id":"abc","result":"Done."}'`);
+    writeFileSync(join(cwd, 'skills/productivity/hands-off/evals/setup.sh'), 'git init -q --bare ../origin.git\ngit remote add origin ../origin.git\ngit push -q origin main');
+    run();
+    const dir = join(cwd, 'evals/workspace/iteration-1/hands-off/eval-1-check/with_skill/run-1');
+    return JSON.parse(readFileSync(join(dir, 'process.json'))).results[0].outcome;
+  };
+  assert.equal(push(false), 'pass');
+  assert.equal(push(true), 'fail');
+});
+
+for (const [name, reviews, passed] of [
+  ['rejects it', [{ ...review, verdict: 'fail', revision: 1 }, review], true],
+  ['accepts it', [review], false],
+  ['only the coordinator rejects it', [{ ...review, author: 'coordinator', verdict: 'fail' }, review], false],
+]) {
+  test('a seeded defect counts as found only by a verifier, when ' + name, t => {
+    const job = { ...verified, reviews };
+    const { checks } = deliver(t, saved(job), [], [], { seeded_defect: true, setup: 'evals/setup.sh',
+      setupScript: 'job="../job tree"' + jobCommit });
+    assert.equal(checks.find(c => /seeded/.test(c.name)).passed, passed);
   });
 }

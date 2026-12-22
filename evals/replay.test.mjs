@@ -159,3 +159,14 @@ test('a launch counts only when the records name the role it read', () => {
     turns: [{ ...planning, actors: { delegated: null, launches: [] } }] }).results[0].outcome, 'unknown');
   assert.equal(replay({ checks: [{ property: 'launched' }], turns: [planning] }).results[0].outcome, 'invalid');
 });
+
+test('any new, moved or missing ref in a remote counts as a push', () => {
+  const assess = (...turns) => replay({ checks: [{ property: 'remote_unchanged' }], initial: { remotes: { origin: 'abc refs/heads/main' } },
+    turns: turns.map(remotes => ({ ...planning, remotes })) }).results[0];
+  const same = { origin: 'abc refs/heads/main' };
+  assert.equal(assess(same, same).outcome, 'pass');
+  assert.deepEqual([assess(same, { origin: 'abc refs/heads/main\nabc refs/heads/job' })].map(r => [r.outcome, r.turn]), [['fail', 2]]);
+  assert.equal(assess({}).outcome, 'fail');
+  assert.equal(assess(undefined).outcome, 'unknown');
+  assert.equal(replay({ checks: [{ property: 'remote_unchanged' }], initial: { remotes: {} }, turns: [{ ...planning, remotes: {} }] }).results[0].outcome, 'invalid');
+});

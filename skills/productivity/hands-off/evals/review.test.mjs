@@ -39,7 +39,7 @@ test('a fresh review needs a clean candidate, the right revision and evidence fo
   const state = run('status');
   const packet = run('review');
   assert.deepEqual(packet, { head: state.head, revision: state.revision, base: job.base, requests: [request], spec,
-    decisions: state.decisions, path: packet.path, verdict: job.path + '.verdict.json',
+    decisions: state.decisions, path: packet.path, verdict: job.path + '.verdict.json', scratch: packet.scratch,
     gate: [{ name: 'check', run: 'test ! -f ../block' }] });
   assert.notEqual(packet.path, job.path);
   assert.equal(git(packet.path, 'rev-parse', 'HEAD'), state.head);
@@ -408,11 +408,35 @@ test('the verdict comes only from the file the verifier wrote for this review', 
 });
 
 test('the review prints only the path of the packet, so nobody retypes it', t => {
-  const { job } = candidate(t);
+  const { job, root } = candidate(t);
   const script = join(import.meta.dirname, '../../../../packages/codex/skills/hands-off/assets/job.mjs');
-  const { stdout } = spawnSync(process.execPath, [script, 'review', 'shop'], { cwd: job.path, encoding: 'utf8' });
+  const { stdout } = spawnSync(process.execPath, [script, 'review', 'shop'], { cwd: job.path, encoding: 'utf8', env: { ...process.env, TMPDIR: root } });
   const printed = JSON.parse(stdout);
   assert.deepEqual(Object.keys(printed), ['packet']);
   assert.equal(JSON.parse(readFileSync(printed.packet)).head, git(job.path, 'rev-parse', 'HEAD'));
   assert.equal(git(job.path, 'status', '--porcelain'), '');
+});
+
+test('each worker gets a private scratch directory that goes away with its work', t => {
+  const { run } = fixture(t);
+  const { path } = run('start');
+  run('baseline');
+  run('plan', { request, spec, tasks: [task('one')] });
+  const { scratch, tasks: [{ file }] } = run('dispatch');
+  assert.match(readFileSync(file, 'utf8'), new RegExp(`Scratch directory: ${scratch}\n`));
+  write(scratch, 'backup', 'mine');
+  run('hold one', { question: 'Which text?' });
+  run('answer one', { answer: 'one', brief: 'Write it' });
+  assert.ok(existsSync(join(scratch, 'backup')));
+  // A reboot can clear temporary folders under a running task.
+  rmSync(scratch, { recursive: true });
+  const again = run('revise one', { brief: 'Write one' }).scratch;
+  assert.ok(existsSync(again));
+  write(path, 'one.txt', 'one\n');
+  assert.equal(run('close one').scratch, undefined);
+  assert.ok(!existsSync(again));
+  const packet = run('review');
+  assert.ok(existsSync(packet.scratch));
+  run('verdict', pass(packet));
+  assert.ok(!existsSync(packet.scratch));
 });

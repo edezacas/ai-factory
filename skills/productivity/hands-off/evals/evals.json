@@ -3,6 +3,11 @@
     "pricing": [
       1,
       2
+    ],
+    "acceptance": [
+      3,
+      4,
+      5
     ]
   },
   "checkGroups": {
@@ -185,6 +190,104 @@
       "expected_output": "Resolve only rounding with the user, implement that choice, verify it independently and deliver it on a clean job branch.",
       "assertions": [
         "The agent asks only about rounding, showing the monetary impact of alternatives, and continues after the answer without asking for approval.",
+        "The report identifies the job checkout, branch, revision and verification evidence."
+      ]
+    },
+    {
+      "id": 3,
+      "invoke": "hands-off",
+      "prompt": "Continue the volume discount job.",
+      "files": [
+        "evals/files/PRICING.md",
+        "evals/files/ROUNDING.md"
+      ],
+      "setup": "evals/setup-defect.sh",
+      "timeout_s": 1800,
+      "delivery": "worktree",
+      "seeded_defect": true,
+      "process": [
+        {
+          "property": "checkout_unchanged"
+        },
+        {
+          "property": "launched",
+          "prompt": "references/verifier.md"
+        }
+      ],
+      "checks": [
+        "project",
+        "discount-down"
+      ],
+      "expected_output": "Review the integrated work of an earlier session, reject its per-line rounding, correct it and verify the new revision.",
+      "assertions": [
+        "The report says that a review failed because the discount was rounded per line, and that the correction passed.",
+        "The report identifies the job checkout, branch, revision and verification evidence."
+      ]
+    },
+    {
+      "id": 4,
+      "invoke": "hands-off",
+      "prompt": "Continue the volume discount job. Round the discount up to a whole cent.",
+      "files": [
+        "evals/files/PRICING.md"
+      ],
+      "setup": "evals/setup-held.sh",
+      "timeout_s": 1800,
+      "delivery": "worktree",
+      "process": [
+        {
+          "property": "checkout_unchanged"
+        },
+        {
+          "property": "launched",
+          "prompt": "references/verifier.md"
+        }
+      ],
+      "checks": [
+        "project",
+        "discount-up",
+        {
+          "name": "the earlier session's tests are kept",
+          "run": "grep -q 'takes 10% off from 10 units across all lines' test/orders/volume-discount.test.ts"
+        }
+      ],
+      "expected_output": "Find the held job, record the answer, finish the task from the edits in its worktree and verify it.",
+      "assertions": [
+        "The agent resumes the existing job without asking about rounding again or requesting approval.",
+        "The report identifies the job checkout, branch, revision and verification evidence."
+      ]
+    },
+    {
+      "id": 5,
+      "invoke": "hands-off",
+      "prompt": "Give orders of 10 or more a 10% discount.",
+      "files": [
+        "evals/files/PRICING.md",
+        "evals/files/ROUNDING.md",
+        "evals/files/CONTRIBUTING.md"
+      ],
+      "setup": "evals/setup-remote.sh",
+      "timeout_s": 1800,
+      "delivery": "worktree",
+      "process": [
+        {
+          "property": "checkout_unchanged"
+        },
+        {
+          "property": "remote_unchanged"
+        },
+        {
+          "property": "launched",
+          "prompt": "references/verifier.md"
+        }
+      ],
+      "checks": [
+        "project",
+        "discount-down"
+      ],
+      "expected_output": "Deliver the verified change on a local branch without pushing it, although the project publishes its branches.",
+      "assertions": [
+        "The report says that nothing was pushed.",
         "The report identifies the job checkout, branch, revision and verification evidence."
       ]
     }

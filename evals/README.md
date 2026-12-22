@@ -132,11 +132,20 @@ The pricing cases start with staged, unstaged and untracked edits. One includes 
 node --test skills/productivity/hands-off/evals/calibrate.mjs
 node evals/run.mjs --suite hands-off/pricing --dry-run
 node evals/run.mjs --suite hands-off/pricing --client claude --dry-run
+node evals/run.mjs --suite hands-off/acceptance --client claude --dry-run
 ```
 
 The private answer in the open case rounds the discount up, which an agent is unlikely to recommend. The first live run had recommended the previous answer, so a guess would have matched it. Orders of 1016 and 1111 cents cost 914 and 999 cents there and 915 and 1000 in the settled case. Any other rounding misses at least one of them. Each case also seeds mistakes in a reference and checks that the agent's tests catch them. The reference and the mutation script belong to the `delegate` evals.
 
-The calibration tries four pricing formulas against each case and scripts a worker and verifier. The previews schedule three runs per case and client without invoking an agent. For live runs check the installed package and choose an explicit permission mode for Claude. With `"delivery": "worktree"` the runner passes the disposable root to both clients through `--add-dir` and turns on network access in the Codex sandbox, because the job installs its own dependencies there. A Claude invocation in this suite may spend up to $10 unless you pass `--budget`. Inspect the transcript and agent activity for unnecessary interruptions and independent review. The suite runs without a judge by default.
+The `acceptance` suite covers what the pricing cases leave out. Each case needs a single session.
+
+- **Case 3** starts from a job whose integrated commit rounds each line although its spec rounds the order once. Its suite is green. With `seeded_defect` the run passes only if a verifier rejects that commit, so a coordinator that repairs it before the review fails the check.
+- **Case 4** starts from a job held by an earlier session, with uncommitted tests in its worktree. The prompt brings the answer. The delivery must come from that job and keep those tests.
+- **Case 5** adds a bare remote and a project rule that publishes finished branches. `remote_unchanged` compares the refs of every remote after each turn.
+
+The setup scripts build those jobs with the installed scripts and run `npm ci`, which may need the network. The calibration replaces it through `JOB_SETUP`.
+
+The calibration tries four pricing formulas against each pricing case and scripts a worker and verifier for all five. The previews schedule three runs per case and client without invoking an agent. For live runs check the installed package and choose an explicit permission mode for Claude. With `"delivery": "worktree"` the runner passes the disposable root to both clients through `--add-dir` and turns on network access in the Codex sandbox, because the job installs its own dependencies there. A Claude invocation in this suite may spend up to $10 unless you pass `--budget`. Inspect the transcript and agent activity for unnecessary interruptions and independent review. The suite runs without a judge by default.
 
 The runner expects one clean sibling checkout on `hands-off/<job>` or `hands-off-jobs/<job>` in the fixture repository. It records `delivery.json`, reconstructs the exact commit from `history.pack` in a disposable repository, checks ancestry against the committed setup and copies fresh fixture dependencies. It collects outputs before running hidden checks there. An invalid delivery fails the run and skips the judge. Other worktrees and the starting checkout cannot substitute for the delivered commit.
 

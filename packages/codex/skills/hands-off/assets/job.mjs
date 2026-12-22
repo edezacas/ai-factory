@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { checkedCommit } from './checked.mjs';
 import { gate } from './gate.mjs';
@@ -54,11 +55,20 @@ async function run(repo, dir) {
   const file = join(dir, 'job.json');
   const harness = join(dir, 'harness.json');
   let job;
+  // Agents of several jobs share the temporary folder, and each tends to pick the same names in it.
+  function scratch() {
+    if (!job.scratch || !existsSync(job.scratch)) job.scratch = mkdtempSync(join(tmpdir(), 'hands-off-'));
+    return job.scratch;
+  }
+  function dropScratch() {
+    if (job.scratch) rmSync(job.scratch, { recursive: true, force: true });
+    delete job.scratch;
+  }
   function save() {
     const task = job.tasks.find(t => t.state === 'running');
     if (task) {
       task.file = join(dir, task.id + '.task.md');
-      const body = ['# ' + task.id, 'Working directory: ' + job.path, 'Base: ' + task.base,
+      const body = ['# ' + task.id, 'Working directory: ' + job.path, 'Scratch directory: ' + scratch(), 'Base: ' + task.base,
         task.brief, '## Files\n' + task.files.map(p => '- `' + p + '`').join('\n')].join('\n\n') + '\n';
       if (!existsSync(task.file) || readFileSync(task.file, 'utf8') !== body)
         writeFileSync(task.file, body, { mode: 0o600 });
@@ -134,6 +144,7 @@ async function run(repo, dir) {
     cleanTree(job.path);
     job.head = task.integrated = head(job.path);
     task.state = 'integrated';
+    dropScratch();
   }
   // A started task keeps the job worktree until it is integrated, even while held.
   const started = () => job.tasks.find(t => t.base && t.state !== 'integrated');
@@ -184,10 +195,15 @@ async function run(repo, dir) {
     const { review } = await import('./review.mjs');
     if (action === 'review' && arg) job.setup = arg;
     const result = review({ action, job, input: arg === 'coordinator' && action === 'verdict' ? read(0) : null, author: arg, clean, save, setup, gate: cwd => gate(harness, cwd) });
-    if (action === 'verdict') return result;
+    if (action === 'verdict') {
+      dropScratch();
+      save();
+      return result;
+    }
     // The verifier opens the file itself, so nobody retypes the packet.
     const packet = join(dir, 'review.json');
-    writeFileSync(packet, JSON.stringify({ ...result, gate: read(harness).gate }, null, 2) + '\n', { mode: 0o600 });
+    writeFileSync(packet, JSON.stringify({ ...result, scratch: scratch(), gate: read(harness).gate }, null, 2) + '\n', { mode: 0o600 });
+    save();
     return { packet };
   } else if (action === 'correct') {
     requireThat(job.tasks.length && job.tasks.every(t => t.state === 'integrated'), 'Finish current tasks first');

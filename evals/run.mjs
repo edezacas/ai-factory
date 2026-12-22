@@ -28,7 +28,7 @@
 //   node evals/run.mjs --no-grade               # no judge: enough to measure activation
 
 import { conversationFor, parseRecognition, recognitionPrompt } from './conversation.mjs';
-import { committedInputs, deliveryCopy, jobState } from './delivery.mjs';
+import { committedInputs, defectReview, deliveryCopy, jobState } from './delivery.mjs';
 import { recordRun } from './evidence.mjs';
 import { replay } from './replay.mjs';
 import { expandChecks, cleanEnv, mapValues, parseEvents } from './lib.mjs';
@@ -744,13 +744,13 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs, onResult
     await writeFile(path.join(dir, 'timing.json'), JSON.stringify(timing, null, 2) + '\n');
     let target = workdir;
     let verified = false;
+    let state = null;
     if (testCase.delivery) {
       let delivery;
       try {
         const { job, cwd } = await deliveryCopy(workdir, dir, evidence);
-        const saved = await jobState(workdir, job);
-        delivery = { ...job, state: saved.state };
-        verified = saved.verified;
+        ({ verified, state } = await jobState(workdir, job));
+        delivery = { ...job, state };
         target = cwd;
       } catch (error) {
         delivery = { error: error.message };
@@ -776,7 +776,10 @@ async function runCase(skill, testCase, itDir, repetition, caseConfigs, onResult
     const checksStarted = Date.now();
     const checks = target ? await runChecks(testCase, target, skill.dir)
       : [{ name: 'delivery', passed: false, output: timing.run_error }];
-    if (target && testCase.delivery) checks.push(...deliveryChecks(evidence, verified));
+    if (target && testCase.delivery) {
+      checks.push(...deliveryChecks(evidence, verified));
+      if (testCase.seeded_defect) checks.push(defectReview(evidence, state));
+    }
     timing.checks_ms = Date.now() - checksStarted;
     await writeFile(path.join(dir, 'checks.json'), JSON.stringify(checks, null, 2) + '\n');
     const baseline = delivered ?? baselineOf();

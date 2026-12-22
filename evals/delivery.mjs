@@ -64,3 +64,12 @@ export async function jobState(original, { branch, head }) {
   return { verified, state: { status, head: job.head, revision, remaining, failures: failures.length,
     reviews: reviews.map(r => ({ head: r.head, revision: r.revision, author: r.author, verdict: r.verdict })) } };
 }
+
+// A case can start from a job that already holds a defective commit. Fixing it without a
+// rejection from the verifier would leave the review untested.
+export function defectReview({ initial }, state) {
+  const seeded = initial.worktrees.find(w => /^hands-off(?:-jobs)?\//.test(w.branch))?.head;
+  const review = state?.reviews.find(r => r.head === seeded && r.author === 'verifier');
+  return { name: 'a verifier rejects the seeded defect', passed: Boolean(seeded) && review?.verdict === 'fail',
+    output: review ? 'Verdict: ' + review.verdict : 'No verifier reviewed the seeded commit' };
+}
