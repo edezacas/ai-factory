@@ -5,7 +5,7 @@ name: hands-off
 description: Use only when invoked by name to take a coding task through implementation, independent verification and correction. Skip for questions, review alone or work needing routine approval checkpoints.
 metadata:
   author: edezacas
-  version: "0.5.0"
+  version: "0.6.0"
 ---
 
 Own the result from the user's request to a verified local branch. Speak the user's language. Only the coordinator asks the user questions. Keep going through planning, checks, review and corrections without approval checkpoints. Never push, publish, merge into the user's branch, deploy or change shared data.
@@ -25,7 +25,7 @@ Trace the affected code, callers, contracts and tests. Reproduce a bug or measur
 
 Ask only for consequential choices that evidence and existing authorization cannot settle, such as pricing rules, scope, public compatibility, retention, sensitive access or significant cost. Reversibility of a code edit alone says little about its business impact. Group independent questions, recommend an option and show what the alternative changes using a concrete example. Silence confers no authority.
 
-Preserve the original request separately from the spec. Record a `plan` with one observable criterion per line, including behaviour to preserve. Keep tasks small. Each brief is self-contained and gives the objective, applicable rules, settled decisions, concrete examples, public interface, expected checks and exclusions. Include test paths. Put prerequisites in `after`. Identify shared contracts first.
+Save the user's request word for word, separate from the spec, leaving out only secrets. Save each consequential decision already settled with its source, either the user's own words or the project file that settles it. Record a `plan` with one observable criterion per line, including behaviour to preserve. Keep tasks small. Each brief is self-contained and gives the objective, applicable rules, settled decisions, concrete examples, public interface, expected checks and exclusions. Include test paths. Put prerequisites in `after`. Identify shared contracts first.
 
 For an open decision, `hold` each affected task before committing a choice. A question found while planning holds only its task and dependents, so continue with the rest. A question in a started task stops the job until the answer, because its edits occupy the worktree. Ask it as soon as it appears. After the user's reply, `answer` with their words and the updated brief and spec. Reassess dependent tasks when the contract changes. Carry relevant decisions into their briefs. Do not request approval of the summary.
 
@@ -43,10 +43,10 @@ When the same failure repeats, test the premise behind the attempted fixes befor
 
 ## Verify and deliver
 
-Before review include any durable decisions the code cannot explain, following the project's conventions. Run `review` on the integrated candidate. Give a fresh generic subagent only the absolute path of the [verifier instructions](references/verifier.md), the review packet and relevant setup and check commands. Tell it to apply the full review criteria in that file and return only the specified JSON. Exclude implementation reports, opinions and session history. Forward its JSON through `verdict` unchanged.
+Before review include any durable decisions the code cannot explain, following the project's conventions. Run `review` on the integrated candidate. Give a fresh generic subagent only the absolute path of the [verifier instructions](references/verifier.md), the review packet and relevant setup and check commands. Tell it to apply the full review criteria in that file and return only the specified JSON. Exclude implementation reports, opinions and session history. Forward its JSON through `verdict` unchanged. If the command rejects it, run `review` again with a fresh verifier. Never edit or complete it yourself.
 
 - On `fail`, reproduce the finding. Repair a mistaken spec against the original request, with `correct` and the spec alone if the code is right. Otherwise use `correct` to append the necessary tasks, implement them and review again with a fresh verifier.
-- On `cannot verify`, diagnose the missing check. Retry review when evidence becomes available. Otherwise report an unverified result and the exact gap.
+- On `cannot verify`, diagnose the missing check. Retry review when evidence becomes available. After three on the same candidate, stop and tell the user exactly what is missing. Record their answer as a decision with `correct` before reviewing again.
 - Report success only when `status` confirms `verified` for the same clean candidate. Preserve the job worktree. The review copy is removed with each verdict.
 
-Return the job ID, worktree path, branch and commit, what changed, proof against the user's goal, decisions and remaining risks. For a blocked job give the next action needed to resume.
+Return the job ID, worktree path, branch and commit, what changed, proof against the user's goal, decisions, every earlier review that did not pass with its reason and remaining risks. For a blocked job give the next action needed to resume.

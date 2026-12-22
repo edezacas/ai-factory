@@ -11,8 +11,13 @@ const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8',
 const head = cwd => git(cwd, 'rev-parse', 'HEAD');
 const common = cwd => realpathSync(git(cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir'));
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
-const input = () => read(0);
 const requireThat = (ok, message) => { if (!ok) throw Error(message); };
+function known(object, ...keys) {
+  const extra = Object.keys(object).filter(key => !keys.includes(key));
+  requireThat(!extra.length, 'Unknown keys: ' + extra.join(', '));
+  return object;
+}
+const input = (...keys) => known(read(0), ...keys);
 const slug = s => typeof s === 'string' && /^[a-z0-9][a-z0-9-]{0,62}$/.test(s);
 const text = s => typeof s === 'string' && s.trim();
 const cleanTree = cwd => requireThat(!git(cwd, 'status', '--porcelain'), 'Reconcile uncommitted changes in ' + cwd);
@@ -20,7 +25,8 @@ const cleanTree = cwd => requireThat(!git(cwd, 'status', '--porcelain'), 'Reconc
 function tasks(list, prior = []) {
   requireThat(Array.isArray(list) && list.length, 'Expected tasks');
   const ids = new Set(prior.map(t => t.id));
-  const result = list.map(({ id, files, brief, after = [] }) => {
+  const result = list.map(task => {
+    const { id, files, brief, after = [] } = known(task, 'id', 'files', 'brief', 'after');
     requireThat(slug(id) && !ids.has(id) && text(brief), 'Invalid or duplicate task');
     ids.add(id);
     requireThat(Array.isArray(files) && files.length && files.every(p => text(p) && !/[`\r\n]/.test(p)
@@ -62,6 +68,16 @@ async function run(repo, dir) {
     identity();
     requireThat(head(job.path) === job.head, 'Job HEAD changed');
     cleanTree(job.path);
+  }
+  function decisions(list = []) {
+    requireThat(Array.isArray(list), 'Expected decisions');
+    return list.map(decision => {
+      const { question, answer, source } = known(decision, 'question', 'answer', 'source');
+      requireThat([question, answer, source].every(text), 'A decision needs a question, an answer and its source');
+      requireThat(source === 'user' || spawnSync('git', ['cat-file', '-e', 'HEAD:' + source], { cwd: job.path }).status === 0,
+        'The source of a decision is user or a committed project file: ' + source);
+      return { question, answer, source };
+    });
   }
   function setup(cwd) {
     if (!job.setup) return;
@@ -124,19 +140,23 @@ async function run(repo, dir) {
   } else if (action === 'plan') {
     requireThat(!job.tasks.length, 'Plan exists, resume it');
     requireThat(job.baseline === 'pass', 'Planning needs a passing baseline');
-    const { request, spec, tasks: list } = input();
+    const { request, spec, ...rest } = input('request', 'spec', 'tasks', 'decisions');
     requireThat(text(request) && text(spec), 'Request and spec required');
-    Object.assign(job, { request, spec, tasks: tasks(list), status: 'active', revision: 1 });
+    Object.assign(job, { requests: [request], spec, tasks: tasks(rest.tasks), decisions: decisions(rest.decisions),
+      status: 'active', revision: 1 });
   } else if (action === 'review' || action === 'verdict') {
     const { review } = await import('./review.mjs');
     if (action === 'review' && arg) job.setup = arg;
-    return review({ action, job, input: action === 'verdict' ? input() : {}, clean, save, setup, gate: cwd => gate(harness, cwd) });
+    return review({ action, job, input: action === 'verdict' ? read(0) : {}, author: arg, clean, save, setup, gate: cwd => gate(harness, cwd) });
   } else if (action === 'correct') {
     requireThat(job.tasks.length && job.tasks.every(t => t.state === 'integrated'), 'Finish current tasks first');
-    const correction = input();
-    const respecified = text(correction.spec) && correction.spec !== job.spec;
-    if (correction.tasks?.length || !respecified) job.tasks.push(...tasks(correction.tasks, job.tasks));
-    if (respecified) job.spec = correction.spec;
+    const { request, spec, ...rest } = input('request', 'spec', 'tasks', 'decisions');
+    const respecified = text(spec) && spec !== job.spec;
+    requireThat(rest.tasks?.length || respecified || rest.decisions?.length, 'Expected tasks, a changed spec or decisions');
+    if (rest.tasks?.length) job.tasks.push(...tasks(rest.tasks, job.tasks));
+    if (respecified) job.spec = spec;
+    if (text(request)) job.requests.push(request);
+    job.decisions.push(...decisions(rest.decisions));
     job.revision++;
     job.status = 'active';
     delete job.review;
@@ -153,19 +173,19 @@ async function run(repo, dir) {
       Object.assign(next, { base: job.head, state: 'running' });
     } else if (action === 'revise') {
       requireThat(['pending', 'running'].includes(task?.state), 'Expected a pending or running task');
-      const { brief, files = task.files } = input();
+      const { brief, files = task.files } = input('brief', 'files');
       tasks([{ id: task.id, files, brief }]);
       Object.assign(task, { brief, files });
       job.revision++;
     } else if (action === 'hold') {
-      const { question } = input();
+      const { question } = input('question');
       requireThat(['running', 'pending'].includes(task?.state) && text(question), 'Expected task and question');
       task.question = question;
       task.state = 'held';
     } else if (action === 'answer') {
-      const { answer, brief, spec } = input();
+      const { answer, brief, spec } = input('answer', 'brief', 'spec');
       requireThat(task?.state === 'held' && text(answer) && text(brief), 'Expected held task, answer and updated brief');
-      job.decisions.push({ task: arg, question: task.question, answer });
+      job.decisions.push({ task: arg, question: task.question, answer, source: 'user' });
       task.brief = brief;
       delete task.question;
       if (text(spec)) job.spec = spec;

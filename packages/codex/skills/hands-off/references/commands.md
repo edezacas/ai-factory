@@ -12,12 +12,15 @@ Supply JSON to commands that take input on stdin, using a quoted heredoc or equi
 
 ## Planning and decisions
 
-`plan <job>` takes the original request, a string with one distinct observable criterion per line and an array of tasks. Each file path is relative to the worktree root. Use one task for a small change.
+`plan <job>` takes the user's request verbatim, a string with one distinct observable criterion per line, the decisions already settled and an array of tasks. The `source` of a decision is `user`, with their words as the answer, or the path of a committed project file. Each file path is relative to the worktree root. Use one task for a small change. Commands reject unknown keys.
 
 ```json
 {
   "request": "Reject orders without lines.",
   "spec": "Submitting an empty order returns 400.\nA valid order still returns 201.",
+  "decisions": [
+    {"question": "Which error format?", "answer": "The existing problem+json body", "source": "docs/api.md"}
+  ],
   "tasks": [
     {
       "id": "validation",
@@ -41,6 +44,6 @@ Supply JSON to commands that take input on stdin, using a quoted heredoc or equi
 
 ## Verification
 
-- `review <job> [setup]` creates a fresh copy of the commit beside the job worktree, runs the setup command and the full gate there and emits the independent review packet, whose `path` is that copy. Supply it to a new verifier. A failed setup costs no attempt. Repair it or pass a replacement command. If the gate fails only in the copy, look for a file that Git ignores or an undeclared dependency. If it fails for a reason outside the code, repair it and repeat `review`. After a failing verdict use `correct` first. If independent review is impossible, record the missing evidence with `cannot verify`.
-- `verdict <job>` takes the object described in [verifier.md](verifier.md) and removes the copy. It is rejected if the copy changed, and then `review` starts again from a new one. Only `verified` permits a success report. When a missing check becomes available, repeat `review`.
-- `correct <job>` appends new tasks after all earlier tasks integrated. Use the plan input with new task IDs, omitting request and optionally spec. Supply the entire corrected spec if it changed. Omit the tasks when only the spec was wrong. Dispatch and close any new tasks, then review again.
+- `review <job> [setup]` creates a fresh copy of the commit beside the job worktree, runs the setup command and the full gate there and emits the independent review packet, whose `path` is that copy. Supply it to a new verifier. A failed setup costs no attempt. Repair it or pass a replacement command. If the gate fails only in the copy, look for a file that Git ignores or an undeclared dependency. If it fails for a reason outside the code, repair it and repeat `review`. After a failing verdict use `correct` first. If independent review is impossible, record the missing evidence yourself with `verdict <job> coordinator`, which only accepts `cannot verify`. Three of those on the same candidate block another review until `correct`.
+- `verdict <job> [coordinator]` takes the object described in [verifier.md](verifier.md) and removes the copy. It is rejected if the copy changed, and then `review` starts again from a new one. Only `verified` permits a success report. When a missing check becomes available, repeat `review`.
+- `correct <job>` changes a finished plan. Send any of new tasks with new IDs, the entire corrected spec and new decisions, in the same form as the plan. Add `request` with the user's words when they asked for something more. Dispatch and close any new tasks, then review again.

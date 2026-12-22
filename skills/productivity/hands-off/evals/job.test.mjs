@@ -299,3 +299,17 @@ test('conflicting staged changes are reported before the checks run and cost no 
   assert.ok(!existsSync(join(root, 'ran')));
   assert.equal(run('status').remaining, 3);
 });
+
+test('input with an unknown key is rejected instead of losing it', t => {
+  const { run } = fixture(t);
+  run('start');
+  run('baseline');
+  run('plan', { ...plan(task('one')), notes: 'Ask Ana' }, /notes/);
+  run('plan', plan({ ...task('one'), resources: ['db'] }), /resources/);
+  run('plan', plan(task('one')));
+  run('revise one', { brief: 'Write one', after: [] }, /after/);
+  run('hold one', { question: 'Why?', options: ['a'] }, /options/);
+  run('hold one', { question: 'Why?' });
+  run('answer one', { answer: 'Because', brief: 'Write one', reason: 'x' }, /reason/);
+  assert.equal(run('status').tasks[0].state, 'held');
+});

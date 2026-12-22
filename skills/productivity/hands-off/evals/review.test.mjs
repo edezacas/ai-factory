@@ -37,7 +37,7 @@ test('a fresh review needs a clean candidate, the right revision and evidence fo
   const { run, job } = candidate(t);
   const state = run('status');
   const packet = run('review');
-  assert.deepEqual(packet, { head: state.head, revision: state.revision, base: job.base, request, spec,
+  assert.deepEqual(packet, { head: state.head, revision: state.revision, base: job.base, requests: [request], spec,
     decisions: state.decisions, path: packet.path });
   assert.notEqual(packet.path, job.path);
   assert.equal(git(packet.path, 'rev-parse', 'HEAD'), state.head);
@@ -67,7 +67,7 @@ test('a missed requirement and a seeded defect each require correction and a new
   const { run, job } = candidate(t, content, 'one');
   const start = run('status');
   const missing = run('review');
-  assert.equal(missing.request, request);
+  assert.deepEqual(missing.requests, [request]);
   assert.equal(missing.spec, content);
   const fail = ({ head, revision }, evidence) => run('verdict', { head, revision, verdict: 'fail', evidence });
   fail(missing, 'The spec omits the requested newline.');
@@ -253,4 +253,67 @@ test('a tool missing from the review copy costs no attempt', t => {
   assert.equal(run('status').remaining, 3);
   const packet = run(['review', "mkdir deps && printf '#!/bin/sh\\n' > deps/tool && chmod +x deps/tool"]);
   assert.equal(run('verdict', verdict(packet, packet.spec)).status, 'verified');
+});
+
+test('the verifier receives every request and decision with its source', t => {
+  const { run, original } = fixture(t);
+  write(original, 'ROUNDING.md', 'Round discounts down.');
+  git(original, 'add', '.');
+  git(original, 'commit', '-qm', 'rule');
+  const job = run('start');
+  run('baseline');
+  const rule = { question: 'How to round?', answer: 'Down', source: 'ROUNDING.md' };
+  const early = { question: 'Lines or units?', answer: 'units, of course', source: 'user' };
+  const input = { ...plan(task('one')), request, spec };
+  run('plan', { ...input, decisions: [{ ...rule, source: 'absent.md' }] }, /source/i);
+  run('plan', { ...input, decisions: [{ ...rule, source: undefined }] }, /source/i);
+  run('plan', { ...input, decisions: [rule, early] });
+  run('hold one', { question: 'Uppercase?' });
+  run('answer one', { answer: 'no', brief: 'Write one' });
+  run('dispatch');
+  write(job.path, 'one.txt', 'one\n');
+  run('close one');
+  const first = run('review');
+  run('verdict', pass(first));
+  const later = 'Also write two.txt.';
+  const use = { question: 'Which text?', answer: 'two', source: 'user' };
+  run('correct', { request: later, tasks: [task('two')], spec: spec + '\ntwo.txt contains two', decisions: [use] });
+  run('dispatch');
+  write(job.path, 'two.txt', 'two');
+  run('close two');
+  const second = run('review');
+  assert.deepEqual(second.requests, [request, later]);
+  assert.deepEqual(second.decisions, [rule, early, { task: 'one', question: 'Uppercase?', answer: 'no', source: 'user' }, use]);
+});
+
+test('a pass needs every criterion covered and accepts extra passing checks', t => {
+  const { run } = candidate(t);
+  const packet = run('review');
+  const result = pass(packet);
+  const [first, second] = result.checks;
+  const extra = { ...first, criterion: 'The user file is unchanged' };
+  run('verdict', { ...result, checks: [first, extra] }, /newline/);
+  run('verdict', { ...result, checks: [first, first] }, /newline/);
+  run('verdict', { ...result, checks: [...result.checks, { ...extra, verdict: 'fail' }] }, /evidence/i);
+  run('verdict', { ...result, checks: [...result.checks, { ...extra, observed: '' }] }, /evidence/i);
+  assert.equal(run('verdict', { ...result, checks: [first, first, second, extra] }).status, 'verified');
+});
+
+test('three reviews without a result stop until the user settles what is missing', t => {
+  const { run } = candidate(t);
+  const blocked = arg => {
+    const { head, revision } = run('review');
+    return run('verdict' + arg, { head, revision, verdict: 'cannot verify', evidence: 'No access to the printer' });
+  };
+  blocked('');
+  blocked(' coordinator');
+  assert.equal(blocked('').status, 'unverified');
+  run('review', undefined, /printer/);
+  run('correct', { decisions: [{ question: 'How to reach the printer?', answer: 'Use the emulator', source: 'user' }] });
+  const packet = run('review');
+  const result = pass(packet);
+  run('verdict coordinator', result, /coordinator/i);
+  const { reviews, remaining } = run('verdict', result);
+  assert.deepEqual(reviews.map(r => r.author), ['verifier', 'coordinator', 'verifier', 'verifier']);
+  assert.equal(remaining, 3);
 });

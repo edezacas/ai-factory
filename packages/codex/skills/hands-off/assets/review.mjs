@@ -5,14 +5,14 @@ const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8',
 const text = s => typeof s === 'string' && s.trim();
 
 function coverage(spec, checks) {
-  const criteria = new Set(spec.split('\n').map(line => line.trim()).filter(Boolean));
-  if (!Array.isArray(checks) || checks.length !== criteria.size) return false;
-  return checks.every(check => criteria.delete(check?.criterion) && text(check.command)
-    && text(check.expected) && text(check.observed) && check.verdict === 'pass');
+  if (!Array.isArray(checks) || !checks.every(check => [check?.criterion, check?.command, check?.expected, check?.observed].every(text)
+    && check.verdict === 'pass')) throw Error('Each check of a pass needs a criterion, command, expected and observed evidence and a pass');
+  const missing = spec.split('\n').map(line => line.trim()).filter(line => line && !checks.some(check => check.criterion.trim() === line));
+  if (missing.length) throw Error('No evidence for the criterion: ' + missing.join('; '));
 }
 
-export function review({ action, job, input, setup, gate, clean, save }) {
-  const { head, revision, request, spec, decisions, base } = job;
+export function review({ action, job, input, author = 'verifier', setup, gate, clean, save }) {
+  const { head, revision, requests, spec, decisions, base } = job;
   // Job IDs contain no dots, so no other job can own this path.
   const copy = job.path + '.review';
 
@@ -30,8 +30,8 @@ export function review({ action, job, input, setup, gate, clean, save }) {
       throw Error('Review copy changed, run review again: ' + copy);
   }
 
-  function record(verdict, evidence, checks) {
-    job.review = { head, revision, action, verdict, evidence, checks };
+  function record(author, verdict, evidence, checks) {
+    job.review = { head, revision, author, verdict, evidence, checks };
     (job.reviews ??= []).push(job.review);
     if (verdict === 'fail') {
       job.failures.push({ head, revision, action, evidence });
@@ -45,9 +45,11 @@ export function review({ action, job, input, setup, gate, clean, save }) {
   if (action === 'review') {
     if (!job.tasks.length || job.tasks.some(t => t.state !== 'integrated')) throw Error('Integrate all tasks first');
     // A failed gate can be transient. A verifier's finding needs a correction before asking again.
-    if (job.review?.verdict === 'fail' && job.review.action === 'verdict')
+    if (job.review?.verdict === 'fail' && job.review.author !== 'gate')
       throw Error('Correct the failed candidate before another review');
     if (job.status === 'verified') throw Error('Already verified');
+    const stuck = (job.reviews ?? []).filter(r => r.head === head && r.revision === revision && r.verdict === 'cannot verify');
+    if (stuck.length >= 3) throw Error('Three reviews could not verify this candidate. Ask the user: ' + stuck.at(-1).evidence);
     clean();
     discard();
     // Only a checkout of the commit shows a file that the job worktree has and the commit lacks.
@@ -59,14 +61,14 @@ export function review({ action, job, input, setup, gate, clean, save }) {
       pristine();
       clean();
     } catch (error) {
-      if (error.defect) record('fail', error.message);
+      if (error.defect) record('gate', 'fail', error.message);
       throw Error(error.message + ' in ' + copy);
     }
     job.status = 'reviewing';
     job.review = { head, revision };
     save();
     // Only the independent inputs go to the verifier, even on a second review.
-    return { head, revision, request, spec, decisions, path: copy, base, setup: job.setup };
+    return { head, revision, requests, spec, decisions, path: copy, base, setup: job.setup };
   }
 
   if (job.status !== 'reviewing') throw Error('No pending review');
@@ -76,10 +78,12 @@ export function review({ action, job, input, setup, gate, clean, save }) {
   const { verdict, evidence, checks } = input;
   if (!['pass', 'fail', 'cannot verify'].includes(verdict)) throw Error('Invalid verdict');
   if (!text(evidence)) throw Error('Missing evidence');
-  if (verdict === 'pass' && !coverage(spec, checks)) throw Error('Expected matching evidence for each criterion');
+  if (author !== 'verifier' && (author !== 'coordinator' || verdict !== 'cannot verify'))
+    throw Error('The coordinator can only record cannot verify');
+  if (verdict === 'pass') coverage(spec, checks);
   clean();
   pristine();
-  record(verdict, evidence, checks);
+  record(author, verdict, evidence, checks);
   discard();
   return job;
 }

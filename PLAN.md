@@ -8,14 +8,6 @@ Resume from [PROGRESS.md](PROGRESS.md). Use the [implementation spec](docs/hands
 
 The review found defects that offline tests missed, so the fixes come before any live run. The steps are in order of impact over effort and each one is small.
 
-### H15 — what the verifier receives and returns
-
-- H5. Accept verbatim `decisions` in `plan` and `correct`, add an append-only `requests` list and reject unknown keys. As in pstack's decision trail, give each decision its source, either the user's words or the path of the project rule that settled it, so the verifier can tell a settled choice from an invented one.
-- M1. Require at least one passing check per criterion and allow extra checks. Tell the coordinator to rerun `review` with a fresh verifier when `verdict` rejects the format, never to edit the JSON.
-- M13. Cap repeated `cannot verify`, record who wrote each verdict and report earlier non-pass reviews.
-- M14. Store the request verbatim and make a criterion with no source in the request, the decisions or project rules a failing finding.
-- Taken from pstack's figure-it-out, add one line to the hands-off `verifier.md`: when a check passes too easily, suspect the way it was observed before trusting the result. Neither that file nor the embedded review criteria say it today.
-
 ### H16 — a live eval that cannot pass by construction
 
 - H6. Require a verified `job.json` whose review matches the delivered head, keep the job state without the request in `delivery.json`, count a process failure as a failed check, give case 2 a non-default answer with its own hidden test, and check that a verifier was launched.
@@ -24,7 +16,7 @@ The review found defects that offline tests missed, so the fixes come before any
 
 ### H17 — tests that fail when the checks break
 
-- M20. Add tests for a wrong criterion with the right count, a commit or edit after `verified`, and `review` after `verified`, plus a test for each fix above.
+- M20. Add tests for a commit or edit after `verified` and for `review` after `verified`. Then remove each check of the scripts in a copy and confirm that a test fails.
 
 ### H18 — build and release
 
@@ -40,7 +32,7 @@ The review found defects that offline tests missed, so the fixes come before any
 
 ### H10 — live validation
 
-- After H15 to H19, and when live quota is authorized, run both cases of `hands-off/pricing` three times per client using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
+- After H16 to H19, and when live quota is authorized, run both cases of `hands-off/pricing` three times per client using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
 - Then exercise the remaining [acceptance cases](docs/hands-off.md#acceptance-cases) in live sessions, adding cases for a seeded defect, a resume in a new session and a bare remote that reveals a push. Record missed decisions, unnecessary interruptions, false passes and recovery in [measurements](docs/measurements.md) before comparing cost and elapsed time. Only separated differences count.
 
 ### H20 — after the first live batch
