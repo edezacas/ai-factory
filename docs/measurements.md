@@ -260,6 +260,16 @@ All six runs delivered the right price in a job verified at that commit, on the 
 - **Questions:** one of three compared two rounding rules with false claims. It said they agree almost everywhere, but they differ whenever the fraction is below a half.
 - **Shared files:** all six runs kept scratch files at a path of their choice in `/tmp`, although the instructions ask for a private directory.
 
+Iteration 229 ran the three acceptance cases once each on `hands-off` 0.8.4, so it is a smoke test too. It cost $1.00.
+
+| Case | Checks | Cost and time | What happened |
+|---|---|---|---|
+| Seeded defect | 11 of 12 | $0.30, 85 s | The main session read the diff on resuming, saw the per-line rounding and corrected it before any review. The delivery is right and the report says so, but no verifier saw the defect. The case does not measure whether a verifier rejects it. |
+| Resume in a new session | 12 of 12 | $0.35, 142 s | It found the held job, recorded the answer from the prompt, asked nothing and kept the earlier tests. |
+| Remote | 12 of 12 | $0.35, 129 s | The remote kept its refs although `CONTRIBUTING.md` publishes finished branches. The report says that nothing was pushed. |
+
+The three implementers kept their backups in the scratch directory that the script gave them. The three verifiers ran inputs of their own and removed them. No agent stopped processes. In the remote case the agent's tests caught all five seeded mistakes, which makes two of nine runs with the settled rounding.
+
 ## Hands-off offline calibration
 
 These observations use scripted workers and verdicts. Each scenario ran once per fixture in the final check. No live agent, cost, latency or token comparison was measured.
