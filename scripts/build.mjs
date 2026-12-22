@@ -28,17 +28,34 @@ function skillBody(name) {
   return { name, body: text.slice(end + 5).trimStart() };
 }
 
-function handsOffGuidance({ name, body }) {
-  if (name !== 'review-change') return '# ' + name + '\n\n' + body.trimEnd();
+// Rules for the autonomous roles, apart from the catalog of the supervised ones. The titles
+// avoid the skill names, which would invite a worker to open those skills.
+const handsOffRoles = {
+  implementer: { 'Testing rules': 'tdd', 'Design rules': 'code-design' },
+  verifier: { 'Review criteria': 'review-change' },
+};
 
-  // The coordinator owns dispatch and consumes JSON. Only the review criteria are shared.
+// The coordinator owns dispatch and consumes JSON. Only the review criteria are shared.
+function reviewCriteria(body) {
   const lines = body.split('\n');
-  const [start, callers, verdict, report] = ['Evidence', 'Past the diff', 'Verdict', 'Report']
-    .map(title => lines.indexOf('## ' + title));
-  if (start < 0 || callers <= start || verdict <= callers || report <= verdict) {
-    throw new Error('Cannot separate review-change criteria from the user report');
+  const sections = [];
+  let fenced = false;
+  lines.forEach((line, i) => {
+    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+    else if (!fenced && line.startsWith('## ')) sections.push([line.slice(3).trim(), i]);
+  });
+  const expected = ['Who reviews', 'What to review against', 'Evidence', 'Past the diff', 'Verdict', 'Report'];
+  const found = sections.map(([title]) => title);
+  if (found.join() !== expected.join()) {
+    throw new Error('Decide which review-change sections hands-off shares. Expected ' + expected.join(', ') + '. Found ' + found.join(', '));
   }
-  return '# Review criteria\n\n' + lines.slice(start, report).join('\n').trimEnd();
+  const start = Object.fromEntries(sections);
+  return lines.slice(start.Evidence, start.Report).join('\n');
+}
+
+function handsOffGuidance([title, name]) {
+  const { body } = skillBody(name);
+  return '# ' + title + '\n\n' + (name === 'review-change' ? reviewCriteria(body) : body).trimEnd();
 }
 
 function files(dir, prefix = '') {
@@ -77,11 +94,11 @@ async function build(client, check) {
       const required = meta.skills.map(skillBody);
       const agent = adapter.renderAgent({ name, description: meta.description, body, skills: required });
       write(agent.path, agent.text);
-      if (name === 'implementer' || name === 'verifier') {
-        const path = 'skills/hands-off/references/' + name + '.md';
-        const instructions = readFileSync(join(output, path), 'utf8');
-        write(path, [...required.map(handsOffGuidance), instructions].join('\n\n'));
-      }
+    }
+    for (const [name, rules] of Object.entries(handsOffRoles)) {
+      const path = 'skills/hands-off/references/' + name + '.md';
+      const instructions = readFileSync(join(output, path), 'utf8');
+      write(path, [...Object.entries(rules).map(handsOffGuidance), instructions].join('\n\n'));
     }
     const manifest = { ...json(join(source, 'plugin.json')), version, skills: './skills/' };
     write(adapter.manifestPath, JSON.stringify(manifest, null, 2) + '\n');

@@ -1,4 +1,4 @@
-# tdd
+# Testing rules
 
 Write the test before the code.
 
@@ -18,7 +18,7 @@ Follow the project's test setup. If it has none, use the runner its stack ships 
 
 When a step of an operation can fail, test that the failure leaves no data half-changed and is not swallowed. This needs no other source.
 
-# code-design
+# Design rules
 
 The best code is the code never written: solve the whole problem with the least new code, clean and with just enough architecture.
 

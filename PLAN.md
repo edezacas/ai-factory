@@ -8,12 +8,6 @@ Resume from [PROGRESS.md](PROGRESS.md). Use the [implementation spec](docs/hands
 
 The review found defects that offline tests missed, so the fixes come before any live run. The steps are in order of impact over effort and each one is small.
 
-### H18 — build and release
-
-- M8 and M9. Require the exact set of review headings outside code fences and give hands-off its own skill list per role.
-- M10 and M11. Read clients from `clients/`, move the standalone dispatch text into each client, and render the implementer's model and effort in the exported `delegate` or document the difference.
-- M12. Bump the plugin to 0.26.0 when merging.
-
 ### H19 — state robustness
 
 - M3. Adopt a head that descends from the recorded one as a new revision without a verdict, and let `status` report an inconsistent task with its remedy.
@@ -22,14 +16,19 @@ The review found defects that offline tests missed, so the fixes come before any
 
 ### H10 — live validation
 
-- After H18 and H19, and when live quota is authorized, run both cases of `hands-off/pricing` three times per client using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
+- After H19, and when live quota is authorized, run both cases of `hands-off/pricing` three times per client using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
 - Then exercise the remaining [acceptance cases](docs/hands-off.md#acceptance-cases) in live sessions, adding cases for a seeded defect, a resume in a new session and a bare remote that reveals a push. Record missed decisions, unnecessary interruptions, false passes and recovery in [measurements](docs/measurements.md) before comparing cost and elapsed time. Only separated differences count.
 
 ### H20 — after the first live batch
 
 - M6, M15, M17 and the low findings. Quiet gates, a job summary in place of the full JSON, `abandon`, workers told to use no other installed skill, and clearer errors.
 
+### Release
+
+- M12. Bump the plugin to 0.26.0 when merging.
+
 ## delegate
 
 - As real work arises, record held decisions, corrections, issues first caught at checkpoints and main-session usage after delegation. In projects with `paths`, measure gate time, steps run and failures caught late. Closing runs only the steps whose paths changed, so reconsider that if late failures cost more than it saves. Track send-backs over project rules and running app reviews. Historical context in [measurements.md](docs/measurements.md) includes 141 s per close and 4 send-backs in 11 stages.
 - In projects with slow suites, track failed closes caused by regressions missed before reporting, stages reaching two failed rounds and total stage time. Reconsider the full suite before reporting if those failures cost more than the repeated run.
+- M10 and M11 of the [review](docs/hands-off/REVIEW.md) concern the standalone export. It names the clients in the script, and the exported `delegate` leaves out the implementer's model and effort. Left as is by the user on 2026-12-22.

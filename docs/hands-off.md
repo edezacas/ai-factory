@@ -90,7 +90,7 @@ On success, report the job worktree, branch and revision, what changed, evidence
 
 ## Shared engineering rules
 
-Both clients start fresh general-purpose agents. The [build](../scripts/build.mjs) reads the same [role catalog](../roles/catalog.json) as `delegate` and embeds the [shared engineering rules](decisions/hands-off/shared-engineering-rules.md) in the role files.
+Both clients start fresh general-purpose agents. The [build](../scripts/build.mjs) embeds the [shared engineering rules](decisions/hands-off/shared-engineering-rules.md) in the role files. It keeps its own list of rules per role, apart from the [catalog](../roles/catalog.json) that `delegate` uses.
 
 | Role | Shared guidance | Responsibility in `hands-off` |
 |---|---|---|

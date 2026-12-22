@@ -19,7 +19,7 @@ One problem still blocks trusting the workflow with autonomous work.
 | Area | Assessment | Strengths | Weaknesses |
 |---|---|---|---|
 | Architecture | Sound base | Separate roles, small self-contained scripts, private state in the common Git directory written atomically | Independence and decisions depend on the model |
-| Engineering skills | Good | Composed at build time with `--check` in CI, so changes to the testing, design and review rules propagate. The verifier gets only the criteria. Atomic build | Extraction fails silently on fenced headings and new sections. Coupled to the `delegate` role catalog. Generic workers see the installed skills |
+| Engineering skills | Good | Composed at build time with `--check` in CI, so changes to the testing, design and review rules propagate. The verifier gets only the criteria. Atomic build | Generic workers see the installed skills |
 | Autonomy and decisions | Weak guarantees | Only the coordinator asks the user. `hold` and `answer` let independent work continue | Nothing prevents `close` without `hold`. Nothing proves that the stored request and decisions are the user's words |
 | Execution | Correct Git, fragile operation | Real isolation. Renames, binaries and deletions integrate | `start` from a job worktree takes the wrong base |
 | State and recovery | Mixed | Correct lock and exactly-once recovery after Git advances, both tested. No data loss found | Interruption windows, a foreign commit blocks every command including `status`, exhaustion is final |
@@ -39,8 +39,6 @@ Each finding is demonstrated (D), confirmed by reading the code (C) or a risk ar
 | M4 | `job.mjs:77-81` | `start` creates the worktree before `save()`, after which "Job path exists" never clears | D, killed process | A job that can neither resume nor start again | Adopt a registered worktree on the expected branch | S |
 | M6 | `job.mjs` | No command removes a job | D | Job folders and branches pile up next to the user's project | Add an `abandon` command that refuses to delete unsaved work | S–M |
 | M7 | `job.mjs:71-72` | `start` from a previous job's worktree takes that job's head as base and that worktree as the original checkout | D | A second request in the same session carries unintegrated work | Resolve the main worktree, or require an explicit base | S |
-| M8 | `scripts/build.mjs:35-41` | Extraction by `indexOf` ignores code fences and drops sections outside the range | D, in a copy a fenced `## Report` inside the verdict section removed the verdict rules with exit 0, and a fenced `## Evidence` shipped "Who reviews" | The autonomous verifier can lose its verdict rules unnoticed | List `## ` headings outside fences and require the exact set | S |
-| M9 | `scripts/build.mjs:76-84` | hands-off composition depends on `roles/catalog.json`, which belongs to `delegate` | D, adding `ask-me` to the delegate implementer put "Ask the user" into the hands-off implementer. Renaming `verifier` shipped no criteria, caught only by `build.test` probes | A change for supervised work alters autonomous work | A hands-off skill list of its own, and fail the build if a role was not composed | S |
 | M10 | `scripts/standalone.mjs:5,26` | A fixed client list and client-specific dispatch text inside the script | C | Breaks "adding a client touches only `clients/<client>/`" | Read clients from `clients/` and move the text to each client | S |
 | M11 | `scripts/standalone.mjs:22-29` | The exported `delegate` differs from the plugin. The Claude implementer loses `model: sonnet` and its limited tools, the Codex implementer loses `reasoning_effort: low` | D, comparing generated dispatch files | The measured `delegate` figures do not apply to the export, and the README implies equivalence | Render model and effort from `agents.json`, or document the difference | S |
 | M12 | `package.json:3` | The plugin version stays at 0.25.6, the same as `master`, while a skill is added | C | The Codex preflight and the plugin cache may not pick up hands-off | Bump to 0.26.0 when merging | S |
@@ -54,7 +52,6 @@ Each finding is demonstrated (D), confirmed by reading the code (C) or a risk ar
 |---|---|---|---|---|
 | L1 | `review.mjs:4` | A heading in the spec counts as a criterion and duplicate lines collapse | Validate the spec at `plan` | S |
 | L4 | `list` | It shows `active` while a question waits | Show the waiting question | S |
-| L5 | generated `references/implementer.md:1,21` | The headings `# tdd` and `# code-design` invite invoking those skills | Use "Testing rules" and "Design rules" | S |
 | L6 | `clients/*/skills/hands-off/references/dispatch.md` | No word on stopping, resuming or detecting a worker, which `SKILL.md` asks for | One line per client | S |
 | L7 | `recovery.mjs:15` | A reused PID in a stale lock gives no remedy | Name the remedy | S |
 | L9 | `evals/clients/claude.mjs:306` | A branch specific to hands-off | Generalize to `invoke` | S |

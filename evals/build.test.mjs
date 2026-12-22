@@ -57,3 +57,33 @@ test('a missing review boundary fails the build before replacing the package', t
   assert.throws(() => run('scripts/build.mjs', 'codex'), error => /review-change/.test(error.stderr));
   assert.deepEqual(readFileSync(verifier), before);
 });
+
+test('a new review section fails the build until someone decides whether hands-off needs it', t => {
+  const { run, edit } = checkout(t);
+  edit('review-change', text => text.replace('## Verdict', '## Security\n\nCheck permissions.\n\n## Verdict'));
+  assert.throws(() => run('scripts/build.mjs', 'codex'), error => /review-change[^]*Security/.test(error.stderr));
+});
+
+test('headings inside a code block neither cut the review criteria nor count as sections', t => {
+  const { cwd, run, edit } = checkout(t);
+  edit('review-change', text => text
+    .replace('## Who reviews', '## Who reviews\n\n```\n## Evidence\nDispatch probe.\n```')
+    .replace('## Verdict', '## Verdict\n\n```\n## Report\n```\n\nVerdict probe.'));
+  run('scripts/build.mjs', 'codex');
+  const verifier = readFileSync(join(cwd, 'packages/codex/skills/hands-off/references/verifier.md'), 'utf8');
+  assert.match(verifier, /Verdict probe/);
+  assert.doesNotMatch(verifier, /Dispatch probe/);
+});
+
+test('changing the rules of a supervised role leaves the hands-off roles alone', t => {
+  const { cwd, run } = checkout(t);
+  const read = role => readFileSync(join(cwd, 'packages/codex/skills/hands-off/references', role + '.md'), 'utf8');
+  run('scripts/build.mjs', 'codex');
+  const before = ['implementer', 'verifier'].map(read);
+  const file = join(cwd, 'roles/catalog.json');
+  const { implementer, verifier } = JSON.parse(readFileSync(file, 'utf8'));
+  implementer.skills.push('ask-me');
+  writeFileSync(file, JSON.stringify({ implementer, verifier: { ...verifier, skills: [] } }));
+  run('scripts/build.mjs', 'codex');
+  assert.deepEqual(['implementer', 'verifier'].map(read), before);
+});
