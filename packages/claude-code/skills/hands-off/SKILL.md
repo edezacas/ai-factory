@@ -5,7 +5,7 @@ name: hands-off
 description: Use only when invoked by name to take a coding task through implementation, independent verification and correction. Skip for questions, review alone or work needing routine approval checkpoints.
 metadata:
   author: edezacas
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 Own the result from the user's request to a verified local branch. Speak the user's language. Only the coordinator asks the user questions. Keep going through planning, checks, review and corrections without approval checkpoints. Never push, publish, merge into the user's branch, deploy or change shared data.
@@ -16,7 +16,7 @@ Use the bundled [command reference](references/commands.md) for exact arguments 
 
 - Use `list` and `status` for a continuation. Match the user's job against the branch, path and request. Ask which one only if the match is ambiguous. Check outstanding questions and work on disk before dispatching again.
 - For new work, use `start` with a fresh ID. Check whether the task needs unpublished edits before assuming the starting commit contains them. Work exclusively in the returned worktree. If isolation is unavailable, report the blocker.
-- Read project rules and applicable decisions. Prepare the worktree's own dependencies, test data, ports and writable caches. Prefer the project's reproducible setup or an isolated copy of matching installed dependencies. Keep local secrets out of copies. Stop any processes you started before finishing.
+- Read project rules and applicable decisions. Find the command that installs its dependencies from scratch using only what the repository declares, such as `npm ci`, plus any local configuration the checks need. Pass it to `baseline`, because the final review repeats it on a fresh copy of the commit. Give the job its own test data, ports and writable caches. Keep secrets out of the command. Stop any processes you started before finishing.
 - Establish the `baseline` before editing. Planning needs it to pass. If it fails, investigate first and repair the environment or a wrong private gate. If the starting commit itself is broken, stop and tell the user which check fails and why. Never weaken a check to start. If a necessary resource or grant is missing, explain what it prevents.
 
 ## Resolve uncertainty
@@ -47,6 +47,6 @@ Before review include any durable decisions the code cannot explain, following t
 
 - On `fail`, reproduce the finding. Repair a mistaken spec against the original request, with `correct` and the spec alone if the code is right. Otherwise use `correct` to append the necessary tasks, implement them and review again with a fresh verifier.
 - On `cannot verify`, diagnose the missing check. Retry review when evidence becomes available. Otherwise report an unverified result and the exact gap.
-- Report success only when `status` confirms `verified` for the same clean candidate. Preserve the job worktree.
+- Report success only when `status` confirms `verified` for the same clean candidate. Preserve the job worktree. The review copy is removed with each verdict.
 
 Return the job ID, worktree path, branch and commit, what changed, proof against the user's goal, decisions and remaining risks. For a blocked job give the next action needed to resume.

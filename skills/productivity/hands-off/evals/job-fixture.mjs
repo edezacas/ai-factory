@@ -23,7 +23,7 @@ export function fixture(t, gate = 'node -v', client = 'codex') {
   git(original, 'commit', '-qm', 'base');
   const cli = join(import.meta.dirname, '../../../../packages', client, 'skills/hands-off/assets/job.mjs');
   function run(action, input, failure, cwd = original, script = cli, id = 'shop') {
-    const [cmd, ...args] = action.split(' ');
+    const [cmd, ...args] = Array.isArray(action) ? action : action.split(' ');
     const r = spawnSync(process.execPath, [script, cmd, ...(cmd === 'list' ? [] : [id]), ...args], { cwd, input: JSON.stringify(input), encoding: 'utf8' });
     if (failure) {
       assert.notEqual(r.status, 0);

@@ -62,9 +62,14 @@ async function run(repo, dir) {
     cleanTree(job.path);
   }
   const asset = name => join(import.meta.dirname, name + '.mjs');
-  function gate() {
+  function setup(cwd) {
+    if (!job.setup) return;
+    const result = spawnSync(job.setup, { cwd, shell: true, stdio: ['ignore', 2, 2] });
+    requireThat(result.status === 0, 'Setup failed: ' + job.setup);
+  }
+  function gate(cwd) {
     const result = spawnSync(process.execPath, [asset('gate'), '--harness', harness],
-      { cwd: job.path, stdio: ['ignore', 2, 2] });
+      { cwd, stdio: ['ignore', 2, 2] });
     requireThat(result.status === 0, 'Gate FAIL');
   }
   if (action === 'start') {
@@ -115,9 +120,10 @@ async function run(repo, dir) {
     const config = sent ? JSON.parse(sent) : read(existsSync(project) ? project : harness);
     requireThat(Array.isArray(config.gate) && config.gate.length && config.gate.every(s => text(s?.run)), 'Invalid or empty gate');
     delete job.baseline;
+    if (arg) job.setup = arg;
     save();
     writeFileSync(harness, JSON.stringify(config), { mode: 0o600 });
-    try { gate(); clean(); job.baseline = 'pass'; }
+    try { setup(job.path); gate(job.path); clean(); job.baseline = 'pass'; }
     catch (e) { job.baseline = 'fail'; save(); throw e; }
   } else if (action === 'plan') {
     requireThat(!job.tasks.length, 'Plan exists, resume it');
@@ -127,7 +133,8 @@ async function run(repo, dir) {
     Object.assign(job, { request, spec, tasks: tasks(list), status: 'active', revision: 1 });
   } else if (action === 'review' || action === 'verdict') {
     const { review } = await import('./review.mjs');
-    return review({ action, job, input: action === 'verdict' ? input() : {}, clean, save, gate });
+    if (action === 'review' && arg) job.setup = arg;
+    return review({ action, job, input: action === 'verdict' ? input() : {}, clean, save, setup, gate });
   } else if (action === 'correct') {
     requireThat(job.tasks.length && job.tasks.every(t => t.state === 'integrated'), 'Finish current tasks first');
     const correction = input();

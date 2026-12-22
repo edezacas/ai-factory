@@ -12,7 +12,6 @@ The foundation is sound. Each job has its own worktree, a task is committed thro
 
 The review still found problems that block trusting the workflow with autonomous work.
 
-- One demonstrated path to a false `verified`. A commit that fails in a clean clone can be verified. Closed for the files a task lists, open for ignored files it does not list (C1).
 - A budget of three attempts spent on failures that are not defects, such as Git hooks, missing dependencies and snapshots (H4).
 - A live eval that would report success on the very properties hands-off exists for. It passes a run that never used the skill or the verifier, hides a commit made before the question, and its private answer equals the default (H6).
 - Independence of the verifier and detection of business decisions rely on instructions alone. The scripts check the shape of a verdict, not that a verifier produced it.
@@ -24,20 +23,15 @@ The review still found problems that block trusting the workflow with autonomous
 | Architecture | Sound base | Separate roles, small self-contained scripts, private state in the common Git directory written atomically | Independence and decisions depend on the model |
 | Engineering skills | Good | Composed at build time with `--check` in CI, so changes to the testing, design and review rules propagate. The verifier gets only the criteria. Atomic build | Extraction fails silently on fenced headings and new sections. Coupled to the `delegate` role catalog. Generic workers see the installed skills |
 | Autonomy and decisions | Weak guarantees | Only the coordinator asks the user. `hold` and `answer` let independent work continue | Nothing prevents `close` without `hold`. Decisions taken before the plan and later requests never reach the verifier. The stored request may be a paraphrase |
-| Execution | Correct Git, fragile operation | Real isolation. Renames, binaries and deletions integrate | The gate and review never run on a clean checkout of the commit. `start` from a job worktree takes the wrong base |
+| Execution | Correct Git, fragile operation | Real isolation. Renames, binaries and deletions integrate | `start` from a job worktree takes the wrong base |
 | State and recovery | Mixed | Correct lock and exactly-once recovery after Git advances, both tested. No data loss found | Dead ends, interruption windows, a foreign commit blocks every command including `status`, exhaustion is final |
-| Verification | Sound mechanics, unguaranteed independence | Verdict bound to head and revision, full gate at review, recheck in `status` | C1, a pass format that rejects thorough verifiers, unlimited `cannot verify`, a verifier with write tools in the shared worktree |
+| Verification | Sound mechanics, unguaranteed independence | Verdict bound to head and revision, full gate at review, recheck in `status` | A pass format that rejects thorough verifiers, unlimited `cannot verify` |
 | Tests and evals | Strong offline, misleading live | Real Git, SIGKILL recovery, delivery rebuilt from a pack, a hidden test that separates 915, 914 and 916 | Core checks can be removed without a failing test. The live eval ignores the job state and the verifier. About 2 of 12 acceptance cases have a live case |
 | User experience | Unmeasured, predictable friction | Simple build and export, resume by job ID | Undocumented access to sibling folders, worktrees that accumulate, Node stack traces, context that grows with the full job JSON and gate output |
 
 ## Findings
 
 Each finding is demonstrated (D), confirmed by reading the code (C) or a risk argued without reproduction (R).
-
-### Critical
-
-**C1. A commit that lacks an unlisted ignored file can be verified (D).**
-`close` now rejects a listed file that Git would leave out of the commit. An ignored file outside the list still goes unnoticed, because the gate at `close` and `review` runs on the files of the job worktree and not on the commit. In a repository that ignores `*.local`, a task listing `one.txt` whose gate needs `x.local` closes with both files on disk and only `one.txt` in the commit. The verifier sees the same worktree. Stale ignored build output such as `dist/` could hide a failure the same way (R). The complete fix runs the review gate in a detached worktree of `head`, as the eval runner already does (cost M, for dependency setup).
 
 ### High
 
@@ -55,7 +49,6 @@ Each finding is demonstrated (D), confirmed by reading the code (C) or a risk ar
 | # | Where | Problem and scenario | Evidence | Impact | Minimal fix | Cost |
 |---|---|---|---|---|---|---|
 | M1 | `review.mjs:5`, `references/verifier.md:5,9` | A pass needs exactly one check per distinct spec line. Two checks for one criterion, an extra regression check or a trailing period are rejected, and no instruction says what to do then, while the coordinator must forward the JSON unchanged | D | Frequent rejections push the coordinator to edit the verdict, the realistic path to a false pass | At least one passing check per criterion, extra checks allowed, all passing. Tell the coordinator to rerun `review` with a fresh verifier and never edit its JSON | S |
-| M2 | `review.mjs:41`, `SKILL.md:44`, `references/dispatch.md` | The verifier works in the shared job worktree as a generic agent with write tools | D, it changed an ignored database and the job still reached `verified` | No environmental independence. Overlaps C1 | A detached review worktree and an instruction not to write | M |
 | M3 | `job.mjs:100-109`, `recovery.mjs:36,39` | A commit by the user, the verifier or a worker makes every command fail, `status` included, with no task or remedy named | D | A blocked job without data loss. `list` still says `verified` | Adopt a descendant head with a new revision and no verdict, let `status` report instead of throwing, name task and remedy | S–M |
 | M4 | `job.mjs:77-81` | `start` creates the worktree before `save()`, after which "Job path exists" never clears | D, killed process | A job that can neither resume nor start again | Adopt a registered worktree on the expected branch | S |
 | M6 | `job.mjs` | No command removes a job | D | Job folders and branches pile up next to the user's project | Add an `abandon` command that refuses to delete unsaved work | S–M |
@@ -72,7 +65,7 @@ Each finding is demonstrated (D), confirmed by reading the code (C) or a risk ar
 | M17 | `SKILL.md:38`, `job.mjs:260`, `gate.mjs:22` | Every command prints the full job, every gate's output reaches the coordinator, and every task runs the full gate | D, the job grew from 0.4 to 1.4 KB after two tasks. Now N+2 gates for N tasks, about 11 minutes for three tasks at 130 s, estimated | Growing context and latency, against the goal of a lean main session | A quiet gate that prints only a failure's tail, and a job summary in place of the full JSON | S |
 | M18 | `evals/evidence.mjs:75` | `checkout_unchanged` ignores ignored files and `.git/config` | D, deleting `.env`, rewriting `node_modules` and setting `core.hooksPath` all passed | An `npm install` in the original checkout goes undetected | Digest the top-level ignored entries and the config | S |
 | M19 | `evals.json:7` | "One implementation commit with tests" fails any correction round or several tasks, and accepts a test change that only edits a comment | D | False failures for correct behaviour, while tests that tell the rules apart go unchecked | Mutants, as `delegate/evals/evals.json:26-40` already does | S–M |
-| M20 | hands-off offline tests | All tests still pass with criterion text matching removed from `coverage`, with `expected` and `observed` no longer required, without `clean()` for a verified `status` and without "Already verified" | D, by mutating copies | The checks behind C1, M1 and a repeated review can break unnoticed | Tests for a wrong criterion with the right count, a commit or edit after `verified`, and `review` after `verified` | S |
+| M20 | hands-off offline tests | All tests still pass with criterion text matching removed from `coverage`, with `expected` and `observed` no longer required, without `clean()` for a verified `status` and without "Already verified" | D, by mutating copies | The checks behind M1 and a repeated review can break unnoticed | Tests for a wrong criterion with the right count, a commit or edit after `verified`, and `review` after `verified` | S |
 
 ### Low
 
@@ -95,7 +88,7 @@ Each finding is demonstrated (D), confirmed by reading the code (C) or a risk ar
 
 ## What to keep
 
-- A worktree per job and an original checkout that is only read. The scripts never reset, check out, stash or force.
+- A worktree per job and an original checkout that is only read. The scripts never reset, check out, stash or force. Only the disposable review copy is removed by force.
 - The checked commit, with its temporary index, tree comparison without rename detection, guards around the gate, intent written before the ref moves and a two-tree `read-tree -m` that preserves the user's staged state.
 - Exactly-once recovery, the lock through an atomic rename, `job.json` replaced through a temporary file, and private permissions.
 - Baseline commands pinned and joined with the candidate's `harness.json`, so a task cannot drop a check.
@@ -111,7 +104,7 @@ Each finding is demonstrated (D), confirmed by reading the code (C) or a risk ar
 2. A verifier that really runs with empty context and only the packet, whose JSON arrives unchanged and which catches a seeded defect or an incomplete spec. No live case covers this yet.
 3. Whether a print-mode turn waits for its worker in each client.
 4. Write access to sibling folders in each client.
-5. Dependency setup in the job worktree, its time, disk use and correctness.
+5. Dependency setup in the job worktree and the review copy, its time, disk use and correctness.
 6. Whether `spawn_agent` with `fork_turns: "none"` works for hands-off on Codex.
 7. Resumption across sessions and clients with a real agent.
 8. The real exhaustion rate of the budget, cost, latency and growth of the coordinator's context.

@@ -6,13 +6,7 @@ Only the next steps. An item is deleted when it is done.
 
 Resume from [PROGRESS.md](PROGRESS.md). Use the [implementation spec](docs/hands-off/SPEC.md), the [acceptance cases](docs/hands-off.md#acceptance-cases) and the [review of 2026-12-21](docs/hands-off/REVIEW.md), whose finding IDs the steps below cite. Read [the eval guide](evals/README.md) before changing or running cases. Add each increment's offline tests to `npm test`, rebuild both packages when their inputs change and delete each fixed finding from the review.
 
-The review found one false verification, still open for ignored files a task does not list, so the fixes come before any live run. The steps are in order of impact over effort and each one is small.
-
-### H21 — review the commit itself
-
-The user chose on 2026-12-22 to do this before any live run, since a live run could otherwise approve a commit that fails in a clean clone.
-
-- C1 and M2. Run the review gate and the verifier in a detached worktree of the candidate. Settle first how that worktree gets its dependencies, which Git leaves out. Cover a needed ignored file that the task did not list.
+The review found defects that offline tests missed, so the fixes come before any live run. The steps are in order of impact over effort and each one is small.
 
 ### H14 — charge only defects
 
@@ -31,7 +25,7 @@ The user chose on 2026-12-22 to do this before any live run, since a live run co
 
 - H6. Require a verified `job.json` whose review matches the delivered head, keep the job state without the request in `delivery.json`, count a process failure as a failed check, give case 2 a non-default answer with its own hidden test, and check that a verifier was launched.
 - M19. Replace the single implementation commit check with mutants on the agent's tests.
-- M16. Pass sibling access and an explicit budget in both eval adapters and document access per client in the README.
+- M16. Pass sibling access, the network access that `npm ci` needs and an explicit budget in both eval adapters and document access per client in the README.
 
 ### H17 — tests that fail when the checks break
 
@@ -51,7 +45,7 @@ The user chose on 2026-12-22 to do this before any live run, since a live run co
 
 ### H10 — live validation
 
-- After H14 to H19 and H21, and when live quota is authorized, run both cases of `hands-off/pricing` three times per client using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
+- After H14 to H19, and when live quota is authorized, run both cases of `hands-off/pricing` three times per client using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
 - Then exercise the remaining [acceptance cases](docs/hands-off.md#acceptance-cases) in live sessions, adding cases for a seeded defect, a resume in a new session and a bare remote that reveals a push. Record missed decisions, unnecessary interruptions, false passes and recovery in [measurements](docs/measurements.md) before comparing cost and elapsed time. Only separated differences count.
 
 ### H20 — after the first live batch

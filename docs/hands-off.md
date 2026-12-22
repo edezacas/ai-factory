@@ -64,6 +64,8 @@ Once every required task is integrated, include any durable decision records and
 
 ### 5. Verify the whole request independently
 
+Run the full gate and the verifier in [a fresh copy of the commit](decisions/hands-off/review-in-a-fresh-copy.md) with its dependencies installed from scratch. A file the commit lacks then fails there even if the job worktree has it. Remove the copy after the verdict.
+
 A fresh verifier gets the original request, explicit decisions, spec, base, candidate commit and instructions to run the project. Exclude the author's report, proposed verdict and conversation. First check whether the spec omitted or contradicted the user's intent. Then check each criterion against the change, including affected callers, unchanged behaviour and edge cases the implementer's tests missed.
 
 Use the surface the claim is about. Exercise an HTTP contract over HTTP, a UI interaction in the running app and a CLI through its actual command. Check side effects in isolated test data. Report the scenario, expected and observed result, command or artifact and the revision checked. A green suite alone cannot establish untested behaviour.

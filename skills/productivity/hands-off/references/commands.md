@@ -8,7 +8,7 @@ Supply JSON to commands that take input on stdin, using a quoted heredoc or equi
 
 - `list` takes no job ID. It returns IDs, paths, branches and statuses. `status <job>` reconciles the recorded state with Git and returns the job. A pending question lives on the held task.
 - `start <job> [base]` creates a sibling worktree at the given revision or HEAD. Use the returned absolute `path` and branch throughout. Never substitute the original checkout after a setup failure.
-- `baseline <job>` runs the project's harness.json checks. When absent, send a private equivalent derived from the accepted project workflow, for example `{"gate":[{"name":"tests","run":"npm test"}]}`. Inspect commands before using them. `plan` requires a passing baseline. Until then, repair the environment and repeat it. Without a harness.json, send a new gate to replace the private one, or nothing to run the last one again. If the starting commit is broken, a job started from a repaired commit needs a new ID.
+- `baseline <job> [setup]` runs the setup command in the job worktree, then the project's harness.json checks. Quote the command as one argument, such as `"npm ci"`, and omit it to keep the last one. It must work twice in the same folder. When harness.json is absent, send a private equivalent derived from the accepted project workflow, for example `{"gate":[{"name":"tests","run":"npm test"}]}`. Inspect commands before using them. `plan` requires a passing baseline. Until then, repair the environment and repeat it. Without a harness.json, send a new gate to replace the private one, or nothing to run the last one again. If the starting commit is broken, a job started from a repaired commit needs a new ID.
 
 ## Planning and decisions
 
@@ -41,6 +41,6 @@ Supply JSON to commands that take input on stdin, using a quoted heredoc or equi
 
 ## Verification
 
-- `review <job>` reruns the full gate and emits the independent review packet. If the gate fails for a reason outside the code, repair it and repeat `review`. After a failing verdict use `correct` first. Supply it to a new verifier. If independent review is impossible, record the missing evidence with `cannot verify`.
-- `verdict <job>` takes the object described in [verifier.md](verifier.md). Only `verified` permits a success report. When a missing check becomes available, repeat `review`.
+- `review <job> [setup]` creates a fresh copy of the commit beside the job worktree, runs the setup command and the full gate there and emits the independent review packet, whose `path` is that copy. Supply it to a new verifier. A failed setup costs no attempt. Repair it or pass a replacement command. If the gate fails only in the copy, look for a file that Git ignores or an undeclared dependency. If it fails for a reason outside the code, repair it and repeat `review`. After a failing verdict use `correct` first. If independent review is impossible, record the missing evidence with `cannot verify`.
+- `verdict <job>` takes the object described in [verifier.md](verifier.md) and removes the copy. It is rejected if the copy changed, and then `review` starts again from a new one. Only `verified` permits a success report. When a missing check becomes available, repeat `review`.
 - `correct <job>` appends new tasks after all earlier tasks integrated. Use the plan input with new task IDs, omitting request and optionally spec. Supply the entire corrected spec if it changed. Omit the tasks when only the spec was wrong. Dispatch and close any new tasks, then review again.

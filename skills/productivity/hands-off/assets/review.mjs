@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+
+const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trimEnd();
 const text = s => typeof s === 'string' && s.trim();
 
 function coverage(spec, checks) {
@@ -7,8 +11,24 @@ function coverage(spec, checks) {
     && text(check.expected) && text(check.observed) && check.verdict === 'pass');
 }
 
-export function review({ action, job, input, gate, clean, save }) {
-  const { head, revision, request, spec, decisions, path, base } = job;
+export function review({ action, job, input, setup, gate, clean, save }) {
+  const { head, revision, request, spec, decisions, base } = job;
+  // Job IDs contain no dots, so no other job can own this path.
+  const copy = job.path + '.review';
+
+  function discard() {
+    if (!existsSync(copy)) return;
+    if (git(copy, 'rev-parse', '--show-toplevel') !== copy || git(copy, 'branch', '--show-current'))
+      throw Error('Review path in use: ' + copy);
+    // The copy is disposable, so its installed dependencies and leftovers go with it.
+    git(job.path, 'worktree', 'remove', '--force', copy);
+  }
+
+  function pristine() {
+    if (!existsSync(copy)) throw Error('Review copy missing, run review again');
+    if (git(copy, 'rev-parse', 'HEAD') !== head || git(copy, 'status', '--porcelain'))
+      throw Error('Review copy changed, run review again: ' + copy);
+  }
 
   function record(verdict, evidence, checks) {
     job.review = { head, revision, action, verdict, evidence, checks };
@@ -29,18 +49,24 @@ export function review({ action, job, input, gate, clean, save }) {
       throw Error('Correct the failed candidate before another review');
     if (job.status === 'verified') throw Error('Already verified');
     clean();
+    discard();
+    // Only a checkout of the commit shows a file that the job worktree has and the commit lacks.
+    git(job.path, 'worktree', 'add', '-q', '-f', '--detach', copy, head);
+    setup(copy);
+    pristine();
     try {
-      gate();
+      gate(copy);
+      pristine();
       clean();
     } catch (error) {
       record('fail', error.message);
-      throw error;
+      throw Error(error.message + ' in ' + copy);
     }
     job.status = 'reviewing';
     job.review = { head, revision };
     save();
     // Only the independent inputs go to the verifier, even on a second review.
-    return { head, revision, request, spec, decisions, path, base };
+    return { head, revision, request, spec, decisions, path: copy, base, setup: job.setup };
   }
 
   if (job.status !== 'reviewing') throw Error('No pending review');
@@ -52,6 +78,8 @@ export function review({ action, job, input, gate, clean, save }) {
   if (!text(evidence)) throw Error('Missing evidence');
   if (verdict === 'pass' && !coverage(spec, checks)) throw Error('Expected matching evidence for each criterion');
   clean();
+  pristine();
   record(verdict, evidence, checks);
+  discard();
   return job;
 }

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { fixture, task, write } from './job-fixture.mjs';
+import { fixture, git, plan, task, write } from './job-fixture.mjs';
 
 const request = 'Write one followed by a newline to one.txt.';
 const content = 'one.txt contains one';
@@ -38,7 +38,9 @@ test('a fresh review needs a clean candidate, the right revision and evidence fo
   const state = run('status');
   const packet = run('review');
   assert.deepEqual(packet, { head: state.head, revision: state.revision, base: job.base, request, spec,
-    decisions: state.decisions, path: job.path });
+    decisions: state.decisions, path: packet.path });
+  assert.notEqual(packet.path, job.path);
+  assert.equal(git(packet.path, 'rev-parse', 'HEAD'), state.head);
   const result = pass(packet);
   run('verdict', { ...result, head: job.base }, /stale/i);
   run('verdict', { ...result, revision: packet.revision + 1 }, /stale/i);
@@ -144,4 +146,95 @@ test('failed closes and final review failures spend the same persistent budget',
   assert.equal(run('status').remaining, 0);
   assert.equal(run('status').status, 'exhausted');
   run('review', undefined, /exhausted/);
+});
+
+function ignoring(t, gate) {
+  const { root, original, run } = fixture(t, gate);
+  write(original, '.gitignore', '*.local\ndeps\n');
+  git(original, 'add', '.');
+  git(original, 'commit', '-qm', 'ignore');
+  return { root, run, job: run('start') };
+}
+const verdict = ({ head, revision }, criterion) => ({ head, revision, verdict: 'pass', evidence: 'Observed in the copy.',
+  checks: [{ criterion, command: 'cat one.txt', expected: 'one', observed: 'one', verdict: 'pass' }] });
+
+test('a file missing from the commit fails the review although the job worktree has it', t => {
+  const { run, job } = ignoring(t, 'test ! -f one.txt || test -f price.local');
+  run('baseline');
+  run('plan', plan(task('one')));
+  run('dispatch');
+  write(job.path, 'one.txt', 'one');
+  write(job.path, 'price.local', '915');
+  run('close one');
+  run('review', undefined, /FAIL/);
+  const failed = run('status');
+  assert.equal(failed.review.verdict, 'fail');
+  assert.equal(failed.remaining, 2);
+
+  run('correct', { tasks: [{ ...task('track'), files: ['.gitignore', 'price.local'] }] });
+  run('dispatch');
+  write(job.path, '.gitignore', 'deps\n');
+  run('close track');
+  const packet = run('review');
+  assert.equal(run('verdict', verdict(packet, packet.spec)).status, 'verified');
+});
+
+test('the review prepares its own copy with the project setup and removes it after the verdict', t => {
+  const { run, job } = ignoring(t, 'test -f deps/installed');
+  run('baseline', undefined, /FAIL/);
+  run(['baseline', 'mkdir -p deps && touch deps/installed']);
+  run('plan', plan(task('one')));
+  run('dispatch');
+  write(job.path, 'one.txt', 'one');
+  run('close one');
+  const packet = run('review');
+  assert.ok(existsSync(join(packet.path, 'deps/installed')));
+  assert.equal(packet.setup, 'mkdir -p deps && touch deps/installed');
+  run('verdict', verdict(packet, packet.spec));
+  assert.ok(!existsSync(packet.path));
+  assert.ok(existsSync(join(job.path, 'deps/installed')));
+  assert.equal(run('status').status, 'verified');
+});
+
+test('a setup that cannot prepare the copy costs no attempt and can be replaced', t => {
+  const { run, job } = ignoring(t, 'test -f deps/installed');
+  mkdirSync(join(job.path, 'deps'));
+  write(job.path, 'deps/installed', '');
+  run('baseline');
+  run('plan', plan(task('one')));
+  run('dispatch');
+  write(job.path, 'one.txt', 'one');
+  run('close one');
+  run(['review', 'exit 3'], undefined, /setup/i);
+  run(['review', 'echo edited > user'], undefined, /changed/i);
+  assert.equal(run('status').remaining, 3);
+  assert.equal(run('status').review, undefined);
+  const packet = run(['review', 'mkdir deps && touch deps/installed']);
+  assert.equal(run('verdict', verdict(packet, packet.spec)).remaining, 3);
+});
+
+test('a verdict on a copy the verifier edited is rejected and the next review starts clean', t => {
+  const { run, job } = candidate(t);
+  const edited = run('review');
+  write(edited.path, 'one.txt', 'patched');
+  run('verdict', pass({ ...edited, path: job.path }), /changed/i);
+  assert.equal(run('status').status, 'reviewing');
+  assert.equal(readFileSync(join(job.path, 'one.txt'), 'utf8'), 'one\n');
+  const fresh = run('review');
+  assert.equal(readFileSync(join(fresh.path, 'one.txt'), 'utf8'), 'one\n');
+  rmSync(fresh.path, { recursive: true });
+  run('verdict', pass({ ...fresh, path: job.path }), /review again/i);
+  run('verdict', pass(run('review')));
+  assert.equal(run('status').status, 'verified');
+});
+
+test('the review never replaces a folder it did not create', t => {
+  const { run } = candidate(t);
+  const { path } = run('review');
+  rmSync(path, { recursive: true });
+  mkdirSync(path);
+  write(path, 'notes', 'mine');
+  run('review', undefined, /./);
+  assert.equal(readFileSync(join(path, 'notes'), 'utf8'), 'mine');
+  assert.equal(run('status').remaining, 3);
 });

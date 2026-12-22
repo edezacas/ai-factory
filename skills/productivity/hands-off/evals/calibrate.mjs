@@ -61,8 +61,7 @@ for (const c of cases) {
     execFileSync('bash', ['-e', join(root, '..', c.setup)], { cwd: original });
     const record = await recordRun(original, dir, c.process, { worktrees: true });
     const { path } = run('start');
-    copy(join(app, 'node_modules'), path);
-    run('baseline');
+    run(['baseline', `cp -a --reflink=auto '${join(app, 'node_modules')}' .`]);
     const spec = 'Ten units totalling 1016 cents cost 915 cents';
     const files = ['src/orders/order.ts', 'test/orders/order.test.ts'];
     const brief = 'Apply the discount once to the order, rounding the discount down.';

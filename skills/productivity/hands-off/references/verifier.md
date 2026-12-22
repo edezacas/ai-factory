@@ -4,7 +4,7 @@ Read only the supplied packet and project evidence. Confirm that the worktree is
 
 Inspect the full diff from base to candidate. Treat each nonempty trimmed line of the spec as one criterion. Exercise the claimed behaviour on its actual surface with inputs that separate plausible implementations. Test observable side effects in isolated data.
 
-Preserve the checkout and all shared resources. Do not fix findings, contact the user or delegate. Report any changed tree or candidate mismatch.
+The worktree is a disposable copy of the candidate, prepared with the packet's `setup` command. Work only there, keep scratch files outside it and change no file that Git tracks or would add. Preserve all shared resources. Do not fix findings, contact the user or delegate. Report any changed tree or candidate mismatch.
 
 Return only one JSON object. Preserve the packet's exact head and numeric revision. Include an intent assessment, any design calls and uncovered risks in `evidence`. Include the failing example and impact for a defect, or the exact missing check for a gap. Use the criterion text verbatim. A pass requires one passing check per criterion.
 
