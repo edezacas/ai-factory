@@ -2,7 +2,7 @@
 
 An independent technical review of the `hands-off` branch against `master`, covering commits 3279838, 7b22811 and 64572fb. It judged the implementation against [the workflow](../hands-off.md) and [the spec](SPEC.md) and did not take the conclusions of `PROGRESS.md` as given. Four reviewers with empty context covered state and recovery, verification and autonomy, build and client integration, and tests, evals and user experience. Every finding marked demonstrated was reproduced in disposable Git repositories. No live agent ran and no quota was spent. Line numbers refer to commit 64572fb. Parallel work was removed afterwards, together with the findings that only concerned it.
 
-The [remaining work](../../PLAN.md) turns these findings into steps. Delete a finding here when its fix lands, and delete this file when none is left.
+Work on them is [paused](../decisions/hands-off/paused.md). Delete a finding here when its fix lands, and delete this file when none is left.
 
 ## Summary
 

@@ -395,7 +395,19 @@ Iterations 245 and 246 compared `hands-off` 0.11.3 with Sonnet alone and no skil
 - **Missing rule:** two of the plain sessions said at the end that the rounding was their choice or was not specified. The third only said that it rounds to whole cents.
 - **One failed check:** in one `hands-off` run two of the agent's own tests fail on the reference, because they pin details that the notes leave open.
 - **With `ask-me` installed:** iteration 247 repeated case 9 with that skill available, three runs for $0.18. None opened it, none asked and all rounded to the nearest cent. Two said at the end that the project does not settle the rounding. It measures whether Sonnet opens the skill by itself, not what the skill does once open.
-- **Limits:** the medium task fits in one session and its notes settle every rule. This says nothing about work that does not fit. It also does not show which part of `hands-off` makes it ask, since no run had only a rule to ask.
+- **Asking without the workflow:** iterations 248 and 249 gave the request of case 9 to a session with one rule to ask in the project instructions, and to `ask-me` called by name, three runs each for $0.43.
+
+| The same request with the rounding rule missing | Asked before writing code | Cost |
+|---|---|---|
+| `hands-off` by name, over several versions | 9 of 10 | $0.32-0.33 on 0.11.2 and 0.11.3 |
+| `ask-me` by name | 3 of 3 | $0.09 for the run that finished |
+| One rule in the project instructions | 2 of 3 | $0.07-0.08 |
+| `ask-me` installed but not called | 0 of 3 | $0.05-0.07 |
+| Sonnet alone | 0 of 3 | $0.06 |
+
+- **`ask-me`:** two of its runs stopped before any code because the script of the case had no answer for minor questions, such as whether to name the constants. The third asked, got its summary confirmed and delivered the right prices. It asks more than `hands-off`, with one to four questions in the first message.
+- **The rule:** the run that did not ask had read the instructions, and it said at the end that the rounding was its own call.
+- **Limits:** the medium task fits in one session and its notes settle every rule. This says nothing about work that does not fit.
 
 ## Hands-off offline calibration
 

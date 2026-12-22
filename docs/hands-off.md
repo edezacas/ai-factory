@@ -1,10 +1,10 @@
 # Hands-off
 
-**Experimental.** The packages have offline coverage. An [independent review](hands-off/REVIEW.md) found defects to fix before live validation. The human owns the intent and the important decisions. The agent owns the investigation, execution and verification.
+**Experimental and [paused](decisions/hands-off/paused.md).** The packages have offline coverage and live runs on Claude Code only. An [independent review](hands-off/REVIEW.md) lists the defects still open. The human owns the intent and the important decisions. The agent owns the investigation, execution and verification.
 
 Invoke `hands-off` by name with a coding task. A clear request should take one prompt to a verified result. An ambiguous request should cost the user only the decisions that matter. Once answered, work continues without asking the user to confirm a summary, approve a plan, review each stage or request verification.
 
-The [choice of a separate skill](decisions/hands-off/separate-skill.md) keeps `delegate` available for supervised work. This document describes the target behaviour. See the [implementation spec](hands-off/SPEC.md), [review](hands-off/REVIEW.md), [remaining work](../PLAN.md) and [session handoff](../PROGRESS.md).
+The [choice of a separate skill](decisions/hands-off/separate-skill.md) keeps `delegate` available for supervised work. This document describes the target behaviour. See the [implementation spec](hands-off/SPEC.md), [review](hands-off/REVIEW.md), [what is left](ideas.md#hands-off) and [session handoff](../PROGRESS.md).
 
 ## What the user experiences
 

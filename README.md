@@ -104,7 +104,7 @@ Most skills activate from what you ask. Invoke `delegate`, `hands-off` and `tune
 | 📝 | [**write-why**](skills/productivity/write-why/SKILL.md) | The work is finished and verified | Records the decisions that are hard to reverse or surprising, and writes nothing if none qualifies |
 | 🔎 | [**review-change**](skills/engineering/review-change/SKILL.md) | You ask to review a finished change against its spec | Has a subagent with empty context review it, past the diff too, and gives you findings worst first, each with its case, fix and cost, for you to decide |
 | 🗂️ | [**delegate**](skills/productivity/delegate/SKILL.md) | You invoke the skill explicitly | Runs the whole task in order: clarify, plan, build in stages with subagents, check, stop for review |
-| 🛠️ | [**hands-off**](skills/productivity/hands-off/SKILL.md) | You invoke the skill explicitly | Investigates, implements in an isolated worktree and requests independent verification. Pauses for consequential decisions. Experimental |
+| 🛠️ | [**hands-off**](skills/productivity/hands-off/SKILL.md) | You invoke the skill explicitly | Investigates, implements in an isolated worktree and requests independent verification. Pauses for consequential decisions. Experimental, development paused |
 | 🎛️ | [**tune**](skills/productivity/tune/SKILL.md) | You invoke `/ai-factory:tune` in a project with a `delegate` log of at least ten stages | Reads the log and proposes the smallest change for each failure seen twice, for you to decide. It applies nothing |
 | ⚙️ | [**init-project**](skills/productivity/init-project/SKILL.md) | You set up agent files for a project | Writes `AGENTS.md` and makes `CLAUDE.md` a symbolic link to it |
 | 🅰️ | [**angular-conventions**](skills/stack/angular-conventions/SKILL.md) | You touch Angular code | Standalone components, signals, `inject()` and the new control flow |
@@ -166,7 +166,7 @@ For ai-factory, use medium reasoning effort for the implementer.
 
 </details>
 
-### Hands-off (experimental)
+### Hands-off (experimental, development paused)
 
 > Use hands-off to give orders of 10 or more a 10% discount.
 
@@ -174,7 +174,7 @@ The agent looks up how the project counts items and rounds money. If a business 
 
 You get a local branch, commit and evidence, or an explanation of what remains unverified. Resume by job ID in the same local repository. Nothing is pushed or merged into your branch. See [the workflow](docs/hands-off.md) and [command reference](skills/productivity/hands-off/references/commands.md).
 
-Use Git, Node.js 20.11 or later and a client with subagents and write access to the Git directory and sibling worktrees. The job worktree needs its own project setup. The scripts have offline coverage. Live runs so far cover [one small pricing change](docs/measurements.md#hands-off-live-trials) on Claude Code.
+Use Git, Node.js 20.11 or later and a client with subagents and write access to the Git directory and sibling worktrees. The job worktree needs its own project setup. The scripts have offline coverage. Live runs cover [one small pricing change](docs/measurements.md#hands-off-live-trials) and one medium task on Claude Code, where it matched the quality of a [plain session](docs/measurements.md#hands-off-against-a-plain-session) at about four times the cost.
 
 <details>
 <summary>Access to the job worktree</summary>
