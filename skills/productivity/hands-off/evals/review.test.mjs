@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture, git, plan, task, write } from './job-fixture.mjs';
 
@@ -38,7 +39,7 @@ test('a fresh review needs a clean candidate, the right revision and evidence fo
   const state = run('status');
   const packet = run('review');
   assert.deepEqual(packet, { head: state.head, revision: state.revision, base: job.base, requests: [request], spec,
-    decisions: state.decisions, path: packet.path });
+    decisions: state.decisions, path: packet.path, verdict: job.path + '.verdict.json' });
   assert.notEqual(packet.path, job.path);
   assert.equal(git(packet.path, 'rev-parse', 'HEAD'), state.head);
   const result = pass(packet);
@@ -266,16 +267,20 @@ test('a tool missing from the review copy costs no attempt', t => {
 
 test('the verifier receives every request and decision with its source', t => {
   const { run, original } = fixture(t);
-  write(original, 'ROUNDING.md', 'Round discounts down.');
+  write(original, 'ROUNDING.md', 'Prices.\n\nRound discounts\ndown.\n');
   git(original, 'add', '.');
   git(original, 'commit', '-qm', 'rule');
   const job = run('start');
   run('baseline');
-  const rule = { question: 'How to round?', answer: 'Down', source: 'ROUNDING.md' };
+  const rule = { question: 'How to round?', answer: 'Down', source: 'ROUNDING.md', quote: 'Round discounts down.' };
   const early = { question: 'Lines or units?', answer: 'units, of course', source: 'user' };
   const input = { ...plan(task('one')), request, spec };
   run('plan', { ...input, decisions: [{ ...rule, source: 'absent.md' }] }, /source/i);
   run('plan', { ...input, decisions: [{ ...rule, source: undefined }] }, /source/i);
+  // A file settles only what it says.
+  run('plan', { ...input, decisions: [{ ...rule, quote: undefined }] }, /ROUNDING\.md.*ask the user/i);
+  run('plan', { ...input, decisions: [{ ...rule, quote: ' ' }] }, /ROUNDING\.md.*ask the user/i);
+  run('plan', { ...input, decisions: [{ ...rule, quote: 'Round discounts half up.' }] }, /ROUNDING\.md.*ask the user/i);
   run('plan', { ...input, decisions: [rule, early] });
   run('hold one', { question: 'Uppercase?' });
   run('answer one', { answer: 'no', brief: 'Write one' });
@@ -380,4 +385,23 @@ test('a check that rewrites the review copy stops the review without costing an 
   run('review', undefined, /changed/i);
   const { status, remaining } = run('status');
   assert.deepEqual([status, remaining], ['active', 3]);
+});
+
+test('the verdict comes only from the file the verifier wrote for this review', t => {
+  const { run, job } = candidate(t);
+  const packet = run('review');
+  const stale = JSON.stringify(pass(packet));
+  assert.equal(packet.verdict, job.path + '.verdict.json');
+  assert.equal(run('verdict', JSON.parse(stale)).status, 'verified');
+  assert.ok(!existsSync(packet.verdict));
+
+  run('correct', { spec: spec + '\n' + 'one.txt exists' });
+  writeFileSync(packet.verdict, stale);
+  run('review');
+  assert.ok(!existsSync(packet.verdict));
+  const script = join(import.meta.dirname, '../../../../packages/codex/skills/hands-off/assets/job.mjs');
+  const sent = spawnSync(process.execPath, [script, 'verdict', 'shop'], { cwd: job.path, encoding: 'utf8', input: stale });
+  assert.equal(sent.status, 1);
+  assert.match(sent.stderr, /no verdict at/i);
+  assert.equal(run('status').status, 'reviewing');
 });

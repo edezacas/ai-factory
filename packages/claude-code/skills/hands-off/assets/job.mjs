@@ -79,11 +79,15 @@ async function run(repo, dir) {
   function decisions(list = []) {
     requireThat(Array.isArray(list), 'Expected decisions');
     return list.map(decision => {
-      const { question, answer, source } = known(decision, 'question', 'answer', 'source');
+      const { question, answer, source, quote } = known(decision, 'question', 'answer', 'source', 'quote');
       requireThat([question, answer, source].every(text), 'A decision needs a question, an answer and its source');
-      requireThat(source === 'user' || spawnSync('git', ['cat-file', '-e', 'HEAD:' + source], { cwd: job.path }).status === 0,
-        'The source of a decision is user or a committed project file: ' + source);
-      return { question, answer, source };
+      if (source === 'user') return { question, answer, source };
+      const file = spawnSync('git', ['show', 'HEAD:' + source], { cwd: job.path, encoding: 'utf8' });
+      requireThat(file.status === 0, 'The source of a decision is user or a committed project file: ' + source);
+      const flat = s => s.replace(/\s+/g, ' ').trim();
+      requireThat(text(quote) && flat(file.stdout).includes(flat(quote)),
+        `${source} does not contain the quote for "${question}". Copy its exact words, or ask the user if it does not settle this`);
+      return { question, answer, source, quote };
     });
   }
   function setup(cwd) {
@@ -179,7 +183,7 @@ async function run(repo, dir) {
   } else if (action === 'review' || action === 'verdict') {
     const { review } = await import('./review.mjs');
     if (action === 'review' && arg) job.setup = arg;
-    return review({ action, job, input: action === 'verdict' ? read(0) : {}, author: arg, clean, save, setup, gate: cwd => gate(harness, cwd) });
+    return review({ action, job, input: arg === 'coordinator' && action === 'verdict' ? read(0) : null, author: arg, clean, save, setup, gate: cwd => gate(harness, cwd) });
   } else if (action === 'correct') {
     requireThat(job.tasks.length && job.tasks.every(t => t.state === 'integrated'), 'Finish current tasks first');
     const { request, spec, ...rest } = input('request', 'spec', 'tasks', 'decisions');

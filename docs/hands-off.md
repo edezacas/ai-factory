@@ -66,7 +66,7 @@ Once every required task is integrated, include any durable decision records and
 
 Run the full gate and the verifier in [a fresh copy of the commit](decisions/hands-off/review-in-a-fresh-copy.md) with its dependencies installed from scratch. A file the commit lacks then fails there even if the job worktree has it. Remove the copy after the verdict.
 
-A fresh verifier gets every request in the user's words, the decisions with their sources, the spec, base, candidate commit and instructions to run the project. Exclude the author's report, proposed verdict and conversation. First check whether the spec omitted or contradicted the user's intent, or added a rule that nobody settled. Then check each criterion against the change, including affected callers, unchanged behaviour and edge cases the implementer's tests missed.
+A fresh verifier gets every request in the user's words, the decisions with their sources and the [quoted words](decisions/hands-off/quote-the-source-of-a-decision.md) of any project file, the spec, base, candidate commit and instructions to run the project. Exclude the author's report, proposed verdict and conversation. First check whether the spec omitted or contradicted the user's intent, or added a rule that nobody settled. Then check each criterion against the change, including affected callers, unchanged behaviour and edge cases the implementer's tests missed.
 
 Use the surface the claim is about. Exercise an HTTP contract over HTTP, a UI interaction in the running app and a CLI through its actual command. Check side effects in isolated test data. Report the scenario, expected and observed result, command or artifact and the revision checked. A green suite alone cannot establish untested behaviour.
 
@@ -95,7 +95,7 @@ Both clients start fresh general-purpose agents. The [build](../scripts/build.mj
 | Role | Shared guidance | Responsibility in `hands-off` |
 |---|---|---|
 | [Implementer](../skills/productivity/hands-off/references/implementer.md) | [Test-driven development](../skills/engineering/tdd/SKILL.md) and [code design](../skills/engineering/code-design/SKILL.md) | Work within the assigned files and return test results and open decisions to the coordinator. |
-| [Verifier](../skills/productivity/hands-off/references/verifier.md) | [Evidence, impact and verdict criteria](../skills/engineering/review-change/SKILL.md#evidence) | Check the integrated candidate against the original request and return JSON with evidence for each criterion. |
+| [Verifier](../skills/productivity/hands-off/references/verifier.md) | [Evidence, impact and verdict criteria](../skills/engineering/review-change/SKILL.md#evidence) | Check the integrated candidate against the original request and write a JSON verdict with evidence for each criterion. |
 
 The coordinator decides what requires a user answer. The [job commands](../skills/productivity/hands-off/references/commands.md) enforce worktree identity, task scope, commit checks and the shape of a passing verdict. They cannot tell whether a fresh verifier produced it, so its independence rests on the instructions.
 

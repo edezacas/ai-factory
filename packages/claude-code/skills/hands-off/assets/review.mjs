@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trimEnd();
 const text = s => typeof s === 'string' && s.trim();
@@ -15,6 +15,7 @@ export function review({ action, job, input, author = 'verifier', setup, gate, c
   const { head, revision, requests, spec, decisions, base } = job;
   // Job IDs contain no dots, so no other job can own this path.
   const copy = job.path + '.review';
+  const file = job.path + '.verdict.json';
 
   function discard() {
     if (!existsSync(copy)) return;
@@ -54,6 +55,7 @@ export function review({ action, job, input, author = 'verifier', setup, gate, c
     discard();
     // Only a checkout of the commit shows a file that the job worktree has and the commit lacks.
     git(job.path, 'worktree', 'add', '-q', '-f', '--detach', copy, head);
+    rmSync(file, { force: true });
     setup(copy);
     pristine();
     try {
@@ -67,10 +69,15 @@ export function review({ action, job, input, author = 'verifier', setup, gate, c
     job.review = { head, revision };
     save();
     // Only the independent inputs go to the verifier, even on a second review.
-    return { head, revision, requests, spec, decisions, path: copy, base, setup: job.setup };
+    return { head, revision, requests, spec, decisions, path: copy, verdict: file, base, setup: job.setup };
   }
 
   if (job.status !== 'reviewing') throw Error('No pending review');
+  // The verifier writes the file itself, so nobody retypes its verdict.
+  if (!input) {
+    if (!existsSync(file)) throw Error('No verdict at ' + file);
+    input = JSON.parse(readFileSync(file, 'utf8'));
+  }
   if (input.head !== head || input.revision !== revision) {
     throw Error('Stale verdict for a different candidate or spec');
   }
@@ -84,5 +91,6 @@ export function review({ action, job, input, author = 'verifier', setup, gate, c
   pristine();
   record(author, verdict, evidence, checks);
   discard();
+  rmSync(file, { force: true });
   return job;
 }

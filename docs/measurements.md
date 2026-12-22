@@ -235,6 +235,16 @@ These validate the evaluator, not the kit.
 | Decision suite calibration, 2026-12-19 | For 1005 cents, a test expecting 905 passed both the correct reference and the faulty nearest-total implementation. Adding 1006 → 906 exposed the error. A two-line order of 909 + 97 also exposed counting lines and rounding per line. Swapping the two price policies failed both stage checks. | Synthetic solutions in disposable repositories. Reference incompatibility is reported separately. These outcomes validate the probes only. |
 | Offline calibration of the held stage, 2026-12-20 | The strengthened case 28 checks rejected a separate progress commit and a record missing the completed stages and remaining tests. Both checks passed on all three final histories restored from iteration 211. | Only the two checks of history and progress were replayed on those histories. The agent runs used plugin 0.25.1. |
 
+## Hands-off live trials
+
+Claude Code with Sonnet, no judge, one run per case on 2026-12-22. The skill or the case changed between trials, so these are smoke tests that found problems and not a comparison.
+
+| Trial | Settled rounding | Rounding to ask | What it changed |
+|---|---|---|---|
+| Iteration 223 | 10 of 11 checks, $0.35, 85 s. The agent's tests missed rounding per line. | 12 of 12, $0.39, 111 s. The question contained a wrong total. | Neither verifier ran an input of its own. The verifier now has to, and numbers in examples are computed with a command. The scripted answer matched the agent's recommendation, so it changed to rounding up. |
+| Iteration 224 | 10 of 11, $0.33, 134 s. The agent's tests missed rounding the total to the nearest cent. | 11 of 13, $0.61, 224 s. The agent invented the rule, cited `PRICING.md` for it and committed before asking. | All three verifiers ran their own inputs, and one rejected the invented rule. The main session added a check to a verdict it copied. A decision from a file now needs a quote, and the verdict is read from the verifier's file. |
+| Iteration 225 | 11 of 11, $0.33, 85 s. | Invalid, $0.09, 18 s. The agent asked about rounding before creating the job, but ended with "Reply with A or B" and no question mark, so the runner sent no answer. | The rest of the open case stays unmeasured with the quote rule. The main session also rewrote the review packet for the verifier and left out its revision. |
+
 ## Hands-off offline calibration
 
 These observations use scripted workers and verdicts. Each scenario ran once per fixture in the final check. No live agent, cost, latency or token comparison was measured.
