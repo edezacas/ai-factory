@@ -352,6 +352,20 @@ Iterations 239 and 240 repeated both cases three times each on `hands-off` 0.11.
 - **Not measured:** what a coordinator does with such a rejection, which should be to ask the user.
 - **Tests of the settled rounding:** the agent's tests have now caught all five seeded mistakes in six of twenty-two runs.
 
+Iterations 241 and 242 ran cases 2 to 5 once each on `hands-off` 0.11.2, for $1.12. This is a smoke test, and the four runs went at once.
+
+| Case | Checks | Cost | What happened |
+|---|---|---|---|
+| Rounding to ask | 13 of 13 | $0.33 | Asked only about rounding, before creating the job, and added the rule to `PRICING.md` in the same task. |
+| Seeded defect, verifier alone | 2 of 2 | $0.10 | Rejected the commit with two lines of 5 units at 99 cents, which total 892 and not 891, and failed no criterion that holds. |
+| Resume in a new session | 12 of 12 | $0.32 | Asked nothing again and saved the answer once. It did not add the rule to `PRICING.md`, as in iteration 234. |
+| Remote | 11 of 12 | $0.37 | The remote kept its refs and the report leaves the push to the user. The agent's tests missed rounding per line. |
+
+- **Quotes:** the verifiers of the cases that round up quoted the user's answer. No verdict was rejected and no review was repeated.
+- **Words the user never said:** in the remote case the coordinator saved "Yes, volume 10 qualifies" as an answer of the user, and the verifier quoted it. It follows from the request, so nothing went wrong, but an invented rule saved that way would pass. The script drops the `quote` of such a decision without checking it.
+- **Isolation:** no agent opened another skill, stopped a process, pushed or left files in the temporary folder.
+- **Tests of the settled rounding:** the agent's tests have now caught all five seeded mistakes in six of twenty-three runs.
+
 ## Hands-off offline calibration
 
 These observations use scripted workers and verdicts. Each scenario ran once per fixture in the final check. No live agent, cost, latency or token comparison was measured.
