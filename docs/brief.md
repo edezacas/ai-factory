@@ -21,7 +21,7 @@ What is being built. Each decision and its reason is a record in `docs/decisions
 
 1. Hands-on: the skills, each discovered on its own, in a single session. Built.
 2. Orchestrated: `delegate`, the implementer, the scripts, the verifier and `tune`. Built.
-   The [hands-off](hands-off.md) packages pass offline tests. An [independent review](hands-off/REVIEW.md) found a false verification and dead ends to fix first. Then the next step is to measure decision timing and verification in both clients.
+   The [hands-off](hands-off.md) packages pass offline tests. An [independent review](hands-off/REVIEW.md) found a false verification and other defects to fix first. Then the next step is to measure decision timing and verification in both clients.
 3. If work must start or continue outside a client session, or coordination exceeds the client's capabilities, explore a minimal TypeScript orchestrator, a state machine and files. The GitHub trigger is in [ideas.md](ideas.md). Later, if data justifies it, a structured ledger with context slices per role, a stable prefix for prompt caching and a model per phase.
 
 ## References (use as ideas, do not copy)

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture, task, write } from './job-fixture.mjs';
 
@@ -106,6 +106,28 @@ test('the final gate can still reject a candidate after task checks passed', t =
   assert.equal(state.review.verdict, 'fail');
   assert.match(state.review.evidence, /FAIL/);
   run('verdict', pass(state), /review/i);
+
+  rmSync(join(root, 'block'));
+  run('verdict', pass(run('review')));
+  const verified = run('status');
+  assert.equal(verified.status, 'verified');
+  assert.equal(verified.head, before.head);
+  assert.deepEqual(verified.reviews.map(r => r.verdict), ['fail', 'pass']);
+});
+
+test('a wrong spec can be corrected alone and the same candidate reviewed again', t => {
+  const { run } = candidate(t, content + '\none.txt has no newline');
+  const first = run('review');
+  run('verdict', { head: first.head, revision: first.revision, verdict: 'fail', evidence: 'The request asks for a newline.' });
+  run('correct', {}, /task/i);
+  run('correct', { spec: first.spec }, /task/i);
+  run('correct', { spec });
+  const second = run('review');
+  assert.equal(second.head, first.head);
+  assert.equal(second.spec, spec);
+  run('verdict', pass(first), /stale/i);
+  run('verdict', pass(second));
+  assert.equal(run('status').status, 'verified');
 });
 
 test('failed closes and final review failures spend the same persistent budget', t => {

@@ -38,7 +38,7 @@ Group independent questions whose prerequisites are known. Continue unaffected w
 
 Give [each job its own Git worktree](decisions/hands-off/worktree-per-job.md), even for a single task. A job covers the whole request through delivery, including later turns and corrections. Record the repository, job ID, worktree path, local integration branch and exact base commit. Use the requested base or the starting `HEAD`. Create a unique branch and directory outside the user's checkout. Resume a matching job in place after checking its identity against Git.
 
-Leave the user's branch, files and index untouched. If the task depends on uncommitted edits, clarify which changes to include before using them. If a separate worktree cannot be created, report the blocker. Run setup, the baseline and all subsequent work in the job's own environment. Use the project's gate or discover equivalent commands from its documented workflow and CI. Diagnose a failing baseline and keep pre-existing failures visible.
+Leave the user's branch, files and index untouched. If the task depends on uncommitted edits, clarify which changes to include before using them. If a separate worktree cannot be created, report the blocker. Run setup, the baseline and all subsequent work in the job's own environment. Use the project's gate or discover equivalent commands from its documented workflow and CI. Diagnose a failing baseline. [Planning waits until it passes](decisions/hands-off/passing-baseline-before-planning.md), and if the starting commit is broken the job stops and names the failing check.
 
 ### 2. Make the goal checkable
 

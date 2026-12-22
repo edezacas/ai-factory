@@ -43,6 +43,7 @@ export function checkedCommit({ head, task, message, harness, beforeCommit, dir 
     const paths = (a, b) => git('diff', '--name-only', '-z', '--no-renames', a, b).split('\0').filter(Boolean);
     const staged = new Set(paths(head, index));
     if (paths(index, tree).some(path => staged.has(path))) throw Error('Reconcile staged changes before closing');
+    if (!paths(head, tree).length) return head;
     execFileSync('git', ['commit', '-q', '-m', message], { env, stdio: 'inherit' });
     const commit = git('rev-parse', 'HEAD');
     if (git('show', '-s', '--format=%P %T', commit) !== `${head} ${tree}` || branch() !== ref)

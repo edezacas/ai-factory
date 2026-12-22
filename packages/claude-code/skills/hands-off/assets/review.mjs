@@ -11,7 +11,7 @@ export function review({ action, job, input, gate, clean, save }) {
   const { head, revision, request, spec, decisions, path, base } = job;
 
   function record(verdict, evidence, checks) {
-    job.review = { head, revision, verdict, evidence, checks };
+    job.review = { head, revision, action, verdict, evidence, checks };
     (job.reviews ??= []).push(job.review);
     if (verdict === 'fail') {
       job.failures.push({ head, revision, action, evidence });
@@ -24,7 +24,9 @@ export function review({ action, job, input, gate, clean, save }) {
 
   if (action === 'review') {
     if (!job.tasks.length || job.tasks.some(t => t.state !== 'integrated')) throw Error('Integrate all tasks first');
-    if (job.review?.verdict === 'fail') throw Error('Correct the failed candidate before another review');
+    // A failed gate can be transient. A verifier's finding needs a correction before asking again.
+    if (job.review?.verdict === 'fail' && job.review.action === 'verdict')
+      throw Error('Correct the failed candidate before another review');
     if (job.status === 'verified') throw Error('Already verified');
     clean();
     try {

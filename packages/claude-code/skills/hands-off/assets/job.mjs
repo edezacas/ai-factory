@@ -109,13 +109,19 @@ async function run(repo, dir) {
     requireThat(!job.tasks.length, 'Baseline already established');
     clean();
     const project = join(job.path, 'harness.json');
-    const config = existsSync(project) ? read(project) : existsSync(harness) ? read(harness) : input();
+    // Without a project gate, a new private one replaces the last and an empty input repeats it.
+    const sent = existsSync(project) ? '' : readFileSync(0, 'utf8').trim();
+    requireThat(sent || existsSync(project) || existsSync(harness), 'No harness.json, send a gate');
+    const config = sent ? JSON.parse(sent) : read(existsSync(project) ? project : harness);
     requireThat(Array.isArray(config.gate) && config.gate.length && config.gate.every(s => text(s?.run)), 'Invalid or empty gate');
+    delete job.baseline;
+    save();
     writeFileSync(harness, JSON.stringify(config), { mode: 0o600 });
     try { gate(); clean(); job.baseline = 'pass'; }
     catch (e) { job.baseline = 'fail'; save(); throw e; }
   } else if (action === 'plan') {
-    requireThat(job.baseline && !job.tasks.length, 'Run baseline first or resume the existing plan');
+    requireThat(!job.tasks.length, 'Plan exists, resume it');
+    requireThat(job.baseline === 'pass', 'Planning needs a passing baseline');
     const { request, spec, tasks: list } = input();
     requireThat(text(request) && text(spec), 'Request and spec required');
     Object.assign(job, { request, spec, tasks: tasks(list), status: 'active', revision: 1 });
@@ -125,8 +131,9 @@ async function run(repo, dir) {
   } else if (action === 'correct') {
     requireThat(job.tasks.length && job.tasks.every(t => t.state === 'integrated'), 'Finish current tasks first');
     const correction = input();
-    job.tasks.push(...tasks(correction.tasks, job.tasks));
-    if (text(correction.spec)) job.spec = correction.spec;
+    const respecified = text(correction.spec) && correction.spec !== job.spec;
+    if (correction.tasks?.length || !respecified) job.tasks.push(...tasks(correction.tasks, job.tasks));
+    if (respecified) job.spec = correction.spec;
     job.revision++;
     job.status = 'active';
     delete job.review;

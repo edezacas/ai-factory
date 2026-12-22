@@ -77,13 +77,50 @@ test('replacing a project gate cannot drop the baseline checks', t => {
   assert.equal(git(job.path, 'rev-parse', 'HEAD'), job.base);
 });
 
-test('a failing baseline stays visible, an empty fallback gate cannot pass', t => {
-  const { run } = fixture(t, null, 'claude-code');
+test('planning waits for a passing baseline and the private gate can be replaced until then', t => {
+  const { root, run } = fixture(t, null, 'claude-code');
   run('start');
+  run('baseline', undefined, /gate/i);
   run('baseline', { gate: [] }, /gate/);
   run('baseline', { gate: [{ name: 'broken', run: 'exit 1' }] }, /FAIL/);
   assert.equal(run('status').baseline, 'fail');
+  run('plan', plan(task('one')), /baseline/i);
+  run('baseline', { gate: [{ run: 'test -f ../installed' }] }, /FAIL/);
+  write(root, 'installed', '');
+  assert.equal(run('baseline').baseline, 'pass');
+  assert.equal(run('plan', plan(task('one'))).remaining, 3);
+});
+
+test('the project gate cannot be replaced by a private one', t => {
+  const { run } = fixture(t, 'exit 1');
+  run('start');
+  run('baseline', { gate: [{ run: 'true' }] }, /FAIL/);
+  run('plan', plan(task('one')), /baseline/i);
+});
+
+test('a task whose goal is already met integrates without a commit or a charge', t => {
+  const { run } = fixture(t);
+  const job = run('start');
+  run('baseline');
+  run('plan', plan({ ...task('one'), files: ['user'] }, task('two')));
+  run('dispatch');
+  const { head, remaining, tasks: [one] } = run('close one');
+  assert.equal(one.state, 'integrated');
+  assert.equal(head, job.base);
+  assert.equal(git(job.path, 'rev-parse', 'HEAD'), job.base);
+  assert.equal(remaining, 3);
+  assert.equal(run('dispatch').tasks[1].state, 'running');
+});
+
+test('a task without changes still has to pass the gate', t => {
+  const { root, run } = fixture(t, 'test ! -f ../block');
+  run('start');
+  run('baseline');
   run('plan', plan(task('one')));
+  run('dispatch');
+  write(root, 'block', '');
+  run('close one', undefined, /FAIL/);
+  assert.equal(run('status').tasks[0].state, 'running');
 });
 
 test('tasks run one at a time in the job worktree and a dependent waits for its prerequisites', t => {

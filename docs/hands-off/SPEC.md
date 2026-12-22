@@ -22,7 +22,7 @@ Only the coordinator advances shared progress. The implementer receives one task
 
 | Event | Required check and effect |
 |---|---|
-| Start | Pin the base, reserve a unique branch and external worktree, prepare dependencies and record the baseline. The starting checkout retains its branch, index, staged and unstaged contents and untracked files. |
+| Start | Pin the base, reserve a unique branch and external worktree, prepare dependencies and require a passing baseline before planning. The starting checkout retains its branch, index, staged and unstaged contents and untracked files. |
 | Dispatch | Reject cycles and unknown dependencies. Start one task at a time, only when its prerequisites are integrated, its decisions are settled and the job worktree is clean. |
 | Hold or answer | Suspend affected tasks and their dependents before committing a choice. A task held before it started leaves other ready work available. A started task keeps its edits in the job worktree and blocks every dispatch until its answer. Record the answer on each affected hold. Revise dependent briefs before dispatch. |
 | Close a task | Check scope and tests against the same candidate, on top of every integrated task. Reject changes made between checking and committing. Record the expected parent and tree before updating the job branch. If interrupted, inspect Git and finish recording a commit exactly once or report the mismatch. |
@@ -55,7 +55,7 @@ Use the [eval conventions](../../evals/README.md) and real disposable Git reposi
 | Default | What to observe |
 |---|---|
 | Resume in the same local repository | Confirm both clients can access the common Git directory and sibling worktrees. Cross-clone transfer is outside the current contract. |
-| Continue safe, independent work after diagnosing an existing failure | Not met yet, since every close reruns the failing step and is charged (review H1). Keep the failed baseline visible. All required checks must pass before verified delivery. Watch for unrelated failures consuming the retry allowance. |
+| Stop before planning when the baseline fails | How often a broken check unrelated to the request stops a job, and whether the report lets the user repair it. |
 | One task at a time | Record elapsed time and how long independent tasks wait, including behind a question in a started task. |
 | Three failed closes or failed reviews across the job | Count failed task checks and failed final gates. Holds, an unavailable check and client restarts never reset the budget. |
 
