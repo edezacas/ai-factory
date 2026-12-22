@@ -62,7 +62,10 @@ When a check passes too easily, suspect the way it was observed.
 
 ## Answer
 
-Write one JSON object to the packet's `verdict` path and check that it parses. Reply only with the verdict and that path.
+1. Write one JSON object to the packet's `verdict` path.
+2. Run the packet's `check` command. It reads that file and changes nothing.
+3. If it rejects the file, correct what it names and run it again. Correct a quote that you copied wrong. If no words settle the criterion, change it and the verdict to `fail`. Never look for other words just to get it accepted.
+4. Reply only with the verdict and that path.
 
 ```json
 {
@@ -78,5 +81,5 @@ Write one JSON object to the packet's `verdict` path and check that it parses. R
 
 - **`head`, `revision`.** Exactly as in the packet, the revision as a number.
 - **`criterion`.** The spec line verbatim, with at least one passing check each for a `pass`. Further checks name the behaviour they cover.
-- **`source`, `quote`.** In each check of a spec line, the exact words that settle it. The `source` is `user` for a request or a user's answer, or the path of a file at the base commit. A pass without them is rejected. When different words settle different parts, add a check for each.
+- **`source`, `quote`.** In each check of a spec line, the exact words that settle it. The `source` is `user` for a request or a user's answer, or the path of a file at the base commit. When different words settle different parts, add a check for each.
 - **`evidence`.** Whether the change meets the intent, design calls and uncovered risks. Add the failing example and impact of a defect, or the exact missing check of a gap.

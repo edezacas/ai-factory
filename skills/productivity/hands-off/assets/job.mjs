@@ -7,7 +7,7 @@ import { checkedCommit } from './checked.mjs';
 import { gate, quiet } from './gate.mjs';
 import { committed, quotes } from './quotes.mjs';
 import { lock, recover } from './recovery.mjs';
-import { discard, review } from './review.mjs';
+import { checkVerdict, discard, review } from './review.mjs';
 
 const [action, id, arg] = process.argv.slice(2);
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trimEnd();
@@ -237,7 +237,8 @@ function run(repo, dir) {
     }
     // The verifier opens the file itself, so nobody retypes the packet.
     const packet = join(dir, 'review.json');
-    writeFileSync(packet, JSON.stringify({ ...result, scratch: scratch(), gate: read(harness).gate }, null, 2) + '\n', { mode: 0o600 });
+    writeFileSync(packet, JSON.stringify({ ...result, scratch: scratch(), gate: read(harness).gate,
+      check: `node "${import.meta.filename}" check ${id}` }, null, 2) + '\n', { mode: 0o600 });
     save();
     return { packet };
   } else if (action === 'correct') {
@@ -320,6 +321,10 @@ try {
   requireThat(slug(id), 'Expected action and lowercase job ID');
   const dir = join(repo, 'hands-off', id);
   if (action === 'start') mkdirSync(dir, { recursive: true, mode: 0o700 });
+  if (action === 'check') {
+    console.log(JSON.stringify(checkVerdict(read(join(dir, 'job.json')))));
+    process.exit(0);
+  }
   const release = lock(dir);
   try { console.log(JSON.stringify(run(repo, dir))); }
   finally { release(); }

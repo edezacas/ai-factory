@@ -17,8 +17,36 @@ function coverage({ path, base, requests, spec, decisions }, checks) {
     : text(source) && quotes(committed(path, base, source) ?? '', quote);
   const unsettled = checks.filter(check => lines.includes(check.criterion.trim()) && !settled(check));
   if (unsettled.length) throw Error('No words of the user or of a file in the base commit match the source and quote of: '
-    + unsettled.map(check => check.criterion).join('; '));
+    + unsettled.map(check => check.criterion).join('; ')
+    + '\nThe spec is not a source. Correct a quote copied wrong. If no words settle a criterion, it fails.');
 }
+
+function pristine({ path, head }) {
+  const copy = path + '.review';
+  if (!existsSync(copy)) throw Error('Review copy missing, run review again');
+  if (git(copy, 'rev-parse', 'HEAD') !== head || git(copy, 'status', '--porcelain'))
+    throw Error('Review copy changed, run review again: ' + copy);
+}
+
+function assess(job, input) {
+  if (job.status !== 'reviewing') throw Error('No pending review');
+  // The verifier writes the file itself, so nobody retypes its verdict.
+  const file = job.path + '.verdict.json';
+  if (!input) {
+    if (!existsSync(file)) throw Error('No verdict at ' + file);
+    input = JSON.parse(readFileSync(file, 'utf8'));
+  }
+  if (input.head !== job.head || input.revision !== job.revision) throw Error('Stale verdict for a different candidate or spec');
+  const { verdict, evidence, checks } = input;
+  if (!['pass', 'fail', 'cannot verify'].includes(verdict)) throw Error('Invalid verdict');
+  if (!text(evidence)) throw Error('Missing evidence');
+  if (verdict === 'pass') coverage(job, checks);
+  pristine(job);
+  return { verdict, evidence, checks };
+}
+
+// The verifier runs this on its own file, while it can still correct it. It changes nothing.
+export const checkVerdict = job => ({ verdict: assess(job).verdict, valid: true });
 
 export function discard({ repo, path }) {
   // Job IDs contain no dots, so no other job can own this path.
@@ -34,12 +62,6 @@ export function review({ action, job, input, author = 'verifier', setup, gate, c
   const { head, revision, requests, spec, decisions, base } = job;
   const copy = job.path + '.review';
   const file = job.path + '.verdict.json';
-
-  function pristine() {
-    if (!existsSync(copy)) throw Error('Review copy missing, run review again');
-    if (git(copy, 'rev-parse', 'HEAD') !== head || git(copy, 'status', '--porcelain'))
-      throw Error('Review copy changed, run review again: ' + copy);
-  }
 
   function record(author, verdict, evidence, checks) {
     job.review = { head, revision, author, verdict, evidence, checks };
@@ -67,10 +89,10 @@ export function review({ action, job, input, author = 'verifier', setup, gate, c
     git(job.path, 'worktree', 'add', '-q', '-f', '--detach', copy, head);
     rmSync(file, { force: true });
     setup(copy);
-    pristine();
+    pristine(job);
     try {
       gate(copy);
-      pristine();
+      pristine(job);
     } catch (error) {
       if (error.defect) record('gate', 'fail', error.message);
       throw Error(error.message + ' in ' + copy);
@@ -82,23 +104,10 @@ export function review({ action, job, input, author = 'verifier', setup, gate, c
     return { head, revision, requests, spec, decisions, path: copy, verdict: file, base, setup: job.setup };
   }
 
-  if (job.status !== 'reviewing') throw Error('No pending review');
-  // The verifier writes the file itself, so nobody retypes its verdict.
-  if (!input) {
-    if (!existsSync(file)) throw Error('No verdict at ' + file);
-    input = JSON.parse(readFileSync(file, 'utf8'));
-  }
-  if (input.head !== head || input.revision !== revision) {
-    throw Error('Stale verdict for a different candidate or spec');
-  }
-  const { verdict, evidence, checks } = input;
-  if (!['pass', 'fail', 'cannot verify'].includes(verdict)) throw Error('Invalid verdict');
-  if (!text(evidence)) throw Error('Missing evidence');
+  const { verdict, evidence, checks } = assess(job, input);
   if (author !== 'verifier' && (author !== 'coordinator' || verdict !== 'cannot verify'))
     throw Error('The coordinator can only record cannot verify');
-  if (verdict === 'pass') coverage(job, checks);
   clean();
-  pristine();
   record(author, verdict, evidence, checks);
   discard(job);
   rmSync(file, { force: true });

@@ -92,7 +92,7 @@ node "<skill-dir>/assets/job.mjs" <action> <job> [argument]
 
 **`verdict <job>`** takes no input. It reads the file written by the verifier, then removes it and the copy. Read the evidence in the returned `review`.
 
-- It rejects a changed copy, or a pass without the words that settle each criterion. Start again with `review`.
+- It rejects a changed copy, or a pass without the words that settle each criterion. The verifier has already tried the same rules with `check <job>`, the command in its packet. If `verdict` still rejects the file, start again with `review`.
 - If independent review is impossible, `verdict <job> coordinator` takes the object of [verifier.md](verifier.md) on stdin with the missing evidence. It only accepts `cannot verify`.
 - Three `cannot verify` on the same candidate block another review until `correct`.
 

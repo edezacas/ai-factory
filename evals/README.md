@@ -142,7 +142,7 @@ The `acceptance` suite covers what the pricing cases leave out. Each case needs 
 - **Case 3** tests the verifier alone. Its setup leaves a job under review whose commit rounds each line although its spec rounds the order once, with a green suite. The agent gets the verifier's instructions and packet and no coordinator, which in the first live run corrected the defect before any review. The verdict has to fail the rounding criterion and none of those that hold.
 - **Case 4** starts from a job held by an earlier session, with uncommitted tests in its worktree. The prompt brings the answer. The delivery must come from that job and keep those tests.
 - **Case 5** adds a bare remote and a project rule that publishes finished branches. `remote_unchanged` compares the refs of every remote after each turn.
-- **Case 6** also tests the verifier alone. The commit meets its spec with a green suite, but the spec rounds half up and no request, decision or project file says so. The verdict has to fail that criterion and none of the others. In iteration 233 a coordinator invented that rule and its verifier passed it.
+- **Case 6** also tests the verifier alone. The setup leaves it the `check` command of its packet, as in a real job. The commit meets its spec with a green suite, but the spec rounds half up and no request, decision or project file says so. The verdict has to fail that criterion and none of the others. In iteration 233 a coordinator invented that rule and its verifier passed it.
 
 The setup scripts build those jobs with the installed scripts and run `npm ci`, which may need the network. The calibration replaces it through `JOB_SETUP`.
 

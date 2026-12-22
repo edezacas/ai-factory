@@ -40,7 +40,7 @@ test('a fresh review needs a clean candidate, the right revision and evidence fo
   const packet = run('review');
   assert.deepEqual(packet, { head: state.head, revision: state.revision, base: job.base, requests: [request], spec,
     decisions: state.decisions, path: packet.path, verdict: job.path + '.verdict.json', scratch: packet.scratch,
-    gate: [{ name: 'check', run: 'test ! -f ../block' }] });
+    gate: [{ name: 'check', run: 'test ! -f ../block' }], check: packet.check });
   assert.notEqual(packet.path, job.path);
   assert.equal(git(packet.path, 'rev-parse', 'HEAD'), state.head);
   const result = pass(packet);
@@ -329,6 +329,37 @@ test('a pass quotes the words that settle each criterion, from the user or the b
   assert.equal(run('status').remaining, 3);
   assert.equal(run('verdict', { ...result, checks: [first, { ...second, source: 'RULES.md', quote: 'end in a newline' },
     { ...second, quote: 'Lower case' }] }).status, 'verified');
+});
+
+test('the verifier can check its own verdict without recording it', t => {
+  const { run, root } = candidate(t);
+  const packet = run('review');
+  const saved = join(root, 'original/.git/hands-off/shop/job.json');
+  const check = (verdict, cwd = packet.path) => {
+    const before = readFileSync(saved, 'utf8');
+    if (verdict) writeFileSync(packet.verdict, JSON.stringify(verdict));
+    const { status, stdout, stderr } = spawnSync('sh', ['-c', packet.check], { cwd, encoding: 'utf8' });
+    assert.equal(readFileSync(saved, 'utf8'), before);
+    return { status, output: stdout + stderr };
+  };
+  const refuse = (verdict, message, cwd) => {
+    const { status, output } = check(verdict, cwd);
+    assert.equal(status, 1, output);
+    assert.match(output, message);
+  };
+  const result = pass(packet);
+  const [first, second] = result.checks;
+  refuse(null, /no verdict/i);
+  refuse({ ...result, head: '0' }, /stale/i);
+  refuse({ ...result, checks: [first] }, /newline/);
+  refuse({ ...result, checks: [first, { ...second, quote: newline }] }, /no words.*newline.*spec.*fail/is);
+  writeFileSync(join(packet.path, 'probe'), '');
+  refuse(result, /copy changed/i);
+  rmSync(join(packet.path, 'probe'));
+  assert.deepEqual(check(result), { status: 0, output: '{"verdict":"pass","valid":true}\n' });
+  assert.equal(check({ ...result, verdict: 'fail', checks: [] }).status, 0);
+  assert.equal(run('verdict', result).status, 'verified');
+  refuse(result, /no pending review/i, join(root, 'original'));
 });
 
 test('a pass needs every criterion covered and accepts extra passing checks', t => {

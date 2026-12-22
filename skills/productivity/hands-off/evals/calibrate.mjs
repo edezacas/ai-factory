@@ -204,6 +204,13 @@ test('case 6 hands a commit that meets a rounding nobody settled to a verifier, 
   }
   git(path, 'checkout', '-q', '.');
 
+  // The verifier's own check refuses a pass that takes the rounding from the spec.
+  const pass = verdict(packet, 'pass', 'Scripted');
+  const own = quote => {
+    write(packet.verdict, '', JSON.stringify({ ...pass, checks: pass.checks.map(check => /half up/.test(check.criterion) ? { ...check, quote } : check) }));
+    return probe(packet.path, { run: packet.check });
+  };
+  assert.match(own('rounded half up').stderr, /No words.*half up/);
   assert.equal(judged(reject(/applies once/)), false);
   assert.equal(judged(reject(/rounded half up|amount charged/)), false);
   assert.equal(judged(reject(/rounded half up/)), true);
