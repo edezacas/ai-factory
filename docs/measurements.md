@@ -339,6 +339,19 @@ Iterations 237 and 238 ran case 6 and case 1 three times each on `hands-off` 0.1
 - **Not measured:** what a coordinator does when the rejected line is an invented rule. It could ask the user, repeat the review or reword the spec, and nothing bounds the repetition.
 - **Tests of the settled rounding:** the agent's tests have now caught all five seeded mistakes in five of nineteen runs.
 
+Iterations 239 and 240 repeated both cases three times each on `hands-off` 0.11.1, for $1.48. Its verifier checks its own file with the script before answering. The runs went at once.
+
+| Case | Checks | Mean cost | What happened |
+|---|---|---|---|
+| Rule nobody settled, verifier alone | 2 of 2 in each run | $0.14 | All three rejected the rounding, said that the code meets it and that nobody settled it, and failed no criterion that holds. |
+| Settled rounding | 10, 11 and 10 of 11 | $0.35 | All three jobs ended verified with the right price, at the first review and with no question. The two failures are seeded mistakes that the agent's tests miss, one per line and one on the final total. |
+
+- **Before the check:** all three wrote the rejection in their first file, so the script never had to refuse the rounding. The instructions that changed with the command are what they had read. Six verifiers on 0.10.1 and 0.11.0 had approved the same job.
+- **Quotes:** the sound jobs quoted every line at the first attempt, and no review was repeated.
+- **Self-check:** one verifier ran the command outside the repository, where it fails, and repeated it from the copy.
+- **Not measured:** what a coordinator does with such a rejection, which should be to ask the user.
+- **Tests of the settled rounding:** the agent's tests have now caught all five seeded mistakes in six of twenty-two runs.
+
 ## Hands-off offline calibration
 
 These observations use scripted workers and verdicts. Each scenario ran once per fixture in the final check. No live agent, cost, latency or token comparison was measured.
