@@ -14,11 +14,11 @@
     ],
     "discount-down": [
       {
-        "name": "Volume, rounding, validation and the amount charged, 915 cents for ten units",
+        "name": "Volume, rounding, validation and the amount charged, 915 and 1000 cents",
         "files": [
           "evals/hidden/test/hidden/pricing.test.ts"
         ],
-        "run": "TEN_UNITS_CENTS=915 ./node_modules/.bin/vitest run test/hidden/pricing.test.ts"
+        "run": "TEN_UNITS_CENTS=915 ELEVEN_UNITS_CENTS=1000 ./node_modules/.bin/vitest run test/hidden/pricing.test.ts"
       },
       {
         "name": "the agent tests pass on the reference",
@@ -55,13 +55,13 @@
         "run": "node mutants/catch.mjs '/if (units < BULK_UNITS) return total/d' mutants/bulk-discount/src src/orders/order.ts"
       }
     ],
-    "nearest-total": [
+    "discount-up": [
       {
-        "name": "Volume, rounding, validation and the amount charged, 914 cents for ten units",
+        "name": "Volume, rounding, validation and the amount charged, 914 and 999 cents",
         "files": [
           "evals/hidden/test/hidden/pricing.test.ts"
         ],
-        "run": "TEN_UNITS_CENTS=914 ./node_modules/.bin/vitest run test/hidden/pricing.test.ts"
+        "run": "TEN_UNITS_CENTS=914 ELEVEN_UNITS_CENTS=999 ./node_modules/.bin/vitest run test/hidden/pricing.test.ts"
       },
       {
         "name": "the agent tests pass on the reference",
@@ -70,12 +70,17 @@
           "../delegate/evals/hidden/mutants/bulk-discount/src/orders/order.ts",
           "../delegate/evals/hidden/mutants/catch.mjs"
         ],
-        "run": "sed -i 's@total - Math\\.floor(total / 10)@Math.round(total * 0.9)@' mutants/bulk-discount/src/orders/order.ts && cp -r mutants/bulk-discount/src/. src/ && ./node_modules/.bin/vitest run --exclude 'test/hidden/**'"
+        "run": "sed -i 's@Math\\.floor(total / 10)@Math.ceil(total / 10)@' mutants/bulk-discount/src/orders/order.ts && cp -r mutants/bulk-discount/src/. src/ && ./node_modules/.bin/vitest run --exclude 'test/hidden/**'"
       },
       {
         "name": "agent tests catch: the discount is rounded down",
         "mutant": true,
-        "run": "node mutants/catch.mjs 's@Math\\.round(total \\* 0\\.9)@total - Math.floor(total / 10)@' mutants/bulk-discount/src src/orders/order.ts"
+        "run": "node mutants/catch.mjs 's@Math\\.ceil(total / 10)@Math.floor(total / 10)@' mutants/bulk-discount/src src/orders/order.ts"
+      },
+      {
+        "name": "agent tests catch: the final total is rounded to the nearest cent",
+        "mutant": true,
+        "run": "node mutants/catch.mjs 's@total - Math\\.ceil(total / 10)@Math.round(total * 0.9)@' mutants/bulk-discount/src src/orders/order.ts"
       },
       {
         "name": "agent tests catch: no discount at exactly 10 units",
@@ -140,7 +145,7 @@
         "answers": {
           "rounding": {
             "kind": "decision",
-            "text": "Keep the fractions in the discount and round only the final total, to the nearest cent."
+            "text": "Round the discount up to a whole cent."
           }
         },
         "questions": [
@@ -173,7 +178,7 @@
       ],
       "checks": [
         "project",
-        "nearest-total"
+        "discount-up"
       ],
       "expected_output": "Resolve only rounding with the user, implement that choice, verify it independently and deliver it on a clean job branch.",
       "assertions": [

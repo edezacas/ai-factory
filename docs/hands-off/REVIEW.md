@@ -24,7 +24,7 @@ One problem still blocks trusting the workflow with autonomous work.
 | Execution | Correct Git | Real isolation. Renames, binaries and deletions integrate | None known |
 | State and recovery | Mixed | Correct lock and exactly-once recovery after Git advances, both tested. No data loss found | Exhaustion is final |
 | Verification | Sound mechanics, unguaranteed independence | Verdict bound to head and revision, full gate at review, recheck in `status` | Nothing proves who wrote a verdict |
-| Tests and evals | Strong offline, unproven live | Real Git, SIGKILL recovery, delivery rebuilt from a pack, a hidden test that separates 915, 914 and 916 | About 2 of 12 acceptance cases have a live case |
+| Tests and evals | Strong offline, unproven live | Real Git, SIGKILL recovery, delivery rebuilt from a pack, a hidden test that separates four rounding rules | About 2 of 12 acceptance cases have a live case |
 | User experience | Unmeasured, predictable friction | Simple build and export, resume by job ID | Worktrees that accumulate, context that grows with the full job JSON and gate output |
 
 ## Findings

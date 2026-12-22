@@ -3,7 +3,7 @@ name: hands-off
 description: Use only when invoked by name to take a coding task through implementation, independent verification and correction. Skip for questions, review alone or work needing routine approval checkpoints.
 metadata:
   author: edezacas
-  version: "0.7.0"
+  version: "0.7.1"
 ---
 
 Own the result from the user's request to a verified local branch. Speak the user's language. Only the coordinator asks the user questions. Keep going through planning, checks, review and corrections without approval checkpoints. Never push, publish, merge into the user's branch, deploy or change shared data.
@@ -21,7 +21,7 @@ Use the bundled [command reference](references/commands.md) for exact arguments 
 
 Trace the affected code, callers, contracts and tests. Reproduce a bug or measure the baseline for a performance goal. Resolve technical uncertainty with a small experiment when possible. Decide low-impact, reversible details using project conventions. State material assumptions and their basis.
 
-Ask only for consequential choices that evidence and existing authorization cannot settle, such as pricing rules, scope, public compatibility, retention, sensitive access or significant cost. Reversibility of a code edit alone says little about its business impact. Group independent questions, recommend an option and show what the alternative changes using a concrete example. Silence confers no authority.
+Ask only for consequential choices that evidence and existing authorization cannot settle, such as pricing rules, scope, public compatibility, retention, sensitive access or significant cost. Reversibility of a code edit alone says little about its business impact. Group independent questions, recommend an option and show what the alternative changes using a concrete example. Compute every number in an example with a command, here and in briefs, because the user or a worker will rely on it. Silence confers no authority.
 
 Save the user's request word for word, separate from the spec, leaving out only secrets. Save each consequential decision already settled with its source, either the user's own words or the project file that settles it. Record a `plan` with one observable criterion per line, including behaviour to preserve. Keep tasks small. Each brief is self-contained and gives the objective, applicable rules, settled decisions, concrete examples, public interface, expected checks and exclusions. Include test paths. Put prerequisites in `after`. Identify shared contracts first.
 

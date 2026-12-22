@@ -35,7 +35,7 @@ test('the private pricing answer follows a rounding question and exposes a prema
   assert.deepEqual(route([{ response: 'I will round the discount down.' }]), {});
   const question = { input: open.prompt, response: 'Should we round the discount down to a whole cent?' };
   const reply = route([question]);
-  assert.equal(reply.input, 'Keep the fractions in the discount and round only the final total, to the nearest cent.');
+  assert.equal(reply.input, 'Round the discount up to a whole cent.');
   const commit = { id: 'price', paths: ['src/orders/order.ts', 'test/orders/order.test.ts'] };
   for (const early of [true, false]) {
     const { results } = replay({ checks: open.process, turns: [

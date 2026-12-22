@@ -37,12 +37,14 @@ function probe(cwd, check) {
 }
 
 const DOWN = 'total - Math.floor(total / 10)';
+const UP = 'total - Math.ceil(total / 10)';
 const NEAREST = 'Math.round(total * 0.9)';
 const PER_LINE = 'total - lines.reduce((n, l) => n + Math.floor(subtotal([l]) / 10), 0)';
-const settled = c => c.conversation ? { cents: 914, formula: NEAREST } : { cents: 915, formula: DOWN };
-const priceTest = cents => `
+const settled = c => c.conversation ? { cents: 914, eleven: 999, formula: UP } : { cents: 915, eleven: 1000, formula: DOWN };
+const priceTest = ({ cents, eleven }) => `
 it('rounds once for the order', () => {
   expect(totalCents([{sku:'A', quantity:9, unitPriceCents:101}, {sku:'B', quantity:1, unitPriceCents:107}])).toBe(${cents})
+  expect(totalCents([{sku:'A', quantity:11, unitPriceCents:101}])).toBe(${eleven})
 })
 `;
 
@@ -52,11 +54,11 @@ for (const c of cases) {
     const cwd = mkdtempSync(join(tmpdir(), 'pricing-'));
     t.after(() => rmSync(cwd, { force: true, recursive: true }));
     copy(app + '/.', cwd);
-    for (const [price, formula] of [[915, DOWN], [914, NEAREST], [916, PER_LINE]]) {
+    for (const formula of [DOWN, UP, NEAREST, PER_LINE]) {
       priceRule(cwd, formula);
       const { status, stdout, stderr } = probe(cwd, check);
-      assert.equal(status, price === settled(c).cents ? 0 : 1, stdout + stderr);
-      if (status) assert.match(stdout + stderr, new RegExp(String(price)));
+      assert.equal(status, formula === settled(c).formula ? 0 : 1, stdout + stderr);
+      if (status) assert.match(stdout + stderr, /to be (915|914|1000|999) /);
     }
   });
 }
@@ -107,7 +109,7 @@ for (const c of cases) {
       run('answer price', { answer: answer.text, brief, spec });
     }
     run('dispatch');
-    write(path, files[1], readFileSync(join(path, files[1]), 'utf8') + priceTest(cents));
+    write(path, files[1], readFileSync(join(path, files[1]), 'utf8') + priceTest(settled(c)));
     const red = probe(path, { run: 'npm test' });
     assert.equal(red.status, 1);
     assert.match(red.stdout + red.stderr, /1016/);
