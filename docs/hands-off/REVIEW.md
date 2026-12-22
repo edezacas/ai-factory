@@ -12,7 +12,7 @@ The foundation is sound. Each job has its own worktree, a task is committed thro
 
 The review still found problems that block trusting the workflow with autonomous work.
 
-- One demonstrated path to a false `verified`. A commit that fails in a clean clone can be verified (C1).
+- One demonstrated path to a false `verified`. A commit that fails in a clean clone can be verified. Closed for the files a task lists, open for ignored files it does not list (C1).
 - Several dead ends. A failing baseline, a wrong fallback gate, a task with nothing to change and a transient review failure all end with an exhausted job, although the code has no defect (H1 to H3).
 - A budget of three attempts spent on failures that are not defects, such as Git hooks, missing dependencies and snapshots (H4).
 - A live eval that would report success on the very properties hands-off exists for. It passes a run that never used the skill or the verifier, hides a commit made before the question, and its private answer equals the default (H6).
@@ -37,8 +37,8 @@ Each finding is demonstrated (D), confirmed by reading the code (C) or a risk ar
 
 ### Critical
 
-**C1. A commit that fails in a clean clone can be verified (D).**
-`assets/checked.mjs:25` builds the commit with `git add -A`, which silently drops listed files that are ignored, and `assets/check-scope.mjs:5-9` does not notice. The gate at `assets/job.mjs:64-67` and `assets/review.mjs:30-32` runs on the files of the job worktree, not on the commit. In a repository that ignores `local.json`, with the gate `node -e 'require("./app.js")'` and one task listing `app.js` and `local.json`, the worker writes both and `app.js` requires `./local.json`. `close`, `review` and a passing `verdict` reach `verified`. `git ls-tree HEAD` has no `local.json`, and a clone of the job branch fails with `Cannot find module`. Stale ignored build output such as `dist/` could hide a failure the same way (R). Single-task jobs, the most common case, always take this path. The minimal fix makes `checkScope` reject listed paths that exist but are ignored, using `git check-ignore` (cost S). The complete fix runs the review gate in a detached worktree of `head`, as the eval runner already does (cost M, for dependency setup).
+**C1. A commit that lacks an unlisted ignored file can be verified (D).**
+`close` now rejects a listed file that Git would leave out of the commit. An ignored file outside the list still goes unnoticed, because the gate at `close` and `review` runs on the files of the job worktree and not on the commit. In a repository that ignores `*.local`, a task listing `one.txt` whose gate needs `x.local` closes with both files on disk and only `one.txt` in the commit. The verifier sees the same worktree. Stale ignored build output such as `dist/` could hide a failure the same way (R). The complete fix runs the review gate in a detached worktree of `head`, as the eval runner already does (cost M, for dependency setup).
 
 ### High
 

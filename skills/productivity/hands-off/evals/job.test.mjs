@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fixture, git, write, plan, task } from './job-fixture.mjs';
 
@@ -159,4 +160,47 @@ test('a fresh client can find two jobs without exposing either request or changi
   assert.notEqual(first.path, second.path);
   assert.equal(git(original, 'branch', '--show-current'), 'main');
   assert.equal(readFileSync(join(original, 'user'), 'utf8'), 'not committed');
+});
+
+test('a listed file that Git ignores cannot be left out of a passing commit', t => {
+  const { root, original, run } = fixture(t, 'test ! -f app.js || node app.js');
+  write(original, '.gitignore', '*.local.json');
+  write(original, 'kept.local.json', '1');
+  git(original, 'add', '-f', '.');
+  git(original, 'commit', '-qm', 'ignore local files');
+  const job = run('start');
+  run('baseline');
+  const files = ['app.js', 'price.local.json', 'kept.local.json', 'absent.local.json'];
+  run('plan', plan({ ...task('one'), files }));
+  run('dispatch');
+  write(job.path, 'app.js', 'require("./price.local.json")');
+  write(job.path, 'price.local.json', '915');
+  run('close one', undefined, /price\.local\.json/);
+  assert.equal(git(job.path, 'rev-parse', 'HEAD'), job.base);
+
+  // A tracked file still counts as part of the commit when a pattern ignores it.
+  write(job.path, 'kept.local.json', '915');
+  write(job.path, 'app.js', 'require("./kept.local.json")');
+  run('revise one', { brief: 'Use the tracked file', files: ['app.js', 'kept.local.json'] });
+  run('close one');
+  const clone = join(root, 'clone');
+  git(original, 'clone', '-q', '-b', job.branch, original, clone);
+  assert.equal(readFileSync(join(clone, 'kept.local.json'), 'utf8'), '915');
+  execFileSync(process.execPath, ['app.js'], { cwd: clone });
+});
+
+test('a task can replace a folder with a file of the same name', t => {
+  const { original, run } = fixture(t);
+  mkdirSync(join(original, 'lib'));
+  write(original, 'lib/price.js', '1016');
+  git(original, 'add', '.');
+  git(original, 'commit', '-qm', 'add lib');
+  const job = run('start');
+  run('baseline');
+  run('plan', plan({ ...task('one'), files: ['lib', 'lib/price.js'] }));
+  run('dispatch');
+  rmSync(join(job.path, 'lib'), { recursive: true });
+  write(job.path, 'lib', '915');
+  run('close one');
+  assert.equal(git(job.path, 'show', 'HEAD:lib'), '915');
 });

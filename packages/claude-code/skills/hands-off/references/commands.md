@@ -36,7 +36,7 @@ Supply JSON to commands that take input on stdin, using a quoted heredoc or equi
 ## Work
 
 - `dispatch <job>` starts the first pending task whose prerequisites are integrated. Give its worker the absolute `file` with the brief. It works in the job's `path`, prepared beforehand. A started task blocks the next dispatch until it is closed, even while held.
-- `close <job> <task>` checks the task against the allowed paths, baseline commands and any additional project checks. It commits on the job branch and the task becomes integrated.
+- `close <job> <task>` checks the task against the allowed paths, baseline commands and any additional project checks. It commits on the job branch and the task becomes integrated. It rejects a listed file that Git ignores, because the commit would lack it. If the product needs that file, make it tracked through the ignore rules, listing them in the task. If it is local only, remove it from the list with `revise` and make the code work without it.
 - After failure, inspect the output, `failures`, `remaining` and task state. Three failed closes or failed reviews in total exhaust this job. Preserve the branch and diagnostics at exhaustion.
 
 ## Verification

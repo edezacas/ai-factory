@@ -6,11 +6,7 @@ Only the next steps. An item is deleted when it is done.
 
 Resume from [PROGRESS.md](PROGRESS.md). Use the [implementation spec](docs/hands-off/SPEC.md), the [acceptance cases](docs/hands-off.md#acceptance-cases) and the [review of 2026-12-21](docs/hands-off/REVIEW.md), whose finding IDs the steps below cite. Read [the eval guide](evals/README.md) before changing or running cases. Add each increment's offline tests to `npm test`, rebuild both packages when their inputs change and delete each fixed finding from the review.
 
-The review found one false verification and several dead ends, so the fixes come before any live run. The steps are in order of impact over effort and each one is small.
-
-### H12 — close the false verification
-
-- C1. Reject a listed path that exists but is ignored, so a commit cannot leave out a file the code needs. Add a test where a clone of the verified branch would fail.
+The review found one false verification, still open for ignored files a task does not list, and several dead ends, so the fixes come before any live run. The steps are in order of impact over effort and each one is small.
 
 ### H13 — remove the dead ends
 
@@ -55,7 +51,7 @@ The review found one false verification and several dead ends, so the fixes come
 
 ### H10 — live validation
 
-- After H12 to H19, and when live quota is authorized, run both cases of `hands-off/pricing` three times per client using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
+- After H13 to H19, and when live quota is authorized, run both cases of `hands-off/pricing` three times per client using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
 - Then exercise the remaining [acceptance cases](docs/hands-off.md#acceptance-cases) in live sessions, adding cases for a seeded defect, a resume in a new session and a bare remote that reveals a push. Record missed decisions, unnecessary interruptions, false passes and recovery in [measurements](docs/measurements.md) before comparing cost and elapsed time. Only separated differences count.
 
 ### H20 — after the first live batch
