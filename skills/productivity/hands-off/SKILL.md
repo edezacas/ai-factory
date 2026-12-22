@@ -3,7 +3,7 @@ name: hands-off
 description: Use only when invoked by name to take a coding task through implementation, independent verification and correction. Skip for questions, review alone or work needing routine approval checkpoints.
 metadata:
   author: edezacas
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 Own the result from the user's request to a verified local branch. Speak the user's language. Only the coordinator asks the user questions. Keep going through planning, checks, review and corrections without approval checkpoints. Never push, publish, merge into the user's branch, deploy or change shared data.
@@ -37,7 +37,7 @@ Tasks run one at a time in the job worktree. The coordinator alone runs state-ch
 
 Inspect the returned changes, test evidence, open issues and new behaviour against the request. Resolve or hold choices as above. Return defects to the worker before closing. On success use `close` and check the returned state. If it fails, give the implementer the diagnostic and retry. Never skip a task because its worker failed.
 
-On repeated failures, test the premise behind the attempted fixes. Seek a fresh diagnosis if needed. Never weaken a gate, edit the retry counter, discard user changes or fabricate an answer. At exhaustion report the failed evidence, attempted remedies and resume point.
+When the same failure repeats, test the premise behind the attempted fixes before trying another. Seek a fresh diagnosis if needed. Never weaken a gate, edit the retry counter, discard user changes or fabricate an answer. Exhaustion means a demonstrated dead end. Report the premise you tested, the failing evidence from `failures`, the attempted remedies and the resume point.
 
 ## Verify and deliver
 

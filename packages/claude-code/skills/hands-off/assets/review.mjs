@@ -59,7 +59,7 @@ export function review({ action, job, input, setup, gate, clean, save }) {
       pristine();
       clean();
     } catch (error) {
-      record('fail', error.message);
+      if (error.defect) record('fail', error.message);
       throw Error(error.message + ' in ' + copy);
     }
     job.status = 'reviewing';

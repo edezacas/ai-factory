@@ -2,6 +2,8 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { checkedCommit } from './checked.mjs';
+import { gate } from './gate.mjs';
 import { lock, recover } from './recovery.mjs';
 
 const [action, id, arg] = process.argv.slice(2);
@@ -61,16 +63,10 @@ async function run(repo, dir) {
     requireThat(head(job.path) === job.head, 'Job HEAD changed');
     cleanTree(job.path);
   }
-  const asset = name => join(import.meta.dirname, name + '.mjs');
   function setup(cwd) {
     if (!job.setup) return;
     const result = spawnSync(job.setup, { cwd, shell: true, stdio: ['ignore', 2, 2] });
     requireThat(result.status === 0, 'Setup failed: ' + job.setup);
-  }
-  function gate(cwd) {
-    const result = spawnSync(process.execPath, [asset('gate'), '--harness', harness],
-      { cwd, stdio: ['ignore', 2, 2] });
-    requireThat(result.status === 0, 'Gate FAIL');
   }
   if (action === 'start') {
     requireThat(!existsSync(file), 'Job exists, resume with status');
@@ -123,7 +119,7 @@ async function run(repo, dir) {
     if (arg) job.setup = arg;
     save();
     writeFileSync(harness, JSON.stringify(config), { mode: 0o600 });
-    try { setup(job.path); gate(job.path); clean(); job.baseline = 'pass'; }
+    try { setup(job.path); gate(harness, job.path); clean(); job.baseline = 'pass'; }
     catch (e) { job.baseline = 'fail'; save(); throw e; }
   } else if (action === 'plan') {
     requireThat(!job.tasks.length, 'Plan exists, resume it');
@@ -134,7 +130,7 @@ async function run(repo, dir) {
   } else if (action === 'review' || action === 'verdict') {
     const { review } = await import('./review.mjs');
     if (action === 'review' && arg) job.setup = arg;
-    return review({ action, job, input: action === 'verdict' ? input() : {}, clean, save, setup, gate });
+    return review({ action, job, input: action === 'verdict' ? input() : {}, clean, save, setup, gate: cwd => gate(harness, cwd) });
   } else if (action === 'correct') {
     requireThat(job.tasks.length && job.tasks.every(t => t.state === 'integrated'), 'Finish current tasks first');
     const correction = input();
@@ -179,15 +175,20 @@ async function run(repo, dir) {
       requireThat(task?.state === 'running', 'Task held or not running');
       const scope = join(dir, task.id + '.md');
       writeFileSync(scope, '## Files\n' + task.files.map(p => '- `' + p + '`').join('\n') + '\n');
-      const commit = spawnSync(process.execPath, [asset('commit'), task.base, scope, harness, join(dir, task.id + '.intent'), id, arg],
-        { cwd: job.path, stdio: ['ignore', 2, 2] });
-      if (commit.status !== 0) {
-        if (head(job.path) === task.base) {
-          job.failures.push({ task: arg, base: task.base, action });
+      const intent = join(dir, task.id + '.intent');
+      process.chdir(job.path);
+      try {
+        checkedCommit({ head: task.base, task: scope, harness, dir, message: `Complete ${task.id} for ${id}`,
+          beforeCommit(tree, index, branch) {
+            writeFileSync(intent, JSON.stringify({ base: task.base, tree, index, branch }));
+          } });
+      } catch (error) {
+        if (error.defect) {
+          job.failures.push({ task: arg, base: task.base, action, evidence: error.message });
           if (--job.remaining === 0) job.status = 'exhausted';
           save();
         }
-        throw Error('Close failed. Inspect status and the check output.');
+        throw error;
       }
       finish(task);
     } else throw Error('Unknown action');

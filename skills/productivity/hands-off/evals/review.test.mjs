@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture, git, plan, task, write } from './job-fixture.mjs';
 
@@ -237,4 +237,20 @@ test('the review never replaces a folder it did not create', t => {
   run('review', undefined, /./);
   assert.equal(readFileSync(join(path, 'notes'), 'utf8'), 'mine');
   assert.equal(run('status').remaining, 3);
+});
+
+test('a tool missing from the review copy costs no attempt', t => {
+  const { run, job } = ignoring(t, 'deps/tool');
+  mkdirSync(join(job.path, 'deps'));
+  write(job.path, 'deps/tool', '#!/bin/sh\n');
+  chmodSync(join(job.path, 'deps/tool'), 0o755);
+  run('baseline');
+  run('plan', plan(task('one')));
+  run('dispatch');
+  write(job.path, 'one.txt', 'one');
+  run('close one');
+  run('review', undefined, /not found/);
+  assert.equal(run('status').remaining, 3);
+  const packet = run(['review', "mkdir deps && printf '#!/bin/sh\\n' > deps/tool && chmod +x deps/tool"]);
+  assert.equal(run('verdict', verdict(packet, packet.spec)).status, 'verified');
 });

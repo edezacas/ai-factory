@@ -44,7 +44,10 @@ function install(t, client, projectGate) {
     console.log(commit);
   `, JSON.stringify({ task, head, harness, message: 'Apply discount' }), join(root, 'intent'));
   const intent = () => readFileSync(join(root, 'intent'), 'utf8');
-  return { close, git, head, intent, write, cwd, check: () => run(asset('gate.mjs'), '--harness', harness) };
+  return { close, git, head, intent, write, cwd, check: () => run('--input-type=module', '-e', `
+    import { gate } from '${pathToFileURL(asset('gate.mjs'))}';
+    gate(process.argv[1], process.cwd());
+  `, harness) };
 }
 
 for (const client of ['claude-code', 'codex']) {
@@ -53,7 +56,7 @@ for (const client of ['claude-code', 'codex']) {
     assert.equal(p.check().status, 1);
     const rejected = p.close();
     assert.equal(rejected.status, 1);
-    assert.match(rejected.stdout, /FAIL at price/);
+    assert.match(rejected.stderr, /FAIL at price/);
     p.write('price', '915');
     p.write('other', 'unrelated');
     const outside = p.close();
@@ -79,7 +82,7 @@ test('the project gate takes precedence over a passing private harness', t => {
   assert.equal(p.check().status, 1);
   const result = p.close();
   assert.equal(result.status, 1);
-  assert.match(result.stdout, /FAIL at price/);
+  assert.match(result.stderr, /FAIL at price/);
   assert.equal(p.git('rev-parse', 'HEAD'), p.head);
 });
 
@@ -87,14 +90,13 @@ for (const when of ['during the gate', 'after recording the checked tree']) {
   test(`an allowed edit ${when} invalidates the checks without changing the index`, t => {
     const during = when === 'during the gate';
     const p = install(t, 'codex', during ? 'echo 916 > price' : undefined);
-    p.write('price', 'staged');
-    p.git('add', 'price');
     p.write('price', '915');
+    p.git('add', 'price');
     const result = p.close(during ? '' : 'writeFileSync("price", "916");');
     assert.equal(result.status, 1);
     assert.match(result.stderr, /changed/);
     assert.equal(p.git('rev-parse', 'HEAD'), p.head);
-    assert.equal(p.git('show', ':price'), 'staged');
+    assert.equal(p.git('show', ':price'), '915');
   });
 }
 

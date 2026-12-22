@@ -12,7 +12,6 @@ The foundation is sound. Each job has its own worktree, a task is committed thro
 
 The review still found problems that block trusting the workflow with autonomous work.
 
-- A budget of three attempts spent on failures that are not defects, such as Git hooks, missing dependencies and snapshots (H4).
 - A live eval that would report success on the very properties hands-off exists for. It passes a run that never used the skill or the verifier, hides a commit made before the question, and its private answer equals the default (H6).
 - Independence of the verifier and detection of business decisions rely on instructions alone. The scripts check the shape of a verdict, not that a verifier produced it.
 
@@ -34,9 +33,6 @@ The review still found problems that block trusting the workflow with autonomous
 Each finding is demonstrated (D), confirmed by reading the code (C) or a risk argued without reproduction (R).
 
 ### High
-
-**H4. The budget is spent on failures that are not defects, and hooks lock the job (D).**
-`job.mjs:226-229` charges any nonzero exit of `commit.mjs`. `checked.mjs:43-46` checks the index only after the gate and runs the project's hooks on commit. A commitlint-style `commit-msg` hook exhausts the job. A lint-staged `pre-commit` hook that restages a file leaves an unchecked commit, after which every command prints `Unexpected task HEAD`. Missing dependencies in a fresh worktree (`tsc: command not found`), a snapshot written on first run, a symlinked `node_modules` and staged user changes are all charged too. A multi-task job will likely exhaust for reasons outside the code, and no one can grant more attempts. Commit with `--no-verify` or document that hooks belong in `harness.json`, give a gate failure its own exit code and charge only that and scope failures, move the preconditions before the gate, and store the reason in `failures` (cost S to M).
 
 **H5. Decisions taken before the plan and later requests never reach the verifier (D).**
 `plan` reads only `request`, `spec` and `tasks` (`job.mjs:136-138`), `correct` ignores `request` (`job.mjs:143-149`), and unknown keys are dropped silently. A `plan` with `decisions` stores none. After a `correct` that adds a requirement, the review packet still holds the first request. The user usually answers before planning, so the verifier's main check, whether the spec matches the request, runs on stale input. Accept verbatim `decisions` in `plan` and `correct`, add an append-only `requests` list and reject unknown keys (cost S).
@@ -72,7 +68,6 @@ Each finding is demonstrated (D), confirmed by reading the code (C) or a risk ar
 | # | Where | Problem | Fix | Cost |
 |---|---|---|---|---|
 | L1 | `review.mjs:4` | A heading in the spec counts as a criterion and duplicate lines collapse | Validate the spec at `plan` | S |
-| L2 | `commit.mjs`, `job.mjs:67` | A 25-line Node stack trace on every failed close, "Gate FAIL" without the step, no reason in `failures` | Catch the error and store the step name | S |
 | L4 | `list` | It shows `active` while a question waits | Show the waiting question | S |
 | L5 | generated `references/implementer.md:1,21` | The headings `# tdd` and `# code-design` invite invoking those skills | Use "Testing rules" and "Design rules" | S |
 | L6 | `clients/*/skills/hands-off/references/dispatch.md` | No word on stopping, resuming or detecting a worker, which `SKILL.md` asks for | One line per client | S |

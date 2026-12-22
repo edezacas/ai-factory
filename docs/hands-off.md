@@ -58,7 +58,7 @@ The main session owns scope and reviews decisions. A fresh implementer gets one 
 
 ### 4. Check and commit each task
 
-Check each task's scope and tests before committing its changes to the job branch. Every check runs on top of the tasks already integrated, so it covers the combined change. Record the task's base and resulting commit. When a check fails, return the task for correction before starting another. Never drop a required task because its worker failed.
+Check each task's scope and tests before committing its changes to the job branch. Every check runs on top of the tasks already integrated, so it covers the combined change. The commit [skips the project's Git hooks](decisions/hands-off/job-commits-skip-hooks.md), so it holds exactly what passed. Record the task's base and resulting commit. When a check fails, return the task for correction before starting another. Never drop a required task because its worker failed.
 
 Once every required task is integrated, include any durable decision records and run the full gate on the final candidate. Integration stays on the job's local branch. No automatic push, PR, merge into the user's branch, deployment or changes to shared data.
 
@@ -80,7 +80,7 @@ Use the surface the claim is about. Exercise an HTTP contract over HTTP, a UI in
 
 For a failed check, identify the cause and retry with a specific change. When two attempts rely on the same failed premise, test that premise before another fix. Seek a fresh diagnosis if needed. A repeated technical failure alone is no reason to ask the user to choose a fix. Never weaken a criterion, remove a valid test or invent a user answer to continue.
 
-Bound correction attempts across stage checks and final verification. Persist the remaining budget across restarts. At exhaustion, stop with the failing evidence, attempted remedies and a safe resume point. Distinguish an exhausted run from a pending user decision. The retry limit and its accounting need calibration before release.
+Bound correction attempts across stage checks and final verification. Only defects in the change spend them, never a missing tool or a broken environment. Persist the remaining budget across restarts. At exhaustion, stop with the failing evidence, attempted remedies and a safe resume point. Distinguish an exhausted run from a pending user decision. The retry limit and its accounting need calibration before release.
 
 Keep the original intent, decisions and sources, pending questions and retry history. For each task record its base, dependencies, checks and resulting commit. After an interruption reconcile these with Git before restarting a worker or applying a commit again. A changed candidate or requirement invalidates the previous verdict.
 

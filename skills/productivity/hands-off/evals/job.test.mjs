@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fixture, git, write, plan, task } from './job-fixture.mjs';
 
@@ -240,4 +240,62 @@ test('a task can replace a folder with a file of the same name', t => {
   write(job.path, 'lib', '915');
   run('close one');
   assert.equal(git(job.path, 'show', 'HEAD:lib'), '915');
+});
+
+function started(t, gate) {
+  const p = fixture(t, gate);
+  const job = p.run('start');
+  p.run('baseline');
+  p.run('plan', plan(task('one')));
+  p.run('dispatch');
+  write(job.path, 'one.txt', 'one');
+  return { ...p, job };
+}
+
+test('the project’s Git hooks neither block nor alter the checked commit', t => {
+  const { original, run, job } = started(t);
+  for (const [hook, body] of [['pre-commit', 'echo hook > one.txt && git add one.txt'],
+    ['prepare-commit-msg', 'exit 1'], ['commit-msg', 'exit 1'], ['post-commit', 'echo hook > one.txt']]) {
+    write(original, '.git/hooks/' + hook, '#!/bin/sh\n' + body + '\n');
+    chmodSync(join(original, '.git/hooks', hook), 0o755);
+  }
+  assert.equal(run('close one').tasks[0].state, 'integrated');
+  assert.equal(git(job.path, 'show', 'HEAD:one.txt'), 'one');
+  assert.equal(git(job.path, 'status', '--porcelain'), '');
+});
+
+test('a failed check and a change outside the scope each cost an attempt and leave their reason', t => {
+  const { run, job } = started(t, 'grep -qs fixed one.txt || test ! -f one.txt');
+  run('close one', undefined, /FAIL at check/);
+  write(job.path, 'one.txt', 'fixed');
+  write(job.path, 'other.txt', '');
+  run('close one', undefined, /other\.txt/);
+  const { remaining, failures } = run('status');
+  assert.equal(remaining, 1);
+  assert.match(failures[0].evidence, /check/);
+  assert.match(failures[1].evidence, /other\.txt/);
+});
+
+for (const [problem, gate, message] of [
+  ['a missing tool', 'test ! -f one.txt || absent-tool', /absent-tool|not found/],
+  ['a check that rewrites files', 'test ! -f one.txt || echo snapshot > user', /changed/],
+]) {
+  test(problem + ' stops the close without costing an attempt', t => {
+    const { run, job } = started(t, gate);
+    run('close one', undefined, message);
+    const { remaining, failures, tasks } = run('status');
+    assert.equal(remaining, 3);
+    assert.deepEqual(failures, []);
+    assert.equal(tasks[0].state, 'running');
+    assert.equal(git(job.path, 'rev-parse', 'HEAD'), job.base);
+  });
+}
+
+test('conflicting staged changes are reported before the checks run and cost no attempt', t => {
+  const { root, run, job } = started(t, 'test ! -f one.txt || touch ../ran');
+  git(job.path, 'add', 'one.txt');
+  write(job.path, 'one.txt', 'two');
+  run('close one', undefined, /staged/i);
+  assert.ok(!existsSync(join(root, 'ran')));
+  assert.equal(run('status').remaining, 3);
 });

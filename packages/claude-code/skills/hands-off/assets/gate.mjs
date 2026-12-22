@@ -1,6 +1,9 @@
-#!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Only defects in the candidate spend the correction budget.
+export const defect = message => Object.assign(Error(message), { defect: true });
 
 function steps(file) {
   const { gate } = JSON.parse(readFileSync(file, 'utf8'));
@@ -10,20 +13,20 @@ function steps(file) {
 }
 
 // Keep the required baseline commands even when a task changes the project harness.
-const [flag, baseline] = process.argv.slice(2);
-const gate = flag === '--harness' ? steps(baseline) : [];
-if (!gate.length || existsSync('harness.json')) {
-  const pinned = new Set(gate.map(step => step.run));
-  gate.push(...steps('harness.json').filter(step => !pinned.has(step.run)));
-}
-
-for (const { name, run } of gate) {
-  console.log(`gate: ${name ?? 'check'}: ${run}`);
-  const result = spawnSync(run, { shell: true, stdio: ['ignore', 'inherit', 'inherit'] });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    console.log(`gate: FAIL at ${name ?? run}`);
-    process.exit(1);
+export function gate(baseline, cwd) {
+  const all = steps(baseline);
+  const project = join(cwd, 'harness.json');
+  if (existsSync(project)) {
+    const pinned = new Set(all.map(step => step.run));
+    all.push(...steps(project).filter(step => !pinned.has(step.run)));
   }
+  for (const { name, run } of all) {
+    console.error(`gate: ${name ?? 'check'}: ${run}`);
+    const result = spawnSync(run, { cwd, shell: true, stdio: ['ignore', 2, 2] });
+    if (result.error) throw result.error;
+    // The shell reports a missing command as 127, usually an incomplete setup.
+    if (result.status === 127) throw Error(`Command not found at ${name ?? run}, check the setup`);
+    if (result.status !== 0) throw defect(`Gate FAIL at ${name ?? run}`);
+  }
+  console.error(`gate: pass (${all.length} steps)`);
 }
-console.log(`gate: pass (${gate.length} of ${gate.length} steps)`);

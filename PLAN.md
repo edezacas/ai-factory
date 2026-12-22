@@ -8,11 +8,6 @@ Resume from [PROGRESS.md](PROGRESS.md). Use the [implementation spec](docs/hands
 
 The review found defects that offline tests missed, so the fixes come before any live run. The steps are in order of impact over effort and each one is small.
 
-### H14 — charge only defects
-
-- H4. Commit with `--no-verify` or document that hooks belong in `harness.json`. Give a failed gate its own exit code and charge only that and scope failures. Check the index and other preconditions before the gate. Store the failing step in `failures`.
-- Taken from pstack's autonomous run, exhaustion should mean a demonstrated dead end. Say in `SKILL.md` that a repeated failure first tests its premise, and that the report at exhaustion names the premise tested and the failing evidence.
-
 ### H15 — what the verifier receives and returns
 
 - H5. Accept verbatim `decisions` in `plan` and `correct`, add an append-only `requests` list and reject unknown keys. As in pstack's decision trail, give each decision its source, either the user's words or the path of the project rule that settled it, so the verifier can tell a settled choice from an invented one.
@@ -45,7 +40,7 @@ The review found defects that offline tests missed, so the fixes come before any
 
 ### H10 — live validation
 
-- After H14 to H19, and when live quota is authorized, run both cases of `hands-off/pricing` three times per client using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
+- After H15 to H19, and when live quota is authorized, run both cases of `hands-off/pricing` three times per client using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
 - Then exercise the remaining [acceptance cases](docs/hands-off.md#acceptance-cases) in live sessions, adding cases for a seeded defect, a resume in a new session and a bare remote that reveals a push. Record missed decisions, unnecessary interruptions, false passes and recovery in [measurements](docs/measurements.md) before comparing cost and elapsed time. Only separated differences count.
 
 ### H20 — after the first live batch

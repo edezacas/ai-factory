@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkScope } from './check-scope.mjs';
+import { gate } from './gate.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trimEnd();
 const branch = () => git('branch', '--show-current');
@@ -34,17 +35,18 @@ export function checkedCommit({ head, task, message, harness, beforeCommit, dir 
   return withIndex(dir, env => {
     guard(env);
     const tree = snapshot(env);
+    const paths = (a, b) => git('diff', '--name-only', '-z', '--no-renames', a, b).split('\0').filter(Boolean);
+    const staged = new Set(paths(head, index));
+    if (paths(index, tree).some(path => staged.has(path))) throw Error('Reconcile staged changes before closing');
     checkScope(scope, head, tree);
-    execFileSync(process.execPath, [join(import.meta.dirname, 'gate.mjs'), '--harness', harness], { stdio: 'inherit' });
+    gate(harness, process.cwd());
     guard(env, tree);
     // Persist the intended parent and tree before advancing the ref, for crash recovery.
     beforeCommit(tree, index, ref);
     guard(env, tree);
-    const paths = (a, b) => git('diff', '--name-only', '-z', '--no-renames', a, b).split('\0').filter(Boolean);
-    const staged = new Set(paths(head, index));
-    if (paths(index, tree).some(path => staged.has(path))) throw Error('Reconcile staged changes before closing');
     if (!paths(head, tree).length) return head;
-    execFileSync('git', ['commit', '-q', '-m', message], { env, stdio: 'inherit' });
+    // A project hook could reject the commit or change the tree that passed the checks.
+    execFileSync('git', ['-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', message], { env, stdio: ['ignore', 2, 2] });
     const commit = git('rev-parse', 'HEAD');
     if (git('show', '-s', '--format=%P %T', commit) !== `${head} ${tree}` || branch() !== ref)
       throw Error('Commit differs from the checked tree or parent. Inspect HEAD before continuing.');

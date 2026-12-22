@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fixture, git, plan, task, write } from './job-fixture.mjs';
@@ -16,15 +16,20 @@ async function interruptClose(t) {
   write(job.path, 'one.txt', 'one');
 
   // Stop after Git advances the ref but before the coordinator refreshes the index.
-  git(original, 'config', 'core.hooksPath', root);
-  writeFileSync(join(root, 'post-commit'), '#!/bin/sh\ntouch ../advanced\nexec sleep 20\n', { mode: 0o755 });
+  const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  mkdirSync(join(root, 'bin'));
+  writeFileSync(join(root, 'bin/git'), `#!/bin/sh
+"${real}" "$@" || exit
+case " $* " in *" commit "*) touch "${root}/advanced"; exec sleep 20;; esac
+`, { mode: 0o755 });
   const cli = join(import.meta.dirname, '../../../../packages/codex/skills/hands-off/assets/job.mjs');
-  const child = spawn(process.execPath, [cli, 'close', 'shop', 'one'], { cwd: original, detached: true });
+  const child = spawn(process.execPath, [cli, 'close', 'shop', 'one'], { cwd: original, detached: true,
+    env: { ...process.env, PATH: join(root, 'bin') + ':' + process.env.PATH } });
   const exited = once(child, 'exit');
   try {
     const start = Date.now();
     while (!existsSync(join(root, 'advanced'))) {
-      assert.ok(child.exitCode === null && Date.now() - start < 10000, 'close did not reach post-commit');
+      assert.ok(child.exitCode === null && Date.now() - start < 10000, 'close did not commit');
       await wait(20);
     }
     run('status', undefined, /lock|busy/i);
