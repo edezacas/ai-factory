@@ -174,7 +174,7 @@ The agent looks up how the project counts items and rounds money. If a business 
 
 You get a local branch, commit and evidence, or an explanation of what remains unverified. Resume by job ID in the same local repository. Nothing is pushed or merged into your branch. See [the workflow](docs/hands-off.md) and [command reference](skills/productivity/hands-off/references/commands.md).
 
-Use Git, Node.js 20.11 or later and a client with subagents and write access to the Git directory and sibling worktrees. The job worktree needs its own project setup. The scripts have offline coverage. Live agent behaviour and cost remain unmeasured.
+Use Git, Node.js 20.11 or later and a client with subagents and write access to the Git directory and sibling worktrees. The job worktree needs its own project setup. The scripts have offline coverage. Live runs so far cover [one small pricing change](docs/measurements.md#hands-off-live-trials) on Claude Code.
 
 <details>
 <summary>Access to the job worktree</summary>

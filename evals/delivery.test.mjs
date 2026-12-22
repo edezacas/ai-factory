@@ -139,6 +139,7 @@ test('process checks count in a delivery, except those the records cannot decide
 test('worktree runs give the client access to the sibling folders', t => {
   const { cwd } = deliver(t, 'printf "%s\\n" "$@" > "$HOME/args"; realpath .. > "$HOME/root"\n' + jobCommit, []);
   const args = readFileSync(join(cwd, 'args'), 'utf8').split('\n');
+  assert.deepEqual(args[args.indexOf('--disallowedTools') + 1].split(','), ['Bash(pkill:*)', 'Bash(killall:*)']);
   assert.equal(args[args.indexOf('--add-dir') + 1], readFileSync(join(cwd, 'root'), 'utf8').trim());
 });
 

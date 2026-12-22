@@ -8,6 +8,8 @@ import { formatActivity, invoke, mapValues, parseEvents, shellWriteTargets } fro
 const REPO = path.resolve(import.meta.dirname, '..', '..');
 // SendMessage lets a session return a correction to a subagent it already launched.
 const AGENT_TOOLS = 'Bash,Edit,Read,Write,Skill,Task,SendMessage';
+// Agents run on the user's machine, where these also stop processes of other projects.
+const DENIED_TOOLS = 'Bash(pkill:*),Bash(killall:*)';
 
 // Claude Code creates a project folder per cwd even with --no-session-persistence;
 // each run's cwd is a fresh temp dir, so its folder would be left behind for good.
@@ -330,6 +332,7 @@ export default {
       '--model', model,
       '--tools', AGENT_TOOLS,
       '--allowedTools', AGENT_TOOLS,
+      '--disallowedTools', DENIED_TOOLS,
       '--permission-mode', permissionMode,
       '--max-budget-usd', budget,
       ...(siblings ? ['--add-dir', siblings] : []),

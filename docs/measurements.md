@@ -237,7 +237,7 @@ These validate the evaluator, not the kit.
 
 ## Hands-off live trials
 
-Claude Code with Sonnet, no judge, one run per case on 2026-12-22. The skill or the case changed between trials, so these are smoke tests that found problems and not a comparison.
+Claude Code with Sonnet, no judge, on 2026-12-22. The first five trials ran each case once while the skill or the case changed, so they are smoke tests that found problems and not a comparison. The last one ran each case three times on `hands-off` 0.8.3.
 
 | Trial | Settled rounding | Rounding to ask | What it changed |
 |---|---|---|---|
@@ -246,6 +246,19 @@ Claude Code with Sonnet, no judge, one run per case on 2026-12-22. The skill or 
 | Iteration 225 | 11 of 11, $0.33, 85 s. | Invalid, $0.09, 18 s. The agent asked about rounding before creating the job, but ended with "Reply with A or B" and no question mark, so the runner sent no answer. | The rest of the open case stays unmeasured with the quote rule. The main session also rewrote the review packet for the verifier and left out its revision. |
 | Iteration 226 | 10 of 11, $0.33, 210 s. The agent's tests missed rounding per line again, although the implementer instructions ask for an input that separates each wrong reading. | Invalid, $0.10, 25 s. The agent asked about rounding before planning, then added "Which one do you want?", which no rule matched, so the runner sent no answer. The question said that rounding the discount down favours the customer, which is the opposite of its own table. | The main session passed only the two paths, and the packet and verdict travelled in files. |
 | Iteration 227 | 10 of 11, $0.34, 248 s. The implementer broke the code in six ways to test its tests, but never rounded per line, which they still miss. | 13 of 13, $0.35, 131 s. Asked before planning and delivered the answer. A small model placed "Which should I use?" for $0.001. | A verifier ran the test runner over the whole file system until it used 4 GB of memory, then ran `pkill -f vitest`, which stops any such process on the machine. The verifier of iteration 226 also used the file system root. Both implementers kept a backup at the same path, `/tmp/o.bak`, while running at once. |
+
+| Iteration 228, three runs per case | Settled rounding | Rounding to ask |
+|---|---|---|
+| Checks passed | 10 of 11 in each run | 13 of 13 in each run |
+| Cost, mean and range | $0.31 [0.30-0.34] | $0.35 [0.34-0.37] |
+| Time | 104 to 113 s | 113 to 123 s |
+
+All six runs delivered the right price in a job verified at that commit, on the first attempt. Asking happened only in the open case and before planning. No agent stopped processes or ran the test runner over the whole file system.
+
+- **Tests of the settled case:** each run missed one seeded mistake. Two missed rounding the final total to the nearest cent and one missed rounding per line. Over all trials, one of eight runs of this case caught all five mistakes, and three rounds of stronger instructions did not change that. The open case has no per-line mistake, so its perfect score is not comparable.
+- **Verifiers:** all six ran inputs of their own. In the settled case none reported that the change's tests miss a wrong reading, although the instructions ask for it.
+- **Questions:** one of three compared two rounding rules with false claims. It said they agree almost everywhere, but they differ whenever the fraction is below a half.
+- **Shared files:** all six runs kept scratch files at a path of their choice in `/tmp`, although the instructions ask for a private directory.
 
 ## Hands-off offline calibration
 
