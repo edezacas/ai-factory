@@ -105,12 +105,16 @@ function run(repo, dir) {
     requireThat(head(job.path) === job.head, 'Job HEAD changed');
     cleanTree(job.path);
   }
-  function decisions(list = []) {
+  function decisions(list = [], requests) {
     requireThat(Array.isArray(list), 'Expected decisions');
     return list.map(decision => {
       const { question, answer, source, quote } = known(decision, 'question', 'answer', 'source', 'quote');
       requireThat([question, answer, source].every(text), 'A decision needs a question, an answer and its source');
-      if (source === 'user') return { question, answer, source };
+      if (source === 'user') {
+        requireThat(requests.some(words => quotes(words, quote)),
+          `No request of the user contains the quote for "${question}". Copy their exact words, add the message that holds them to the request, or ask the user`);
+        return { question, answer, source, quote };
+      }
       const file = committed(job.path, 'HEAD', source);
       requireThat(file !== null, 'The source of a decision is user or a committed project file: ' + source);
       requireThat(quotes(file, quote),
@@ -225,7 +229,7 @@ function run(repo, dir) {
     requireThat(job.baseline === 'pass', 'Planning needs a passing baseline');
     const { request, spec, ...rest } = input('request', 'spec', 'tasks', 'decisions');
     requireThat(text(request) && text(spec), 'Request and spec required');
-    Object.assign(job, { requests: [request], spec: criteria(spec), tasks: tasks(rest.tasks), decisions: decisions(rest.decisions),
+    Object.assign(job, { requests: [request], spec: criteria(spec), tasks: tasks(rest.tasks), decisions: decisions(rest.decisions, [request]),
       status: 'active', revision: 1 });
   } else if (action === 'review' || action === 'verdict') {
     if (action === 'review' && arg) job.setup = arg;
@@ -249,7 +253,7 @@ function run(repo, dir) {
     if (rest.tasks?.length) job.tasks.push(...tasks(rest.tasks, job.tasks));
     if (respecified) job.spec = criteria(spec);
     if (text(request)) job.requests.push(request);
-    job.decisions.push(...decisions(rest.decisions));
+    job.decisions.push(...decisions(rest.decisions, job.requests));
     job.revision++;
     job.status = 'active';
     delete job.review;
@@ -277,10 +281,11 @@ function run(repo, dir) {
       task.question = question;
       task.state = 'held';
     } else if (action === 'answer') {
-      const { answer, brief, spec } = input('answer', 'brief', 'spec');
+      const { answer, brief, spec, files = task?.files } = input('answer', 'brief', 'spec', 'files');
       requireThat(task?.state === 'held' && text(answer) && text(brief), 'Expected held task, answer and updated brief');
+      tasks([{ id: task.id, files, brief }]);
       job.decisions.push({ task: arg, question: task.question, answer, source: 'user' });
-      task.brief = brief;
+      Object.assign(task, { brief, files });
       delete task.question;
       if (text(spec)) job.spec = criteria(spec);
       task.state = task.base ? 'running' : 'pending';

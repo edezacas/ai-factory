@@ -12,7 +12,8 @@ function coverage({ path, base, requests, spec, decisions }, checks) {
   const missing = lines.filter(line => !checks.some(check => check.criterion.trim() === line));
   if (missing.length) throw Error('No evidence for the criterion: ' + missing.join('; '));
   // The spec and the change cannot justify themselves, so only the user and the base commit count.
-  const user = [...requests, ...decisions.filter(d => d.source === 'user').map(d => d.answer)];
+  // The reply to a held task is the user's own. The answer to a quoted decision is the coordinator's summary.
+  const user = [...requests, ...decisions.filter(d => d.source === 'user' && !d.quote).map(d => d.answer)];
   const settled = ({ source, quote }) => source === 'user' ? user.some(words => quotes(words, quote))
     : text(source) && quotes(committed(path, base, source) ?? '', quote);
   const unsettled = checks.filter(check => lines.includes(check.criterion.trim()) && !settled(check));

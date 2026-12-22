@@ -316,6 +316,7 @@ test('input with an unknown key is rejected instead of losing it', t => {
   run('hold one', { question: 'Why?', options: ['a'] }, /options/);
   run('hold one', { question: 'Why?' });
   run('answer one', { answer: 'Because', brief: 'Write one', reason: 'x' }, /reason/);
+  run('answer one', { answer: 'Because', brief: 'Write one', files: ['../outside'] }, /file list/);
   assert.equal(run('status').tasks[0].state, 'held');
 });
 
@@ -562,6 +563,17 @@ test('a corrected or answered spec has to be a list of distinct criteria too', t
   run('close one');
   run('correct', { spec: '## Behaviour' }, /## Behaviour/);
   assert.equal(run('status').revision, 2);
+});
+
+test('an answer can add the document that records it to the task', t => {
+  const { run, job } = started(t);
+  run('hold one', { question: 'Which text?' });
+  run('answer one', { answer: 'one', brief: 'Write one and record the rule', files: ['one.txt', 'RULES.md'] });
+  assert.deepEqual(run('status').tasks[0].files, ['one.txt', 'RULES.md']);
+  write(job.path, 'one.txt', 'one');
+  write(job.path, 'RULES.md', 'The text is one.');
+  run('close one');
+  assert.equal(git(job.path, 'show', '--name-only', '--format=', 'HEAD'), 'RULES.md\none.txt');
 });
 
 test('a state change prints what the next step needs, and status the whole job', t => {

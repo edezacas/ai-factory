@@ -5,7 +5,7 @@ name: hands-off
 description: Use only when invoked by name to take a coding task through implementation, independent verification and correction. Skip for questions, review alone or work needing routine approval checkpoints.
 metadata:
   author: edezacas
-  version: "0.11.2"
+  version: "0.11.3"
 ---
 
 Own the result from the user's request to a verified local branch, without approval checkpoints.
@@ -59,12 +59,12 @@ Each brief is the worker's entire context:
 - examples whose result changes under each plausible wrong reading of a rule
 - public interface, test paths and expected checks
 
-Document a durable decision the code cannot explain in the task that applies it, following the project's conventions. Name the document in its brief and files, using `revise` if the decision came later. Add a separate task only when that one is already closed.
+Document a durable decision the code cannot explain in the task that applies it, following the project's conventions. Name the document in its brief and files. Add a separate task only when that one is already closed.
 
 **Open decision**
 
 1. `hold` each affected task and ask at once. Before a task starts, continue with those that do not depend on it. A started one stops the job, because its edits occupy the worktree.
-2. `answer` with the user's words and the updated brief and spec. Do not request approval of the summary.
+2. `answer` with the user's words and the updated brief and spec. If the project documents such rules, add the document to the brief and `files`. Do not request approval of the summary.
 3. Reassess dependent tasks and carry the decision into their briefs.
 
 ## 3. Build one task at a time
@@ -85,8 +85,8 @@ Document a durable decision the code cannot explain in the task that applies it,
 2. Launch a fresh subagent with only the absolute paths of [verifier.md](references/verifier.md) and the printed `packet`. Tell it to read both, apply the full review criteria and write its JSON to the packet's `verdict` path. Add no summary, report, opinion or history.
 3. `verdict` reads that file. Never write or edit it yourself. If rejected, repeat from step 1.
 
-- **`fail`.** Reproduce the finding, then `correct` and review again. If the code is right, correct only the spec against the original request. If nobody settled a rule, ask the user and add their answer as a decision.
-- **`cannot verify`.** Obtain the missing check and review again. After three on the same candidate, tell the user exactly what is missing and record their answer with `correct`.
+- **`fail`.** Reproduce the finding, then `correct` and review again. If the code is right, correct only the spec against the original request. If nobody settled a rule, ask the user and `correct` with their reply as `request` and decision.
+- **`cannot verify`.** Obtain the missing check and review again. After three on the same candidate, tell the user exactly what is missing and record their reply the same way.
 
 ## 5. Deliver
 

@@ -274,14 +274,19 @@ test('the verifier receives every request and decision with its source', t => {
   const job = run('start');
   run('baseline');
   const rule = { question: 'How to round?', answer: 'Down', source: 'ROUNDING.md', quote: 'Round discounts down.' };
-  const early = { question: 'Lines or units?', answer: 'units, of course', source: 'user' };
-  const input = { ...plan(task('one')), request, spec };
+  const early = { question: 'Lines or units?', answer: 'Units', source: 'user', quote: 'units, of course' };
+  const reply = request + '\n\nUnits,  of course. I mean units, of\ncourse.';
+  const input = { ...plan(task('one')), request: reply, spec };
   run('plan', { ...input, decisions: [{ ...rule, source: 'absent.md' }] }, /source/i);
   run('plan', { ...input, decisions: [{ ...rule, source: undefined }] }, /source/i);
   // A file settles only what it says.
   run('plan', { ...input, decisions: [{ ...rule, quote: undefined }] }, /ROUNDING\.md.*ask the user/i);
   run('plan', { ...input, decisions: [{ ...rule, quote: ' ' }] }, /ROUNDING\.md.*ask the user/i);
   run('plan', { ...input, decisions: [{ ...rule, quote: 'Round discounts half up.' }] }, /ROUNDING\.md.*ask the user/i);
+  // Nor does the user settle what only the coordinator says.
+  run('plan', { ...input, decisions: [{ ...early, quote: undefined }] }, /user.*Lines or units.*request.*ask the user/is);
+  run('plan', { ...input, decisions: [{ ...early, quote: 'Yes, units count' }] }, /user.*Lines or units.*request.*ask the user/is);
+  run('plan', { ...input, request, decisions: [early] }, /user.*Lines or units/i);
   run('plan', { ...input, decisions: [rule, early] });
   run('hold one', { question: 'Uppercase?' });
   run('answer one', { answer: 'no', brief: 'Write one' });
@@ -291,13 +296,13 @@ test('the verifier receives every request and decision with its source', t => {
   const first = run('review');
   run('verdict', pass(first));
   const later = 'Also write two.txt.';
-  const use = { question: 'Which text?', answer: 'two', source: 'user' };
+  const use = { question: 'Which text?', answer: 'two', source: 'user', quote: 'write two' };
   run('correct', { request: later, tasks: [task('two')], spec: spec + '\ntwo.txt contains two', decisions: [use] });
   run('dispatch');
   write(job.path, 'two.txt', 'two');
   run('close two');
   const second = run('review');
-  assert.deepEqual(second.requests, [request, later]);
+  assert.deepEqual(second.requests, [reply, later]);
   assert.deepEqual(second.decisions, [rule, early, { task: 'one', question: 'Uppercase?', answer: 'no', source: 'user' }, use]);
 });
 
@@ -309,7 +314,8 @@ test('a pass quotes the words that settle each criterion, from the user or the b
   const { path } = run('start');
   run('baseline');
   run('plan', { request, spec: [content, newline].join('\n'), tasks: [{ ...task('one'), files: ['one.txt', 'NEW.md'] }],
-    decisions: [{ question: 'Which file?', answer: 'The rules say so', source: 'RULES.md', quote: 'Files end in' }] });
+    decisions: [{ question: 'Which file?', answer: 'The rules say so', source: 'RULES.md', quote: 'Files end in' },
+      { question: 'Which text?', answer: 'The word one', source: 'user', quote: 'Write one' }] });
   run('hold one', { question: 'Which case?' });
   run('answer one', { answer: 'Lower case, please.', brief: 'Add one' });
   run('dispatch');
@@ -321,7 +327,7 @@ test('a pass quotes the words that settle each criterion, from the user or the b
   const cite = (source, quote) => ({ ...result, checks: [first, { ...second, source, quote }] });
   for (const [source, quote] of [
     [undefined, undefined], ['user', undefined], ['user', ' '], ['spec', newline],
-    ['user', newline], ['user', 'The rules say so'], ['user', 'Which case?'],
+    ['user', newline], ['user', 'The rules say so'], ['user', 'The word one'], ['user', 'Which case?'],
     ['RULES.md', 'Files contain one'], ['NEW.md', 'Files contain one.'], ['missing.md', 'Files'],
   ]) run('verdict', cite(source, quote), /no words.*one\.txt ends in a newline/i);
   assert.equal(run('status').status, 'reviewing');
@@ -387,7 +393,9 @@ test('three reviews without a result stop until the user settles what is missing
   blocked(' coordinator');
   assert.equal(blocked('').status, 'unverified');
   run('review', undefined, /printer/);
-  run('correct', { decisions: [{ question: 'How to reach the printer?', answer: 'Use the emulator', source: 'user' }] });
+  const settled = { question: 'How to reach the printer?', answer: 'Through the emulator', source: 'user', quote: 'Use the emulator' };
+  run('correct', { decisions: [settled] }, /user.*printer/i);
+  run('correct', { request: 'Use the emulator, please.', decisions: [settled] });
   const packet = run('review');
   const result = pass(packet);
   run('verdict coordinator', result, /coordinator/i);

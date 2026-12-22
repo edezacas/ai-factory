@@ -54,18 +54,18 @@ node "<skill-dir>/assets/job.mjs" <action> <job> [argument]
 }
 ```
 
-- **`request`.** The user's words verbatim, leaving out only secrets.
+- **`request`.** The user's words verbatim, leaving out only secrets. Include every message about the job, such as a reply given before the plan.
 - **`spec`.** One observable criterion per line, including behaviour to preserve. No headings. The verifier has to quote the words of the user or of a committed file that settle each line.
-- **`decisions`.** Every consequential choice already settled. The `source` is `user`, with their words as the answer, or a committed project file, with its exact words in `quote`. If no words settle it, ask.
+- **`decisions`.** Every consequential choice already settled. The `source` is `user` or a committed project file, and `quote` has the exact words of the `request` or of that file. If no words settle it, ask.
 - **`tasks`.** One for a small change. `files` are relative to the worktree root and `after` lists prerequisites.
 
 **`revise <job> <task>`** takes `{"brief":"complete task","files":["src/orders.ts"]}` for a pending or running task. Omit files to keep them.
 
 **`hold <job> <task>`** takes `{"question":"..."}` for a pending or running task. Stop its worker first.
 
-**`answer <job> <task>`** takes `{"answer":"verbatim reply","brief":"complete task","spec":"complete criteria"}` for each held task. Omit spec if unchanged.
+**`answer <job> <task>`** takes `{"answer":"verbatim reply","brief":"complete task","spec":"complete criteria","files":["src/orders.ts","docs/orders.md"]}` for each held task. Omit spec or files if unchanged.
 
-- It saves the reply as a decision. Use `revise` afterwards to change the files.
+- It saves the reply as a decision. Add to `files` the document that has to record it.
 - A task that had started is running again with its edits in place. Give its `file` to a worker without another `dispatch`.
 
 ## Work
@@ -101,4 +101,4 @@ node "<skill-dir>/assets/job.mjs" <action> <job> [argument]
 - `tasks` with new IDs
 - the entire corrected `spec`
 - new `decisions`, except those that `answer` saved
-- `request`, along with one of the above, with the user's words when they asked for something more
+- `request`, along with one of the above, with the user's words when they asked for something more or settled a new decision
