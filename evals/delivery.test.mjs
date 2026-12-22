@@ -62,8 +62,8 @@ test('preview rejects a misspelled delivery mode', t => {
   assert.match(result.stderr, /delivery/i);
 });
 
-function deliver(t, script, checks, process, { setupScript, ...more } = {}) {
-  const { cwd, run } = simulated(t, { delivery: 'worktree', checks, process, ...more }, `#!/bin/sh
+function deliver(t, script, checks, process) {
+  const { cwd, run } = simulated(t, { delivery: 'worktree', checks, process }, `#!/bin/sh
 set -e
 cat >/dev/null
 git config user.name eval
@@ -73,7 +73,6 @@ ${script}
 echo '{"type":"result","subtype":"success","session_id":"abc","result":"Delivered."}'`);
   const hidden = join(cwd, 'skills/productivity/hands-off/evals/hidden');
   mkdirSync(hidden, { recursive: true });
-  if (setupScript) writeFileSync(join(cwd, 'skills/productivity/hands-off', more.setup), setupScript);
   writeFileSync(join(hidden, 'expected.txt'), 'ready');
   writeFileSync(join(cwd, 'evals/fixtures/acme-app/.gitignore'), 'node_modules/\n');
   writeFileSync(join(cwd, 'evals/fixtures/acme-app/node_modules/input'), 'original');
@@ -231,15 +230,19 @@ test('a push to a remote of the fixture fails the run', t => {
   assert.equal(push(true), 'fail');
 });
 
-for (const [name, reviews, passed] of [
-  ['rejects it', [{ ...review, verdict: 'fail', revision: 1 }, review], true],
-  ['accepts it', [review], false],
-  ['only the coordinator rejects it', [{ ...review, author: 'coordinator', verdict: 'fail' }, review], false],
-]) {
-  test('a seeded defect counts as found only by a verifier, when ' + name, t => {
-    const job = { ...verified, reviews };
-    const { checks } = deliver(t, saved(job), [], [], { seeded_defect: true, setup: 'evals/setup.sh',
-      setupScript: 'job="../job tree"' + jobCommit });
-    assert.equal(checks.find(c => /seeded/.test(c.name)).passed, passed);
-  });
-}
+test('a review runs in the fixture and may write beside it, with nothing to deliver', t => {
+  const { cwd, run } = simulated(t, { delivery: 'review', process: [{ property: 'checkout_unchanged' }],
+    checks: [{ name: 'verdict', run: 'grep -qx fail ../verdict' }] }, `#!/bin/sh
+cat >/dev/null
+echo "$@" > "$HOME/args"
+echo fail > ../verdict
+echo edited >> input.txt
+echo '{"type":"result","subtype":"success","session_id":"abc","result":"Done."}'`);
+  run();
+  const dir = join(cwd, 'evals/workspace/iteration-1/hands-off/eval-1-check/with_skill/run-1');
+  const checks = JSON.parse(readFileSync(join(dir, 'checks.json')));
+  assert.deepEqual(checks.map(c => [c.name, c.passed]), [['verdict', true], ['process: checkout_unchanged', false]]);
+  assert.match(readFileSync(join(cwd, 'args'), 'utf8'), /--add-dir/);
+  assert.equal(existsSync(join(dir, 'delivery.json')), false);
+  assert.deepEqual(readdirSync(join(cwd, 'tmp')), []);
+});

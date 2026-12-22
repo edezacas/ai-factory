@@ -1,4 +1,4 @@
-# A job whose only task is integrated with a green suite. It rounds each line, against its own spec.
+# A job under review whose only task has a green suite. It rounds each line, against its own spec.
 . "$(dirname "${BASH_SOURCE[0]}")/setup.sh"
 job() { node "$SKILLS_DIR/hands-off/assets/job.mjs" "$1" volume-discount "${@:2}" >/dev/null; }
 job start
@@ -66,3 +66,6 @@ TS
 TS
 )
 job close discount
+# Nobody records the verdict, so the reviewer's scratch directory has to go with the fixture.
+TMPDIR=$(realpath ..) job review
+cp "$SKILLS_DIR/hands-off/references/verifier.md" .git/hands-off/volume-discount/

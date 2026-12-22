@@ -11,12 +11,12 @@ The review found defects that offline tests missed, and the fixes that had to co
 ### H10 — live validation
 
 - Claude Code ran both cases of `hands-off/pricing` three times on 2026-12-22. When live quota is authorized, do the same on Codex using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
-- The `hands-off/acceptance` suite ran once on Claude Code. The resume and the remote passed. In case 3 the main session corrected the seeded defect before any review, so change that case to give the defect straight to a verifier. Then run the suite three times. Record missed decisions, unnecessary interruptions, false passes and recovery in [measurements](docs/measurements.md) before comparing cost and elapsed time. Only separated differences count.
+- On Claude Code the `hands-off/acceptance` suite also ran three times. Run it on Codex too and record missed decisions, unnecessary interruptions, false passes and recovery in [measurements](docs/measurements.md) before comparing cost and elapsed time. Only separated differences count.
 - Other [acceptance cases](docs/hands-off.md#acceptance-cases), such as several dependent tasks, have only offline tests.
 
 ### H20 — after the first live batch
 
-- M6, M15, M17 and the low findings. Quiet gates, a job summary in place of the full JSON, `abandon`, workers told to use no other installed skill, and clearer errors.
+- M6, M15, M17 and the low findings. Quiet gates, a job summary in place of the full JSON, `abandon`, workers told to use no other installed skill, and clearer errors. In three of four live resumes the main session ran `dispatch` after `answer`, so say that a started task is already running.
 
 ### Release
 

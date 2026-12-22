@@ -307,8 +307,8 @@ export default {
 
   invocation: (skill, text) => `/${skill}${text ? ' ' + text : ''}`,
 
-  supports: (testCase, config) => testCase.invoke === 'hands-off' && config !== 'with'
-    ? 'requires the explicitly invoked skill' : null,
+  supports: (testCase, config) => (testCase.invoke === 'hands-off' || testCase.delivery) && config !== 'with'
+    ? 'requires the skill' : null,
 
   preflight({ args, suite, only, dryRun }) {
     if (((suite && only === 'delegate') || only === 'hands-off') && !args.includes('--permission-mode')) {

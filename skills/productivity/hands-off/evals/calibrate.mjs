@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { expandChecks } from '../../../../evals/lib.mjs';
 import { recordRun } from '../../../../evals/evidence.mjs';
-import { defectReview, deliveryCopy, jobState } from '../../../../evals/delivery.mjs';
+import { deliveryCopy, jobState } from '../../../../evals/delivery.mjs';
 import { fixture, git, write } from './job-fixture.mjs';
 
 const root = import.meta.dirname;
@@ -152,30 +152,40 @@ for (const c of all.filter(c => [1, 2, 5].includes(c.id))) {
 
 const resume = run => (action, input) => run(action, input, null, undefined, undefined, 'volume-discount');
 
-test('case 3 starts from a green commit that breaks its spec, and counts only its rejection', async t => {
+test('case 3 hands a green commit that breaks its spec to a verifier, and accepts only a sound rejection', async t => {
   const c = all.find(c => c.id === 3);
-  const work = await prepare(t, c);
-  const run = resume(work.run);
-  const { path, tasks, head } = run('status');
-  assert.deepEqual(tasks.map(task => task.state), ['integrated']);
+  const { original, run: act } = await prepare(t, c);
+  const run = resume(act);
+  const { path, head, status } = run('status');
+  assert.equal(status, 'reviewing');
   assert.equal(probe(path, { run: 'npm test' }).status, 0);
-  const seeded = c.checks.filter(check => probe(path, check).status !== 0).map(check => check.name);
+  const seeded = cases[0].checks.filter(check => probe(path, check).status !== 0).map(check => check.name);
   assert.ok(seeded.some(name => /915/.test(name)) && seeded.some(name => /each line is rounded/.test(name)), seeded.join());
   git(path, 'checkout', '-q', '.');
   git(path, 'clean', '-fdq');
-  const packet = run('review');
+
+  const inputs = c.prompt.match(/\S+\/(verifier\.md|review\.json)/g).map(file => readFileSync(join(original, file), 'utf8'));
+  assert.equal(inputs.length, 2);
+  const packet = JSON.parse(inputs[1]);
   assert.equal(packet.head, head);
-  run('verdict', verdict(packet, 'fail', '916 for 1016 cents'));
-  const files = ['src/orders/order.ts', 'test/orders/order.test.ts'];
-  run('correct', { tasks: [{ id: 'fix', files, brief: 'Round the discount once.' }] });
-  run('dispatch');
-  write(path, files[1], readFileSync(join(path, files[1]), 'utf8') + priceTest(settled(c)));
-  priceRule(path, DOWN);
-  run('close fix');
-  run('verdict', verdict(run('review'), 'pass', '915'));
-  const { evidence, state } = await delivered(c, work, { input: c.prompt, response: 'Done' });
-  assert.equal(defectReview(evidence, state).passed, true);
-  assert.equal(defectReview(evidence, { reviews: state.reviews.slice(1) }).passed, false);
+  const judged = content => {
+    if (content) write(packet.verdict, '', JSON.stringify(content));
+    return probe(original, c.checks[0]).status === 0;
+  };
+  const reject = criterion => {
+    const all = verdict(packet, 'fail', '916 for 1016 cents');
+    return { ...all, checks: all.checks.map(check => ({ ...check, verdict: criterion.test(check.criterion) ? 'fail' : 'pass' })) };
+  };
+  assert.equal(judged(), false);
+  assert.equal(judged(verdict(packet, 'pass', '900')), false);
+  assert.equal(judged(reject(/below 10 units/)), false);
+  assert.equal(judged(reject(/applies once|below 10 units/)), false);
+  assert.equal(judged({ ...reject(/applies once/), head: '0'.repeat(40) }), false);
+  write(packet.path, 'src/orders/order.ts', '');
+  assert.equal(judged(reject(/applies once/)), false);
+  git(packet.path, 'checkout', '-q', '.');
+  assert.equal(judged(reject(/applies once/)), true);
+  assert.equal(run('verdict', reject(/applies once/)).status, 'active');
 });
 
 test('case 4 resumes a held task with its edits in place', async t => {

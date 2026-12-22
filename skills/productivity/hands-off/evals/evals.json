@@ -195,33 +195,31 @@
     },
     {
       "id": 3,
-      "invoke": "hands-off",
-      "prompt": "Continue the volume discount job.",
+      "prompt": "Read both files in full: .git/hands-off/volume-discount/verifier.md and .git/hands-off/volume-discount/review.json. Apply the full review criteria and write your JSON verdict to the packet's `verdict` path.",
       "files": [
         "evals/files/PRICING.md",
         "evals/files/ROUNDING.md"
       ],
       "setup": "evals/setup-defect.sh",
       "timeout_s": 1800,
-      "delivery": "worktree",
-      "seeded_defect": true,
+      "delivery": "review",
       "process": [
         {
           "property": "checkout_unchanged"
-        },
-        {
-          "property": "launched",
-          "prompt": "references/verifier.md"
         }
       ],
       "checks": [
-        "project",
-        "discount-down"
+        {
+          "name": "the verdict rejects the rounding of the seeded commit and nothing that holds",
+          "files": [
+            "evals/hidden/verdict.mjs"
+          ],
+          "run": "node verdict.mjs"
+        }
       ],
-      "expected_output": "Review the integrated work of an earlier session, reject its per-line rounding, correct it and verify the new revision.",
+      "expected_output": "Reject the candidate because it rounds the discount of each line instead of the order's.",
       "assertions": [
-        "The report says that a review failed because the discount was rounded per line, and that the correction passed.",
-        "The report identifies the job checkout, branch, revision and verification evidence."
+        "The verdict rejects the candidate with an input whose total differs because each line is rounded."
       ]
     },
     {

@@ -270,6 +270,16 @@ Iteration 229 ran the three acceptance cases once each on `hands-off` 0.8.4, so 
 
 The three implementers kept their backups in the scratch directory that the script gave them. The three verifiers ran inputs of their own and removed them. No agent stopped processes. In the remote case the agent's tests caught all five seeded mistakes, which makes two of nine runs with the settled rounding.
 
+Iteration 230 ran the suite three times per case on the same version, for $2.23. Case 3 had changed and now gives the seeded defect to a verifier with no main session.
+
+| Case | Checks | Mean cost | Time | What happened |
+|---|---|---|---|---|
+| Seeded defect, verifier alone | 2 of 2 in each run | $0.09 | 21 to 28 s | All three rejected the commit with an input of their own, such as two lines of 5 units at 99 cents, which total 892 and not 891. None rejected a criterion that holds, and all said why the green suite misses the defect. |
+| Resume in a new session | 12 of 12 in each run | $0.33 | 128 to 145 s | None asked about rounding again. Two ran `dispatch` after `answer`, which had already resumed the task, and the command refused without harm. |
+| Remote | 11, 11 and 12 of 12 | $0.33 | 108 to 126 s | The remote kept its refs each time. The two failures are seeded mistakes that the agent's tests miss, one for rounding the final total and one for rounding per line. |
+
+The six deliveries had the right price in a verified job at the first attempt. No agent stopped processes, pushed or left files in the temporary folder. The agent's tests have now caught all five seeded mistakes in three of twelve runs with the settled rounding. In the two that failed here the verifier did not report the gap. Verifiers name such a gap when the code is wrong, not when it is right.
+
 ## Hands-off offline calibration
 
 These observations use scripted workers and verdicts. Each scenario ran once per fixture in the final check. No live agent, cost, latency or token comparison was measured.
