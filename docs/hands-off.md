@@ -97,7 +97,7 @@ Both clients start fresh general-purpose agents. The [build](../scripts/build.mj
 | [Implementer](../skills/productivity/hands-off/references/implementer.md) | [Test-driven development](../skills/engineering/tdd/SKILL.md) and [code design](../skills/engineering/code-design/SKILL.md) | Work within the assigned files and return test results and open decisions to the coordinator. |
 | [Verifier](../skills/productivity/hands-off/references/verifier.md) | [Evidence, impact and verdict criteria](../skills/engineering/review-change/SKILL.md#evidence) | Check the integrated candidate against the original request and write a JSON verdict with evidence for each criterion. |
 
-The coordinator decides what requires a user answer. The [job commands](../skills/productivity/hands-off/references/commands.md) enforce worktree identity, task scope, commit checks and the shape of a passing verdict. They cannot tell whether a fresh verifier produced it, so its independence rests on the instructions.
+The coordinator decides what requires a user answer. The [job commands](../skills/productivity/hands-off/references/commands.md) enforce worktree identity, task scope, commit checks, the shape of a passing verdict and [the words that settle each criterion](decisions/hands-off/verdict-quotes-each-criterion.md). They cannot tell whether a fresh verifier produced it, so its independence rests on the instructions.
 
 ## Implementation boundaries
 

@@ -55,7 +55,7 @@ node "<skill-dir>/assets/job.mjs" <action> <job> [argument]
 ```
 
 - **`request`.** The user's words verbatim, leaving out only secrets.
-- **`spec`.** One observable criterion per line, including behaviour to preserve. No headings.
+- **`spec`.** One observable criterion per line, including behaviour to preserve. No headings. The verifier has to quote the words of the user or of a committed file that settle each line.
 - **`decisions`.** Every consequential choice already settled. The `source` is `user`, with their words as the answer, or a committed project file, with its exact words in `quote`. If no words settle it, ask.
 - **`tasks`.** One for a small change. `files` are relative to the worktree root and `after` lists prerequisites.
 
@@ -92,7 +92,7 @@ node "<skill-dir>/assets/job.mjs" <action> <job> [argument]
 
 **`verdict <job>`** takes no input. It reads the file written by the verifier, then removes it and the copy. Read the evidence in the returned `review`.
 
-- If the copy changed, it is rejected. Start again with `review`.
+- It rejects a changed copy, or a pass without the words that settle each criterion. Start again with `review`.
 - If independent review is impossible, `verdict <job> coordinator` takes the object of [verifier.md](verifier.md) on stdin with the missing evidence. It only accepts `cannot verify`.
 - Three `cannot verify` on the same candidate block another review until `correct`.
 

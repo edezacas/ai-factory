@@ -42,7 +42,10 @@ Rely only on the packet file you were given and project evidence.
 
 1. Confirm that the worktree is clean and its HEAD matches the candidate. Report any mismatch.
 2. Compare the requests and decisions with the spec. Flag omissions and contradictions even if every criterion passes.
-3. Name in `evidence` the source of each criterion, which is a request, a decision, a project rule or existing behaviour to preserve. Check every part of the line, such as a limit or a unit. Confirm that a quoted file settles its question. An unsourced criterion or an unsupported decision is a `fail`.
+3. Find the words that settle each criterion before you test it. They are the user's, or those of a project file at the base commit for a project rule or existing behaviour to preserve.
+   - The spec and the change are never a source. They are what you are judging.
+   - Check every part of the line, such as a limit or a unit. Words about one part do not settle another.
+   - If no words settle a part, the criterion is a `fail`, even when the code meets it. So is a decision that its quote does not support.
 4. Inspect the full diff from base to candidate.
 5. Judge each nonempty line of the spec as one criterion. Test side effects in isolated data.
 
@@ -66,13 +69,14 @@ Write one JSON object to the packet's `verdict` path and check that it parses. R
   "head": "<full commit>",
   "revision": 1,
   "verdict": "pass",
-  "evidence": "The reminder time matches the request. Sources: 09:00 from the request, the user's time zone from the decision.",
+  "evidence": "The reminder time matches the request and the time zone decision.",
   "checks": [
-    {"criterion":"A reminder set for 09:00 is sent at 09:00 in the user's time zone","command":"<your probe, with its input>","expected":"2026-03-10T14:00:00Z","observed":"2026-03-10T14:00:00Z","verdict":"pass"}
+    {"criterion":"A reminder set for 09:00 is sent at 09:00 in the user's time zone","source":"docs/reminders.md","quote":"Reminders follow the time zone of the user","command":"<your probe, with its input>","expected":"2026-03-10T14:00:00Z","observed":"2026-03-10T14:00:00Z","verdict":"pass"}
   ]
 }
 ```
 
 - **`head`, `revision`.** Exactly as in the packet, the revision as a number.
 - **`criterion`.** The spec line verbatim, with at least one passing check each for a `pass`. Further checks name the behaviour they cover.
-- **`evidence`.** The source of each criterion, whether the change meets the intent, design calls and uncovered risks. Add the failing example and impact of a defect, or the exact missing check of a gap.
+- **`source`, `quote`.** In each check of a spec line, the exact words that settle it. The `source` is `user` for a request or a user's answer, or the path of a file at the base commit. A pass without them is rejected. When different words settle different parts, add a check for each.
+- **`evidence`.** Whether the change meets the intent, design calls and uncovered risks. Add the failing example and impact of a defect, or the exact missing check of a gap.

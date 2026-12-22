@@ -27,7 +27,7 @@ for (const client of ['claude-code', 'codex']) {
     const observed = readFileSync(join(request.path, 'one.txt'), 'utf8');
     const result = resume('verdict', { head: request.head, revision: request.revision,
       verdict: 'pass', evidence: 'The file has the requested name and contents.',
-      checks: [{ criterion: request.spec, command: 'cat one.txt', expected: 'one', observed, verdict: 'pass' }] });
+      checks: [{ criterion: request.spec, source: 'user', quote: request.requests[0], command: 'cat one.txt', expected: 'one', observed, verdict: 'pass' }] });
     assert.equal(result.status, 'verified');
     assert.equal(observed, 'one');
   });

@@ -3,7 +3,7 @@ name: hands-off
 description: Use only when invoked by name to take a coding task through implementation, independent verification and correction. Skip for questions, review alone or work needing routine approval checkpoints.
 metadata:
   author: edezacas
-  version: "0.10.1"
+  version: "0.11.0"
 ---
 
 Own the result from the user's request to a verified local branch, without approval checkpoints.
@@ -83,7 +83,7 @@ Document a durable decision the code cannot explain in the task that applies it,
 2. Launch a fresh subagent with only the absolute paths of [verifier.md](references/verifier.md) and the printed `packet`. Tell it to read both, apply the full review criteria and write its JSON to the packet's `verdict` path. Add no summary, report, opinion or history.
 3. `verdict` reads that file. Never write or edit it yourself. If rejected, repeat from step 1.
 
-- **`fail`.** Reproduce the finding, then `correct` and review again. If the code is right, correct only the spec against the original request.
+- **`fail`.** Reproduce the finding, then `correct` and review again. If the code is right, correct only the spec against the original request. If nobody settled a rule, ask the user and add their answer as a decision.
 - **`cannot verify`.** Obtain the missing check and review again. After three on the same candidate, tell the user exactly what is missing and record their answer with `correct`.
 
 ## 5. Deliver

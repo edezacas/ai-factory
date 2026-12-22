@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { checkedCommit } from './checked.mjs';
 import { gate, quiet } from './gate.mjs';
+import { committed, quotes } from './quotes.mjs';
 import { lock, recover } from './recovery.mjs';
 import { discard, review } from './review.mjs';
 
@@ -110,10 +111,9 @@ function run(repo, dir) {
       const { question, answer, source, quote } = known(decision, 'question', 'answer', 'source', 'quote');
       requireThat([question, answer, source].every(text), 'A decision needs a question, an answer and its source');
       if (source === 'user') return { question, answer, source };
-      const file = spawnSync('git', ['show', 'HEAD:' + source], { cwd: job.path, encoding: 'utf8' });
-      requireThat(file.status === 0, 'The source of a decision is user or a committed project file: ' + source);
-      const flat = s => s.replace(/\s+/g, ' ').trim();
-      requireThat(text(quote) && flat(file.stdout).includes(flat(quote)),
+      const file = committed(job.path, 'HEAD', source);
+      requireThat(file !== null, 'The source of a decision is user or a committed project file: ' + source);
+      requireThat(quotes(file, quote),
         `${source} does not contain the quote for "${question}". Copy its exact words, or ask the user if it does not settle this`);
       return { question, answer, source, quote };
     });

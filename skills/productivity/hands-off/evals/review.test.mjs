@@ -23,14 +23,14 @@ function candidate(t, initialSpec = spec, value = 'one\n') {
 
 function pass({ head, revision, path }) {
   const bytes = readFileSync(join(path, 'one.txt'));
-  const check = (criterion, expected, observed) => ({
-    criterion, command: 'readFileSync("one.txt")', expected, observed,
+  const check = (criterion, quote, expected, observed) => ({
+    criterion, source: 'user', quote, command: 'readFileSync("one.txt")', expected, observed,
     verdict: expected === observed ? 'pass' : 'fail',
   });
   return { head, revision, verdict: 'pass', evidence: 'The spec includes both the text and the line ending.',
     checks: [
-      check(content, 'one', bytes.toString().trim()),
-      check(newline, '10', String(bytes.at(-1))),
+      check(content, 'Write one', 'one', bytes.toString().trim()),
+      check(newline, 'followed by a\n newline', '10', String(bytes.at(-1))),
     ] };
 }
 
@@ -162,8 +162,8 @@ function ignoring(t, gate) {
   git(original, 'commit', '-qm', 'ignore');
   return { root, run, job: run('start') };
 }
-const verdict = ({ head, revision }, criterion) => ({ head, revision, verdict: 'pass', evidence: 'Observed in the copy.',
-  checks: [{ criterion, command: 'cat one.txt', expected: 'one', observed: 'one', verdict: 'pass' }] });
+const verdict = ({ head, revision, requests }, criterion) => ({ head, revision, verdict: 'pass', evidence: 'Observed in the copy.',
+  checks: [{ criterion, source: 'user', quote: requests[0], command: 'cat one.txt', expected: 'one', observed: 'one', verdict: 'pass' }] });
 
 test('a file missing from the commit fails the review although the job worktree has it', t => {
   const { run, job } = ignoring(t, 'test ! -f one.txt || test -f price.local');
@@ -301,12 +301,43 @@ test('the verifier receives every request and decision with its source', t => {
   assert.deepEqual(second.decisions, [rule, early, { task: 'one', question: 'Uppercase?', answer: 'no', source: 'user' }, use]);
 });
 
+test('a pass quotes the words that settle each criterion, from the user or the base commit', t => {
+  const { run, root, original } = fixture(t);
+  write(original, 'RULES.md', 'Files end in\na newline.');
+  git(original, 'add', '.');
+  git(original, 'commit', '-qm', 'rules');
+  const { path } = run('start');
+  run('baseline');
+  run('plan', { request, spec: [content, newline].join('\n'), tasks: [{ ...task('one'), files: ['one.txt', 'NEW.md'] }],
+    decisions: [{ question: 'Which file?', answer: 'The rules say so', source: 'RULES.md', quote: 'Files end in' }] });
+  run('hold one', { question: 'Which case?' });
+  run('answer one', { answer: 'Lower case, please.', brief: 'Add one' });
+  run('dispatch');
+  write(path, 'one.txt', 'one\n');
+  write(path, 'NEW.md', 'Files contain one.');
+  run('close one');
+  const result = pass(run('review'));
+  const [first, second] = result.checks;
+  const cite = (source, quote) => ({ ...result, checks: [first, { ...second, source, quote }] });
+  for (const [source, quote] of [
+    [undefined, undefined], ['user', undefined], ['user', ' '], ['spec', newline],
+    ['user', newline], ['user', 'The rules say so'], ['user', 'Which case?'],
+    ['RULES.md', 'Files contain one'], ['NEW.md', 'Files contain one.'], ['missing.md', 'Files'],
+  ]) run('verdict', cite(source, quote), /no words.*one\.txt ends in a newline/i);
+  assert.equal(run('status').status, 'reviewing');
+  run('verdict', { ...result, checks: [first, second, { ...second, quote: 'in upper case' }] }, /no words/i);
+  assert.equal(run('status').remaining, 3);
+  assert.equal(run('verdict', { ...result, checks: [first, { ...second, source: 'RULES.md', quote: 'end in a newline' },
+    { ...second, quote: 'Lower case' }] }).status, 'verified');
+});
+
 test('a pass needs every criterion covered and accepts extra passing checks', t => {
   const { run } = candidate(t);
   const packet = run('review');
   const result = pass(packet);
   const [first, second] = result.checks;
-  const extra = { ...first, criterion: 'The user file is unchanged' };
+  const { source, quote, ...probe } = first;
+  const extra = { ...probe, criterion: 'The user file is unchanged' };
   run('verdict', { ...result, checks: [first, extra] }, /newline/);
   run('verdict', { ...result, checks: [first, first] }, /newline/);
   run('verdict', { ...result, checks: [...result.checks, { ...extra, verdict: 'fail' }] }, /evidence/i);

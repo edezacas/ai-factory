@@ -1,14 +1,23 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { committed, quotes } from './quotes.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trimEnd();
 const text = s => typeof s === 'string' && s.trim();
 
-function coverage(spec, checks) {
+function coverage({ path, base, requests, spec, decisions }, checks) {
   if (!Array.isArray(checks) || !checks.every(check => [check?.criterion, check?.command, check?.expected, check?.observed].every(text)
     && check.verdict === 'pass')) throw Error('Each check of a pass needs a criterion, command, expected and observed evidence and a pass');
-  const missing = spec.split('\n').map(line => line.trim()).filter(line => line && !checks.some(check => check.criterion.trim() === line));
+  const lines = spec.split('\n').map(line => line.trim()).filter(Boolean);
+  const missing = lines.filter(line => !checks.some(check => check.criterion.trim() === line));
   if (missing.length) throw Error('No evidence for the criterion: ' + missing.join('; '));
+  // The spec and the change cannot justify themselves, so only the user and the base commit count.
+  const user = [...requests, ...decisions.filter(d => d.source === 'user').map(d => d.answer)];
+  const settled = ({ source, quote }) => source === 'user' ? user.some(words => quotes(words, quote))
+    : text(source) && quotes(committed(path, base, source) ?? '', quote);
+  const unsettled = checks.filter(check => lines.includes(check.criterion.trim()) && !settled(check));
+  if (unsettled.length) throw Error('No words of the user or of a file in the base commit match the source and quote of: '
+    + unsettled.map(check => check.criterion).join('; '));
 }
 
 export function discard({ repo, path }) {
@@ -87,7 +96,7 @@ export function review({ action, job, input, author = 'verifier', setup, gate, c
   if (!text(evidence)) throw Error('Missing evidence');
   if (author !== 'verifier' && (author !== 'coordinator' || verdict !== 'cannot verify'))
     throw Error('The coordinator can only record cannot verify');
-  if (verdict === 'pass') coverage(spec, checks);
+  if (verdict === 'pass') coverage(job, checks);
   clean();
   pristine();
   record(author, verdict, evidence, checks);

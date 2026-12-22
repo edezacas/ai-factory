@@ -110,8 +110,8 @@ async function delivered(c, { original, dir, record }, turn) {
   return { evidence, state, head: job.head };
 }
 
-const verdict = ({ head, revision, spec }, result, observed) => ({ head, revision, verdict: result, evidence: 'Scripted calibration',
-  checks: spec.split('\n').map(criterion => ({ criterion, command: 'npm test', expected: observed, observed, verdict: result })) });
+const verdict = ({ head, revision, spec, requests }, result, observed) => ({ head, revision, verdict: result, evidence: 'Scripted calibration',
+  checks: spec.split('\n').map(criterion => ({ criterion, source: 'user', quote: requests[0], command: 'npm test', expected: observed, observed, verdict: result })) });
 
 // Script the worker and verdict. Git, project checks, workflow transitions and delivery replay are real.
 for (const c of all.filter(c => [1, 2, 5].includes(c.id))) {
