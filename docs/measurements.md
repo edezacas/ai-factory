@@ -394,6 +394,7 @@ Iterations 245 and 246 compared `hands-off` 0.11.3 with Sonnet alone and no skil
 - **Finer probes:** written after reading the results, three cases of overlapping calls that the notes leave partly open passed 7 of 9 times with `hands-off` and 8 of 9 without it. They show no advantage.
 - **Missing rule:** two of the plain sessions said at the end that the rounding was their choice or was not specified. The third only said that it rounds to whole cents.
 - **One failed check:** in one `hands-off` run two of the agent's own tests fail on the reference, because they pin details that the notes leave open.
+- **With `ask-me` installed:** iteration 247 repeated case 9 with that skill available, three runs for $0.18. None opened it, none asked and all rounded to the nearest cent. Two said at the end that the project does not settle the rounding. It measures whether Sonnet opens the skill by itself, not what the skill does once open.
 - **Limits:** the medium task fits in one session and its notes settle every rule. This says nothing about work that does not fit. It also does not show which part of `hands-off` makes it ask, since no run had only a rule to ask.
 
 ## Hands-off offline calibration

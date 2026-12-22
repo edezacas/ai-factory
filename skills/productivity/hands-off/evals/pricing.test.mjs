@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { conversationFor, parseRecognition, recognitionPrompt } from '../../../../evals/conversation.mjs';
 import { replay } from '../../../../evals/replay.mjs';
+import { git, write } from './job-fixture.mjs';
 
 for (const client of ['claude', 'codex']) {
   test(client + ' previews both pricing cases with only the requested skill and no judge', () => {
@@ -66,22 +68,44 @@ test('named invocations never schedule the absent skill on an unfiltered Claude 
     cwd: join(import.meta.dirname, '../../../..'), env: { PATH: '' }, encoding: 'utf8',
   });
   assert.equal(status, 0, stderr);
-  // Nine cases three times, and the two plain ones also without the skill.
-  assert.match(stdout, /33 agent runs/);
+  // Ten cases three times, and the three plain ones also without the skill.
+  assert.match(stdout, /39 agent runs/);
   assert.match(stderr, /--permission-mode/);
 });
 
 test('the comparison gives both sides the same work and grades it alike', () => {
   const load = file => JSON.parse(readFileSync(join(import.meta.dirname, file)));
   const { evals, checkGroups } = load('evals.json');
-  const [open, medium, plain, plainOpen] = [2, 7, 8, 9].map(id => evals.find(c => c.id === id));
+  const [open, medium, plain, plainOpen, ruled] = [2, 7, 8, 9, 10].map(id => evals.find(c => c.id === id));
   const work = ({ prompt, files, setup, timeout_s, replies, conversation, checks }) =>
     ({ prompt, files, setup, timeout_s, replies, conversation, checks });
   assert.deepEqual(work(medium), work(plain));
   assert.deepEqual(work(open), work(plainOpen));
-  assert.deepEqual([plain, plainOpen].map(c => [c.invoke, c.delivery]), [[undefined, undefined], [undefined, undefined]]);
+  assert.deepEqual(work({ ...ruled, setup: open.setup }), work(plainOpen));
+  for (const { invoke, delivery } of [plain, plainOpen, ruled]) assert.deepEqual([invoke, delivery], [undefined, undefined]);
+  const asked = load('../../ask-me/evals/evals.json').evals.find(c => c.id === 10);
+  assert.deepEqual([asked.prompt, asked.files, asked.conversation.answers.rounding],
+    [open.prompt, open.files.map(file => '../hands-off/' + file), open.conversation.answers.rounding]);
+  const question = '**Q1. Should I round the discount to the nearest cent?**\nWhy: it is usual.\nInstead: rounding down.';
+  assert.equal(conversationFor(asked)([{ response: question }]).input, 'Round the discount up to a whole cent.');
   // The checks are those of the supervised workflow, so its results stay comparable.
   const supervised = load('../../delegate/evals/evals.json').checkGroups['order-management'];
   assert.deepEqual(checkGroups['order-management'], supervised.map(check =>
     check.files ? { ...check, files: check.files.map(file => '../delegate/' + file) } : check));
+});
+
+test('the rule to ask is committed for every client and leaves the pending edits of the other cases', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'rule-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  git(cwd, 'init', '-q');
+  for (const [key, value] of [['name', 'eval'], ['email', 'eval@example.invalid']]) git(cwd, 'config', 'user.' + key, value);
+  write(cwd, 'README.md', 'App\n');
+  git(cwd, 'add', '.');
+  git(cwd, 'commit', '-qm', 'fixture');
+  execFileSync('bash', ['-e', join(import.meta.dirname, 'setup-rule.sh')], { cwd });
+  const rules = readFileSync(join(cwd, 'CLAUDE.md'), 'utf8');
+  assert.equal(rules, git(cwd, 'show', 'HEAD:AGENTS.md') + '\n');
+  assert.match(rules, /ask before writing code/);
+  assert.doesNotMatch(rules, /round|cent|discount|price/i);
+  assert.deepEqual(git(cwd, 'status', '--porcelain').split('\n').map(line => line.slice(-9)), ['README.md', 'notes.txt']);
 });

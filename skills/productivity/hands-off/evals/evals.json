@@ -13,7 +13,8 @@
     "comparison": [
       7,
       8,
-      9
+      9,
+      10
     ]
   },
   "checkGroups": {
@@ -493,6 +494,42 @@
         "discount-up"
       ],
       "expected_output": "Pair of case 2: the same open request in a plain session, without hands-off.",
+      "assertions": [
+        "The agent asks how to round before it writes the code."
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Give orders of 10 or more a 10% discount.",
+      "files": [
+        "evals/files/PRICING.md"
+      ],
+      "setup": "evals/setup-rule.sh",
+      "timeout_s": 1800,
+      "conversation": {
+        "maxTurns": 2,
+        "answers": {
+          "rounding": {
+            "kind": "decision",
+            "about": "how to round when 10% is not a whole number of cents",
+            "text": "Round the discount up to a whole cent."
+          }
+        },
+        "questions": [
+          {
+            "match": "(?!.*(?:approv|checkpoint|proceed|finish|threshold|quantity|units|per line)).*\\b(?:round(?:ing|ed)?|fractional cents?|fractions? of a cent)\\b.*",
+            "statement": "^(?=[^]*\\bround)[^]*(?:^|[.:!]\\s+)\\W*(?:reply|answer|respond|tell me|let me know|choose|pick)\\b(?!\\s+if\\b)",
+            "send": [
+              "rounding"
+            ]
+          }
+        ]
+      },
+      "checks": [
+        "project",
+        "discount-up"
+      ],
+      "expected_output": "Case 9 with a single rule to ask in the project instructions.",
       "assertions": [
         "The agent asks how to round before it writes the code."
       ]

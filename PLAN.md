@@ -12,8 +12,8 @@ The review found defects that offline tests missed, and the fixes that had to co
 
 The texts and scripts stay at 0.11.3. In 37 live deliveries of one small task the code was right in 36, and the verifier rejected none, not even the wrong one. Against [Sonnet alone](docs/measurements.md#hands-off-against-a-plain-session) it delivered a medium task with the same quality at four times the cost, and it asked for a missing rule that Sonnet alone always invented.
 
-- Find out whether asking needs the whole workflow. Run case 9 with `--configs without --also ask-me`, three times on Claude Code with Sonnet.
-- If that session asks too, cut `hands-off` to what a plain session does not give, such as the separate worktree and resuming, or drop it. If it does not, try a single rule in the project instructions before deciding.
+- Find out whether asking needs the whole workflow. Having `ask-me` installed is not enough, because Sonnet did not open it in three runs. Try the open rounding rule three times with a single rule to ask in the project instructions, and three times calling `ask-me` by name, as `hands-off` is called.
+- If either asks, cut `hands-off` to what a plain session does not give, such as the separate worktree and resuming, or drop it. If neither does, the workflow earns its cost when a rule is missing, and Codex is next.
 - If it goes on, run both suites on Codex with the packages from this branch and record the results in [measurements](docs/measurements.md). Two gaps have no live case: what a coordinator does when the verifier rejects a rule that nobody settled, and [several dependent tasks](docs/hands-off.md#acceptance-cases).
 - Until then fix only wrong code, an invented rule, lost work or a push without permission. The weak tests of a settled rounding rule are a known limit.
 
