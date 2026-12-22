@@ -7,25 +7,24 @@ import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fixture, git, plan, task, write } from './job-fixture.mjs';
 
-async function interruptIntegration(t) {
+async function interruptClose(t) {
   const { root, original, run } = fixture(t);
   const job = run('start');
   run('baseline');
   run('plan', plan(task('one'), task('two')));
-  const [worker] = run('dispatch').tasks;
-  write(worker.path, 'one.txt', 'one');
-  run('close one');
+  run('dispatch');
+  write(job.path, 'one.txt', 'one');
 
   // Stop after Git advances the ref but before the coordinator refreshes the index.
   git(original, 'config', 'core.hooksPath', root);
   writeFileSync(join(root, 'post-commit'), '#!/bin/sh\ntouch ../advanced\nexec sleep 20\n', { mode: 0o755 });
   const cli = join(import.meta.dirname, '../../../../packages/codex/skills/hands-off/assets/job.mjs');
-  const child = spawn(process.execPath, [cli, 'integrate', 'shop', 'one'], { cwd: original, detached: true });
+  const child = spawn(process.execPath, [cli, 'close', 'shop', 'one'], { cwd: original, detached: true });
   const exited = once(child, 'exit');
   try {
     const start = Date.now();
     while (!existsSync(join(root, 'advanced'))) {
-      assert.ok(child.exitCode === null && Date.now() - start < 10000, 'integration did not reach post-commit');
+      assert.ok(child.exitCode === null && Date.now() - start < 10000, 'close did not reach post-commit');
       await wait(20);
     }
     run('status', undefined, /lock|busy/i);
@@ -38,8 +37,8 @@ async function interruptIntegration(t) {
   return { run, job, head };
 }
 
-test('restart records interrupted integration exactly once without charging a retry', async t => {
-  const { run, job, head } = await interruptIntegration(t);
+test('restart records an interrupted close exactly once without charging a retry', async t => {
+  const { run, job, head } = await interruptClose(t);
   const recovered = run('status');
   assert.equal(recovered.head, head);
   assert.equal(recovered.tasks[0].integrated, head);
@@ -48,9 +47,17 @@ test('restart records interrupted integration exactly once without charging a re
   assert.deepEqual(run('status'), recovered);
 });
 
+test('the next task can start directly after an interrupted close', async t => {
+  const { run, head } = await interruptClose(t);
+  const { tasks: [one, two] } = run('dispatch');
+  assert.equal(one.integrated, head);
+  assert.equal(two.state, 'running');
+  assert.equal(two.base, head);
+});
+
 for (const staged of [false, true]) {
   test('restart preserves the index after unexpected ' + (staged ? 'staged' : 'working') + ' edits', async t => {
-    const { run, job, head } = await interruptIntegration(t);
+    const { run, job, head } = await interruptClose(t);
     if (staged) {
       write(job.path, 'user', 'staged');
       git(job.path, 'add', 'user');

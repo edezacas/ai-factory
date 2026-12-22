@@ -122,7 +122,7 @@ echo local > input.txt
 
 test('hidden checks fail on a broken delivery even when the starting checkout passes', t => {
   const { cwd, dir, read, checks } = deliver(t, `${jobCommit}
-git worktree add -qb hands-off-task/discount/tax ../task
+git worktree add -qb discount-draft ../draft
 echo changed > node_modules/input
 mkdir "$job/node_modules"
 echo changed > "$job/node_modules/input"

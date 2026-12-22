@@ -31,25 +31,24 @@ export function lock(dir) {
   return () => rmdirSync(join(target, pid));
 }
 
-export function recover(task, intent) {
-  const git = (...args) => execFileSync('git', args, { cwd: task.path, encoding: 'utf8' }).trimEnd();
-  if (task.state !== 'running' || !existsSync(intent)) throw Error('Unexpected task HEAD');
+export function recover(job, intent) {
+  const git = (...args) => execFileSync('git', args, { cwd: job.path, encoding: 'utf8' }).trimEnd();
+  if (!existsSync(intent)) throw Error('Unexpected job HEAD');
   const { base, tree, index, branch } = JSON.parse(readFileSync(intent, 'utf8'));
   const current = git('rev-parse', 'HEAD');
-  if (task.base !== base || task.branch !== branch || git('show', '-s', '--format=%P %T', current) !== base + ' ' + tree)
-    throw Error('Unexpected task HEAD');
+  if (job.head !== base || job.branch !== branch || git('show', '-s', '--format=%P %T', current) !== base + ' ' + tree)
+    throw Error('Unexpected job HEAD');
 
   // A crash after commit may have left the real index at its pre-commit tree.
   const actual = git('write-tree');
   if (actual !== tree) {
-    if (actual !== index) throw Error('Reconcile unexpected index changes in ' + task.path);
+    if (actual !== index) throw Error('Reconcile unexpected index changes in ' + job.path);
     withIndex(dirname(intent), env => {
-      const options = { cwd: task.path, env };
+      const options = { cwd: job.path, env };
       execFileSync('git', ['read-tree', current], options);
       if (execFileSync('git', ['status', '--porcelain', '-uall'], options).length)
-        throw Error('Reconcile unexpected working files in ' + task.path);
+        throw Error('Reconcile unexpected working files in ' + job.path);
     });
     git('read-tree', '-i', '-m', base, current);
   }
-  return current;
 }

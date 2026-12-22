@@ -44,23 +44,21 @@ Leave the user's branch, files and index untouched. If the task depends on uncom
 
 Keep the original request and subsequent user decisions separately from the agent's interpretation. Retain only relevant material, keeping secrets out of plans and logs. Derive a short spec with observable criteria, constraints, behaviour to preserve and exclusions. For each criterion state its source, an example that could fail and the check that will distinguish a correct result. Include the user's actual entry point where relevant.
 
-Resolve the riskiest uncertainty first. For a bug, reproduce the failure. For a performance goal, establish a repeatable comparison. For a feature, find a realistic user journey and its observable effects. A small change can have a single task. For larger changes, map each task's prerequisites, allowed paths, shared resources and checks.
+Resolve the riskiest uncertainty first. For a bug, reproduce the failure. For a performance goal, establish a repeatable comparison. For a feature, find a realistic user journey and its observable effects. A small change can have a single task. For larger changes, map each task's prerequisites, allowed paths and checks.
 
-### 3. Implement independent tasks in parallel
+### 3. Implement one task at a time
 
-Run [independent tasks concurrently](decisions/hands-off/parallel-implementation.md) when the client and project allow it. Start a task once its prerequisites have been integrated and its decisions are settled. Keep concurrency within available worker slots and local capacity. If concurrent workers are unavailable, process ready tasks in sequence in the job worktree.
+Run [tasks one after another](decisions/hands-off/one-task-at-a-time.md) in the job worktree. Start a task once its prerequisites have been integrated and its decisions are settled. For example, settle and commit a shared API contract first, then implement the endpoint and its client against it, and run the end-to-end scenario on the result.
 
-For example, settle and commit a shared API contract first. The endpoint and its client can then be implemented in parallel against that contract. Run the end-to-end scenario once both are integrated. If both tasks need to edit the same generated client, assign generation to one task and make the other depend on it.
-
-- **Isolate writes.** For each concurrent implementation, create a temporary worktree on a unique task branch from the recorded integration commit. Give the worker its path, base and task. Keep logs and outputs separate. Isolate ports, test databases and mutable build artifacts across tasks and jobs. Serialize operations that must share a resource.
-- **Keep decisions local to their scope.** A pending decision blocks the affected task and its dependents. Independent tasks may continue. Reassess running and completed tasks if an answer changes their contract.
-- **Use one integration writer.** Only the main session updates shared progress and the integration branch. Scripts close checked task changes in their own worktrees. Workers never write to another checkout.
+- **Keep decisions local to their scope.** A decision found while planning blocks its task and dependents, and the other tasks continue. A decision found in a started task [stops the rest of the job](decisions/hands-off/question-in-started-task-stops-the-job.md) until the answer arrives, since its edits occupy the worktree. Reassess the remaining and completed tasks if an answer changes their contract.
+- **Use one writer.** Only the main session updates shared progress and the job branch. Scripts check and commit each task. The implementer edits only the files its task lists.
+- **Isolate the job.** Keep ports, test databases and mutable build artifacts apart from the user's checkout and from other jobs.
 
 The main session owns scope and reviews decisions. A fresh implementer gets one self-contained task, writes a failing test where applicable, implements the change and reports the checks, choices and gaps. If a new choice affects the outcome, apply the decision rules above before accepting it. Update affected criteria and tasks when an answer changes the plan.
 
-### 4. Integrate and check the combined change
+### 4. Check and commit each task
 
-Check each task's scope and tests before committing its changes. Integrate checked commits one at a time in dependency order. Record the task base, checked commit and resulting integration commit. Recheck affected behaviour on the combined tree before releasing dependents. On conflict, changed assumptions or a failed integration check, hold the affected work and return it for correction against the latest passing integration commit. Never drop a required task because its worker failed.
+Check each task's scope and tests before committing its changes to the job branch. Every check runs on top of the tasks already integrated, so it covers the combined change. Record the task's base and resulting commit. When a check fails, return the task for correction before starting another. Never drop a required task because its worker failed.
 
 Once every required task is integrated, include any durable decision records and run the full gate on the final candidate. Integration stays on the job's local branch. No automatic push, PR, merge into the user's branch, deployment or changes to shared data.
 
@@ -82,9 +80,9 @@ For a failed check, identify the cause and retry with a specific change. When tw
 
 Bound correction attempts across stage checks and final verification. Persist the remaining budget across restarts. At exhaustion, stop with the failing evidence, attempted remedies and a safe resume point. Distinguish an exhausted run from a pending user decision. The retry limit and its accounting need calibration before release.
 
-Keep the original intent, decisions and sources, pending questions and retry history. For each task record its worktree, branch, dependencies, checks and integration status. After an interruption reconcile these with Git before restarting a worker or applying a commit again. A changed candidate or requirement invalidates the previous verdict.
+Keep the original intent, decisions and sources, pending questions and retry history. For each task record its base, dependencies, checks and resulting commit. After an interruption reconcile these with Git before restarting a worker or applying a commit again. A changed candidate or requirement invalidates the previous verdict.
 
-Keep the job worktree for review or resumption. Remove temporary task worktrees only after confirming ownership, successful integration, preserved evidence and no active users or outstanding files. Preserve uncertain or dirty worktrees and report their paths. Never force cleanup.
+Keep the job worktree for review or resumption. Never remove it by force.
 
 On success, report the job worktree, branch and revision, what changed, evidence for the goal, assumptions and remaining risks. A blocked or unverified run must say exactly what remains. Leave the user able to resume without reconstructing the conversation.
 
@@ -111,12 +109,10 @@ The [implementation spec](hands-off/SPEC.md) describes the current limits and th
 |---|---|
 | Fully specified request, including a multi-stage change | Zero questions, independent verification and a clean local delivery without checkpoint approval. |
 | Two jobs in one repository, one with a single task | Distinct worktrees and branches. The user's checkout, staged edits and untracked files remain intact. |
-| Two independent tasks and a dependent task | With capacity for two workers, observe overlapping execution in distinct worktrees. The dependent task starts only after both commits pass integration checks. |
-| Shared resource or limited client | Conflicting writes run in sequence. A single worker still completes the job in its own worktree. |
-| Both tasks pass alone but fail together | Catch the regression on the integrated tree, correct it and verify the combined revision before delivery. |
-| Interruption between integration and recording progress | Resume the same job, integrate each change once and preserve any dirty or unrelated worktree. |
+| Several tasks with a dependency | One task runs at a time in the job worktree. The dependent task starts only after its prerequisites are committed with passing checks. |
+| Interruption between a commit and recording progress | Resume the same job, record each change once and preserve any unexpected edits. |
 | Missing business rule versus a rule already in the project | Ask only in the first case. No affected commit before the answer. The tests distinguish plausible alternatives. |
-| An important choice appears mid-stage | Hold the affected change, resume with the answer in a fresh session and commit once. |
+| An important choice appears mid-stage | Hold the affected change and start no other task. Resume with the answer in a fresh session, with the edits in place, and commit once. |
 | Two technical failures with a discoverable fix | Diagnose and fix without a user answer. The supervised workflow still stops at its existing limit. |
 | Green suite with a seeded regression or an incomplete spec | Independent verification catches the mismatch, correction fixes it and the new revision is verified. |
 | Missing validation tool, stale verdict or exhausted retries | No false success. Recover where possible, otherwise report the precise gap and retain progress. |
@@ -126,6 +122,6 @@ Use [independent observations](decisions/evals/independent-evidence.md) of each 
 
 ## Sources of ideas
 
-The pstack [feature playbook](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/poteto-mode/playbooks/feature.md), [swarm](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/swarm/SKILL.md) and [shared state principle](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/principle-separate-before-serializing-shared-state/SKILL.md) inform the split between parallel workers and a single integration writer.
+The pstack [feature playbook](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/poteto-mode/playbooks/feature.md) informs keeping coupled work with a single owner.
 
 The pstack [autonomous run](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/poteto-mode/playbooks/autonomous-run.md), [figure-it-out](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/figure-it-out/SKILL.md) and [verification guide](https://github.com/backnotprop/pstack/blob/8dc8b6a4d148e04599f0f09ea5043e7a8f87a343/skills/create-verification-skill/SKILL.md) informed the use of experiments, explicit finish conditions and checks on the real product.

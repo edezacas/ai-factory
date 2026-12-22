@@ -21,7 +21,7 @@ for (const client of ['claude-code', 'codex']) {
     const brief = readFileSync(worker.file, 'utf8');
     assert.match(brief, /Write one to one.txt/);
     assert.ok(brief.includes(job.path));
-    write(worker.path, 'one.txt', 'one');
+    write(job.path, 'one.txt', 'one');
     resume('close one');
     const request = resume('review');
     const observed = readFileSync(join(request.path, 'one.txt'), 'utf8');

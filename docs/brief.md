@@ -15,7 +15,7 @@ What is being built. Each decision and its reason is a record in `docs/decisions
 
 - **Hands-on (phase 1)** is for a limited AI quota. The developer works with the agent in one session and there is no orchestrator. The agent discovers each skill by its description: `ask-me` when something is undecided, `code-design` and `tdd` when writing code, and `write-why` when the work is finished and verified, while the agent that did it still has the context.
 - **Orchestrated (phase 2)** is an ordered way to do any task with agents, large or small, for a quota that can pay for it. The developer invokes `delegate` by name. The session plans, delegates each stage to a subagent, reviews and stops at checkpoints, and the phase 1 skills work inside the subagents.
-- **[Hands-off](hands-off.md) (experimental)** takes a prompt through investigation, implementation and verification. The developer sets the goal and makes the important decisions. Each job runs in its own Git worktree. The agent can implement independent tasks in parallel and verifies the combined result.
+- **[Hands-off](hands-off.md) (experimental)** takes a prompt through investigation, implementation and verification. The developer sets the goal and makes the important decisions. Each job runs in its own Git worktree. The agent implements one task at a time and has the result verified independently.
 
 ## Phases and stop criteria
 

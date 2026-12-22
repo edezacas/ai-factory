@@ -14,18 +14,17 @@ const requireThat = (ok, message) => { if (!ok) throw Error(message); };
 const slug = s => typeof s === 'string' && /^[a-z0-9][a-z0-9-]{0,62}$/.test(s);
 const text = s => typeof s === 'string' && s.trim();
 const cleanTree = cwd => requireThat(!git(cwd, 'status', '--porcelain'), 'Reconcile uncommitted changes in ' + cwd);
-const conflict = (a, b) => a.files.some(p => b.files.includes(p)) || a.resources.some(r => b.resources.includes(r));
 
 function tasks(list, prior = []) {
   requireThat(Array.isArray(list) && list.length, 'Expected tasks');
   const ids = new Set(prior.map(t => t.id));
-  const result = list.map(({ id, files, brief, after = [], resources = [] }) => {
+  const result = list.map(({ id, files, brief, after = [] }) => {
     requireThat(slug(id) && !ids.has(id) && text(brief), 'Invalid or duplicate task');
     ids.add(id);
     requireThat(Array.isArray(files) && files.length && files.every(p => text(p) && !/[`\r\n]/.test(p)
       && !p.split('/').some(s => !s || ['.', '..', '.git'].includes(s))), 'Invalid file list');
-    requireThat([after, resources].every(a => Array.isArray(a) && a.every(text)), 'Invalid dependencies or resources');
-    return { id, files, brief, after, resources, state: 'pending' };
+    requireThat(Array.isArray(after) && after.every(text), 'Invalid dependencies');
+    return { id, files, brief, after, state: 'pending' };
   });
   const ready = new Set(prior.map(t => t.id));
   while (ready.size < ids.size) {
@@ -41,9 +40,10 @@ async function run(repo, dir) {
   const harness = join(dir, 'harness.json');
   let job;
   function save() {
-    for (const task of job.tasks.filter(t => t.state === 'running')) {
+    const task = job.tasks.find(t => t.state === 'running');
+    if (task) {
       task.file = join(dir, task.id + '.task.md');
-      const body = ['# ' + task.id, 'Working directory: ' + task.path, 'Base: ' + task.base,
+      const body = ['# ' + task.id, 'Working directory: ' + job.path, 'Base: ' + task.base,
         task.brief, '## Files\n' + task.files.map(p => '- `' + p + '`').join('\n')].join('\n\n') + '\n';
       if (!existsSync(task.file) || readFileSync(task.file, 'utf8') !== body)
         writeFileSync(task.file, body, { mode: 0o600 });
@@ -51,13 +51,14 @@ async function run(repo, dir) {
     writeFileSync(file + '.tmp', JSON.stringify(job, null, 2) + '\n', { mode: 0o600 });
     renameSync(file + '.tmp', file);
   }
-  function identity({ path, branch }) {
+  function identity() {
+    const { path, branch } = job;
     requireThat(realpathSync(path) === path && common(path) === repo && git(path, 'rev-parse', '--show-toplevel') === path
       && git(path, 'branch', '--show-current') === branch, 'Worktree identity or branch changed at ' + path);
   }
   function clean() {
-    identity(job);
-    requireThat(head(job.path) === job.head, 'Integration HEAD changed');
+    identity();
+    requireThat(head(job.path) === job.head, 'Job HEAD changed');
     cleanTree(job.path);
   }
   const asset = name => join(import.meta.dirname, name + '.mjs');
@@ -84,43 +85,25 @@ async function run(repo, dir) {
 
   job = read(file);
   requireThat(job.version === 1 && job.id === id && job.repo === repo, 'Unknown job identity or version');
-  identity(job);
-  function finish(task, sha) {
-    if (task.path === job.path) {
-      job.head = task.integrated = sha;
-      task.state = 'integrated';
-    } else {
-      task.checked = sha;
-      task.state = 'checked';
-    }
+  identity();
+  function finish(task) {
+    cleanTree(job.path);
+    job.head = task.integrated = head(job.path);
+    task.state = 'integrated';
     save();
   }
+  // A started task keeps the job worktree until it is integrated, even while held.
+  const started = () => job.tasks.find(t => t.base && t.state !== 'integrated');
   // Git can advance before the coordinator writes progress. A matching parent and
   // tree identify the checked snapshot even if the previous session disappeared.
-  for (const task of job.tasks) {
-    if (!task.path || task.state === 'integrated') continue;
-    identity(task);
-    const current = head(task.path);
-    if (current === (task.state === 'checked' ? task.checked : task.base)) continue;
-    const recovered = recover(task, join(dir, task.id + '.intent'));
-    cleanTree(task.path);
-    finish(task, recovered);
+  if (head(job.path) !== job.head) {
+    const task = started();
+    requireThat(task?.state === 'running', 'Unexpected job HEAD');
+    recover(job, join(dir, task.id + '.intent'));
+    finish(task);
   }
-  requireThat(head(job.path) === job.head, 'Unexpected integration HEAD');
   if (job.status === 'verified') clean();
   if (action === 'status') return job;
-  if (action === 'cleanup') {
-    for (const task of job.tasks) {
-      const source = task.source;
-      if (!source || task.state !== 'integrated' || source.removed) continue;
-      identity(source);
-      if (head(source.path) !== task.checked || git(source.path, 'status', '--porcelain', '--ignored')) continue;
-      git(job.path, 'worktree', 'remove', source.path);
-      source.removed = true;
-      save();
-    }
-    return job;
-  }
   requireThat(job.status !== 'exhausted', 'Correction budget exhausted');
   if (action === 'baseline') {
     requireThat(!job.tasks.length, 'Baseline already established');
@@ -151,41 +134,17 @@ async function run(repo, dir) {
     requireThat(job.status === 'active', 'No active plan');
     const task = job.tasks.find(t => t.id === arg);
     if (action === 'dispatch') {
-      const owner = job.tasks.find(t => t.path === job.path && t.state !== 'integrated');
-      if (!owner) clean();
-      job.limit = arg === 'serial' ? 1 : 2;
-      const ready = job.tasks.filter(t => t.state === 'pending' && t.after.every(dep =>
+      const active = started();
+      requireThat(!active, `Finish task ${active?.id} first, it is ${active?.state}`);
+      clean();
+      const next = job.tasks.find(t => t.state === 'pending' && t.after.every(dep =>
         job.tasks.some(d => d.id === dep && d.state === 'integrated')));
-      const running = job.tasks.filter(t => t.state === 'running');
-      const separate = owner || (job.limit > 1 && (ready.length > 1 || job.tasks.some(t => t.path && t.state !== 'integrated')));
-      let started = 0;
-      for (const next of ready) {
-        if (running.length >= job.limit) break;
-        if (running.some(t => conflict(t, next))) continue;
-        if (!next.path) {
-          let { path, branch } = job;
-          if (separate) {
-            path += '-task-' + next.id;
-            branch = 'hands-off-task/' + id + '/' + next.id;
-            requireThat(!existsSync(path), 'Task path exists');
-            git(job.path, 'worktree', 'add', '-q', '-b', branch, path, job.head);
-          }
-          Object.assign(next, { base: job.head, branch, path });
-        }
-        next.state = 'running';
-        running.push(next);
-        started++;
-        save();
-      }
-      requireThat(started, 'No ready task');
+      requireThat(next, 'No ready task');
+      Object.assign(next, { base: job.head, state: 'running' });
     } else if (action === 'revise') {
       requireThat(['pending', 'running'].includes(task?.state), 'Expected a pending or running task');
       const { brief, files = task.files } = input();
-      const [updated] = tasks([{ id: task.id, files, brief, resources: task.resources }]);
-      if (task.state === 'running') {
-        requireThat(!job.tasks.some(t => t !== task && t.state === 'running' && conflict(t, updated)),
-          'Scope conflicts with another running task');
-      }
+      tasks([{ id: task.id, files, brief }]);
       Object.assign(task, { brief, files });
       job.revision++;
     } else if (action === 'hold') {
@@ -200,39 +159,23 @@ async function run(repo, dir) {
       task.brief = brief;
       delete task.question;
       if (text(spec)) job.spec = spec;
-      const running = job.tasks.filter(t => t.state === 'running');
-      task.state = task.path && running.length < job.limit && !running.some(t => conflict(t, task)) ? 'running' : 'pending';
+      task.state = task.base ? 'running' : 'pending';
       job.revision++;
-    } else if (action === 'close' || action === 'integrate') {
-      if (action === 'integrate') {
-        requireThat(task?.state === 'checked' && !job.tasks.some(t => t.path === job.path && t.state !== 'integrated'),
-          'Expected a checked task and an idle integration worktree');
-        clean();
-        cleanTree(task.path);
-        const patch = execFileSync('git', ['diff', '--binary', '--no-renames', task.base, task.checked],
-          { cwd: task.path, maxBuffer: 64 * 1024 * 1024 });
-        // Record ownership before applying. A failed apply is atomic and leaves
-        // a running task for the implementer to reconcile against the latest base.
-        task.source = { branch: task.branch, path: task.path, base: task.base };
-        Object.assign(task, { base: job.head, branch: job.branch, path: job.path, state: 'running' });
-        save();
-        execFileSync('git', ['apply', '--whitespace=nowarn'], { cwd: job.path, input: patch });
-      }
+    } else if (action === 'close') {
       requireThat(task?.state === 'running', 'Task held or not running');
       const scope = join(dir, task.id + '.md');
       writeFileSync(scope, '## Files\n' + task.files.map(p => '- `' + p + '`').join('\n') + '\n');
       const commit = spawnSync(process.execPath, [asset('commit'), task.base, scope, harness, join(dir, task.id + '.intent'), id, arg],
-        { cwd: task.path, stdio: ['ignore', 2, 2] });
+        { cwd: job.path, stdio: ['ignore', 2, 2] });
       if (commit.status !== 0) {
-        if (head(task.path) === task.base) {
+        if (head(job.path) === task.base) {
           job.failures.push({ task: arg, base: task.base, action });
           if (--job.remaining === 0) job.status = 'exhausted';
           save();
         }
         throw Error('Close failed. Inspect status and the check output.');
       }
-      cleanTree(task.path);
-      finish(task, head(task.path));
+      finish(task);
     } else throw Error('Unknown action');
   }
   save();

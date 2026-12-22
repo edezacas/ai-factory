@@ -6,17 +6,7 @@ Only the next steps. An item is deleted when it is done.
 
 Resume from [PROGRESS.md](PROGRESS.md). Use the [implementation spec](docs/hands-off/SPEC.md), the [acceptance cases](docs/hands-off.md#acceptance-cases) and the [review of 2026-12-21](docs/hands-off/REVIEW.md), whose finding IDs the steps below cite. Read [the eval guide](evals/README.md) before changing or running cases. Add each increment's offline tests to `npm test`, rebuild both packages when their inputs change and delete each fixed finding from the review.
 
-The review found one false verification and several dead ends, so the fixes come before any live run. Removing parallel work comes first because it deletes code that several fixes would otherwise touch. The steps after it are in order of impact over effort and each one is small.
-
-### H11 — one task at a time
-
-The user chose on 2026-12-21 to drop parallel work and keep it as an [idea](docs/ideas.md#hands-off) with its condition. It was never observed with a real client, it doubles the gates and the dependency installs, and pstack's own feature playbook gives coupled work to a single owner.
-
-- Every task runs in the job worktree, one after another, and `close` integrates it directly. Remove `serial`, the worker limit, `owner`, `separate`, the `checked` state, `integrate`, `source`, task worktrees and their branches, `resources` and the parts of `cleanup` that only served them.
-- Decide with the user what a hold in the middle of a task does, since its edits occupy the job worktree. The recommendation is that it blocks other dispatches until the answer arrives, while a hold raised during planning blocks only its own task and its dependents.
-- Delete the offline tests and acceptance cases that only exercised parallel work (overlap, combined regression between tasks, patch conflicts, resource contention) and keep those about isolation from the user's checkout, recovery and holds.
-- Update the workflow, the spec, the commands, `SKILL.md`, the README and the brief, and replace the decision on parallel implementation through `write-why`.
-- Delete the findings this makes moot from the review, at least M5, L3, the `integrate` part of M4 and the task worktree part of M6.
+The review found one false verification and several dead ends, so the fixes come before any live run. The steps are in order of impact over effort and each one is small.
 
 ### H12 — close the false verification
 
@@ -65,13 +55,13 @@ The user chose on 2026-12-21 to drop parallel work and keep it as an [idea](docs
 
 ### H10 — live validation
 
-- After H11 to H19, and when live quota is authorized, run both cases of `hands-off/pricing` three times per client using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
+- After H12 to H19, and when live quota is authorized, run both cases of `hands-off/pricing` three times per client using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
 - Then exercise the remaining [acceptance cases](docs/hands-off.md#acceptance-cases) in live sessions, adding cases for a seeded defect, a resume in a new session and a bare remote that reveals a push. Record missed decisions, unnecessary interruptions, false passes and recovery in [measurements](docs/measurements.md) before comparing cost and elapsed time. Only separated differences count.
 
 ### H20 — after the first live batch
 
 - C1 and M2. Run the review gate and the verifier in a detached worktree of the candidate.
-- M6, M15, M17 and the low findings. Quiet gates, a job summary in place of the full JSON, `abandon` and a `cleanup` that explains what it keeps, workers told to use no other installed skill, and clearer errors.
+- M6, M15, M17 and the low findings. Quiet gates, a job summary in place of the full JSON, `abandon`, workers told to use no other installed skill, and clearer errors.
 
 ## delegate
 
