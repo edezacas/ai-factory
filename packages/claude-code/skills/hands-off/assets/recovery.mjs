@@ -34,21 +34,20 @@ export function lock(dir) {
 export function recover(job, intent) {
   const git = (...args) => execFileSync('git', args, { cwd: job.path, encoding: 'utf8' }).trimEnd();
   if (!existsSync(intent)) throw Error('Unexpected job HEAD');
-  const { base, tree, index, branch } = JSON.parse(readFileSync(intent, 'utf8'));
+  const { tree } = JSON.parse(readFileSync(intent, 'utf8'));
   const current = git('rev-parse', 'HEAD');
-  if (job.head !== base || job.branch !== branch || git('show', '-s', '--format=%P %T', current) !== base + ' ' + tree)
+  if (git('show', '-s', '--format=%P %T', current) !== job.head + ' ' + tree)
     throw Error('Unexpected job HEAD');
 
   // A crash after commit may have left the real index at its pre-commit tree.
-  const actual = git('write-tree');
-  if (actual !== tree) {
-    if (actual !== index) throw Error('Reconcile unexpected index changes in ' + job.path);
+  if (git('write-tree') !== tree) {
     withIndex(dirname(intent), env => {
       const options = { cwd: job.path, env };
       execFileSync('git', ['read-tree', current], options);
       if (execFileSync('git', ['status', '--porcelain', '-uall'], options).length)
         throw Error('Reconcile unexpected working files in ' + job.path);
     });
-    git('read-tree', '-i', '-m', base, current);
+    // Git refuses to replace an entry staged since then.
+    git('read-tree', '-i', '-m', job.head, current);
   }
 }

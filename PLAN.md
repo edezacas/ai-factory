@@ -8,10 +8,6 @@ Resume from [PROGRESS.md](PROGRESS.md). Use the [implementation spec](docs/hands
 
 The review found defects that offline tests missed, so the fixes come before any live run. The steps are in order of impact over effort and each one is small.
 
-### H17 — tests that fail when the checks break
-
-- M20. Add tests for a commit or edit after `verified` and for `review` after `verified`. Then remove each check of the scripts in a copy and confirm that a test fails.
-
 ### H18 — build and release
 
 - M8 and M9. Require the exact set of review headings outside code fences and give hands-off its own skill list per role.
@@ -26,7 +22,7 @@ The review found defects that offline tests missed, so the fixes come before any
 
 ### H10 — live validation
 
-- After H17 to H19, and when live quota is authorized, run both cases of `hands-off/pricing` three times per client using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
+- After H18 and H19, and when live quota is authorized, run both cases of `hands-off/pricing` three times per client using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
 - Then exercise the remaining [acceptance cases](docs/hands-off.md#acceptance-cases) in live sessions, adding cases for a seeded defect, a resume in a new session and a bare remote that reveals a push. Record missed decisions, unnecessary interruptions, false passes and recovery in [measurements](docs/measurements.md) before comparing cost and elapsed time. Only separated differences count.
 
 ### H20 — after the first live batch

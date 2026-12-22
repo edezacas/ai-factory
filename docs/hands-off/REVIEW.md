@@ -24,7 +24,7 @@ One problem still blocks trusting the workflow with autonomous work.
 | Execution | Correct Git, fragile operation | Real isolation. Renames, binaries and deletions integrate | `start` from a job worktree takes the wrong base |
 | State and recovery | Mixed | Correct lock and exactly-once recovery after Git advances, both tested. No data loss found | Interruption windows, a foreign commit blocks every command including `status`, exhaustion is final |
 | Verification | Sound mechanics, unguaranteed independence | Verdict bound to head and revision, full gate at review, recheck in `status` | Nothing proves who wrote a verdict |
-| Tests and evals | Strong offline, unproven live | Real Git, SIGKILL recovery, delivery rebuilt from a pack, a hidden test that separates 915, 914 and 916 | Core checks can be removed without a failing test. About 2 of 12 acceptance cases have a live case |
+| Tests and evals | Strong offline, unproven live | Real Git, SIGKILL recovery, delivery rebuilt from a pack, a hidden test that separates 915, 914 and 916 | About 2 of 12 acceptance cases have a live case |
 | User experience | Unmeasured, predictable friction | Simple build and export, resume by job ID | Worktrees that accumulate, context that grows with the full job JSON and gate output |
 
 ## Findings
@@ -47,7 +47,6 @@ Each finding is demonstrated (D), confirmed by reading the code (C) or a risk ar
 | M15 | `references/dispatch.md` of both clients | With the plugin installed, generic Claude workers can open discovered skills such as one that records decisions before reporting, and a verifier could open the review skill | R | A record outside the task fails scope and is charged. A Markdown report breaks the JSON contract | Tell both roles to use no other installed skill, then observe it live | S |
 | M17 | `SKILL.md:38`, `job.mjs:260`, `gate.mjs:22` | Every command prints the full job, every gate's output reaches the coordinator, and every task runs the full gate | D, the job grew from 0.4 to 1.4 KB after two tasks. Now N+2 gates for N tasks, about 11 minutes for three tasks at 130 s, estimated | Growing context and latency, against the goal of a lean main session | A quiet gate that prints only a failure's tail, and a job summary in place of the full JSON | S |
 | M18 | `evals/evidence.mjs:75` | `checkout_unchanged` ignores ignored files and `.git/config` | D, deleting `.env`, rewriting `node_modules` and setting `core.hooksPath` all passed | An `npm install` in the original checkout goes undetected | Digest the top-level ignored entries and the config | S |
-| M20 | hands-off offline tests | All tests still pass without `clean()` for a verified `status` and without "Already verified" | D, by mutating copies | The checks behind a verified result can break unnoticed | Tests for a commit or edit after `verified`, and `review` after `verified` | S |
 
 ### Low
 

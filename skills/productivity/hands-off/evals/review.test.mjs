@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture, git, plan, task, write } from './job-fixture.mjs';
 
@@ -45,12 +45,17 @@ test('a fresh review needs a clean candidate, the right revision and evidence fo
   run('verdict', { ...result, head: job.base }, /stale/i);
   run('verdict', { ...result, revision: packet.revision + 1 }, /stale/i);
   run('verdict', { ...result, evidence: ' ' }, /evidence/i);
+  run('verdict', { ...result, verdict: 'maybe' }, /invalid verdict/i);
+  run('verdict', { ...result, checks: undefined }, /each check/i);
   run('verdict', { ...result, checks: [result.checks[0]] }, /criterion|evidence/i);
   run('verdict', { ...result, checks: result.checks.map(c => ({ ...c, verdict: 'cannot verify' })) }, /criterion|evidence/i);
   assert.equal(run('status').status, 'reviewing');
   run('verdict', { ...result, verdict: 'cannot verify', evidence: 'Missing tool' });
   assert.equal(run('status').status, 'unverified');
   run('verdict', result, /review/i);
+  write(job.path, 'one.txt', 'wrong');
+  run('review', undefined, /uncommitted/i);
+  write(job.path, 'one.txt', 'one\n');
   run('review');
   write(job.path, 'one.txt', 'wrong');
   run('verdict', result, /dirty|changed|clean|uncommitted/i);
@@ -220,6 +225,10 @@ test('a verdict on a copy the verifier edited is rejected and the next review st
   run('verdict', pass({ ...edited, path: job.path }), /changed/i);
   assert.equal(run('status').status, 'reviewing');
   assert.equal(readFileSync(join(job.path, 'one.txt'), 'utf8'), 'one\n');
+  const committed = run('review');
+  write(committed.path, 'one.txt', 'patched');
+  git(committed.path, 'commit', '-qam', 'patch');
+  run('verdict', pass({ ...committed, path: job.path }), /changed/i);
   const fresh = run('review');
   assert.equal(readFileSync(join(fresh.path, 'one.txt'), 'utf8'), 'one\n');
   rmSync(fresh.path, { recursive: true });
@@ -316,4 +325,48 @@ test('three reviews without a result stop until the user settles what is missing
   const { reviews, remaining } = run('verdict', result);
   assert.deepEqual(reviews.map(r => r.author), ['verifier', 'coordinator', 'verifier', 'verifier']);
   assert.equal(remaining, 3);
+});
+
+test('a verified job stops vouching for a changed worktree and accepts no second review', t => {
+  const { run, job } = candidate(t);
+  run('verdict', pass(run('review')));
+  run('review', undefined, /already verified/i);
+  assert.equal(run('status').status, 'verified');
+
+  write(job.path, 'one.txt', 'edited');
+  run('status', undefined, /uncommitted/i);
+  write(job.path, 'one.txt', 'one\n');
+  assert.equal(run('status').status, 'verified');
+
+  git(job.path, 'commit', '-q', '--allow-empty', '-m', 'later');
+  run('status', undefined, /HEAD/);
+});
+
+test('the review never removes a worktree of the user at its path', t => {
+  const { run, root, job } = candidate(t);
+  const { path } = run('review');
+  git(job.path, 'worktree', 'remove', '--force', path);
+  git(job.path, 'worktree', 'add', '-qb', 'mine', path);
+  write(path, 'notes', 'mine');
+  run('review', undefined, /in use/i);
+  assert.equal(readFileSync(join(path, 'notes'), 'utf8'), 'mine');
+
+  const other = join(root, 'other');
+  git(job.path, 'worktree', 'move', path, other);
+  git(other, 'switch', '-q', '--detach');
+  symlinkSync(other, path);
+  run('review', undefined, /in use/i);
+  assert.equal(readFileSync(join(other, 'notes'), 'utf8'), 'mine');
+});
+
+test('a check that rewrites the review copy stops the review without costing an attempt', t => {
+  const { run, job } = ignoring(t, 'case "$PWD" in *.review) echo snapshot > user;; esac');
+  run('baseline');
+  run('plan', plan(task('one')));
+  run('dispatch');
+  write(job.path, 'one.txt', 'one');
+  run('close one');
+  run('review', undefined, /changed/i);
+  const { status, remaining } = run('status');
+  assert.deepEqual([status, remaining], ['active', 3]);
 });

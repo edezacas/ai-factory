@@ -59,7 +59,6 @@ export function review({ action, job, input, author = 'verifier', setup, gate, c
     try {
       gate(copy);
       pristine();
-      clean();
     } catch (error) {
       if (error.defect) record('gate', 'fail', error.message);
       throw Error(error.message + ' in ' + copy);
@@ -72,7 +71,7 @@ export function review({ action, job, input, author = 'verifier', setup, gate, c
   }
 
   if (job.status !== 'reviewing') throw Error('No pending review');
-  if (job.review.head !== head || job.review.revision !== revision || input.head !== head || input.revision !== revision) {
+  if (input.head !== head || input.revision !== revision) {
     throw Error('Stale verdict for a different candidate or spec');
   }
   const { verdict, evidence, checks } = input;

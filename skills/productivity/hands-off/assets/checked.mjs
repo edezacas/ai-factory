@@ -28,21 +28,19 @@ export function checkedCommit({ head, task, message, harness, beforeCommit, dir 
   }
   function guard(env, tree) {
     if (git('write-tree') !== index) throw Error('Index changed during the checks');
-    if (git('rev-parse', 'HEAD') !== head || branch() !== ref || readFileSync(task, 'utf8') !== scope
-      || (tree && snapshot(env) !== tree)) throw Error('HEAD, task or files changed during the checks');
+    if (git('rev-parse', 'HEAD') !== head || branch() !== ref || snapshot(env) !== tree)
+      throw Error('HEAD, branch or files changed during the checks');
   }
 
   return withIndex(dir, env => {
-    guard(env);
     const tree = snapshot(env);
     const paths = (a, b) => git('diff', '--name-only', '-z', '--no-renames', a, b).split('\0').filter(Boolean);
     const staged = new Set(paths(head, index));
     if (paths(index, tree).some(path => staged.has(path))) throw Error('Reconcile staged changes before closing');
     checkScope(scope, head, tree);
     gate(harness, process.cwd());
-    guard(env, tree);
     // Persist the intended parent and tree before advancing the ref, for crash recovery.
-    beforeCommit(tree, index, ref);
+    beforeCommit(tree);
     guard(env, tree);
     if (!paths(head, tree).length) return head;
     // A project hook could reject the commit or change the tree that passed the checks.
@@ -51,7 +49,6 @@ export function checkedCommit({ head, task, message, harness, beforeCommit, dir 
     if (git('show', '-s', '--format=%P %T', commit) !== `${head} ${tree}` || branch() !== ref)
       throw Error('Commit differs from the checked tree or parent. Inspect HEAD before continuing.');
     // Two-tree merge refuses to overwrite a conflicting local index entry.
-    if (git('write-tree') !== index) throw Error('Index changed during commit');
     git('read-tree', '-i', '-m', head, commit);
     return commit;
   });

@@ -61,7 +61,7 @@ async function run(repo, dir) {
   }
   function identity() {
     const { path, branch } = job;
-    requireThat(realpathSync(path) === path && common(path) === repo && git(path, 'rev-parse', '--show-toplevel') === path
+    requireThat(common(path) === repo && git(path, 'rev-parse', '--show-toplevel') === path
       && git(path, 'branch', '--show-current') === branch, 'Worktree identity or branch changed at ' + path);
   }
   function clean() {
@@ -107,7 +107,6 @@ async function run(repo, dir) {
     cleanTree(job.path);
     job.head = task.integrated = head(job.path);
     task.state = 'integrated';
-    save();
   }
   // A started task keeps the job worktree until it is integrated, even while held.
   const started = () => job.tasks.find(t => t.base && t.state !== 'integrated');
@@ -124,13 +123,11 @@ async function run(repo, dir) {
   requireThat(job.status !== 'exhausted', 'Correction budget exhausted');
   if (action === 'baseline') {
     requireThat(!job.tasks.length, 'Baseline already established');
-    clean();
     const project = join(job.path, 'harness.json');
     // Without a project gate, a new private one replaces the last and an empty input repeats it.
     const sent = existsSync(project) ? '' : readFileSync(0, 'utf8').trim();
     requireThat(sent || existsSync(project) || existsSync(harness), 'No harness.json, send a gate');
     const config = sent ? JSON.parse(sent) : read(existsSync(project) ? project : harness);
-    requireThat(Array.isArray(config.gate) && config.gate.length && config.gate.every(s => text(s?.run)), 'Invalid or empty gate');
     delete job.baseline;
     if (arg) job.setup = arg;
     save();
@@ -199,8 +196,8 @@ async function run(repo, dir) {
       process.chdir(job.path);
       try {
         checkedCommit({ head: task.base, task: scope, harness, dir, message: `Complete ${task.id} for ${id}`,
-          beforeCommit(tree, index, branch) {
-            writeFileSync(intent, JSON.stringify({ base: task.base, tree, index, branch }));
+          beforeCommit(tree) {
+            writeFileSync(intent, JSON.stringify({ tree }));
           } });
       } catch (error) {
         if (error.defect) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fixture, git, write, plan, task } from './job-fixture.mjs';
 
@@ -55,6 +55,7 @@ test('a revised task can include a discovered file and keeps its base and prereq
   const brief = 'Add one and its regression test';
   run('revise one', { brief, files: ['../outside'] }, /file list/);
   const update = run('revise one', { brief, files: ['one.txt', 'test.txt'] });
+  assert.equal(update.revision, 2);
   assert.equal(update.tasks[0].base, one.base);
   assert.match(readFileSync(one.file, 'utf8'), /regression test[^]*test.txt/);
   const revised = run('revise two', { brief: 'Use the new contract' });
@@ -81,7 +82,7 @@ test('planning waits for a passing baseline and the private gate can be replaced
   const { root, run } = fixture(t, null, 'claude-code');
   run('start');
   run('baseline', undefined, /gate/i);
-  run('baseline', { gate: [] }, /gate/);
+  for (const gate of [[], 'npm test', [{ name: 'unnamed' }], [{ run: ' ' }]]) run('baseline', { gate }, /invalid or empty gate/i);
   run('baseline', { gate: [{ name: 'broken', run: 'exit 1' }] }, /FAIL/);
   assert.equal(run('status').baseline, 'fail');
   run('plan', plan(task('one')), /baseline/i);
@@ -312,4 +313,113 @@ test('input with an unknown key is rejected instead of losing it', t => {
   run('hold one', { question: 'Why?' });
   run('answer one', { answer: 'Because', brief: 'Write one', reason: 'x' }, /reason/);
   assert.equal(run('status').tasks[0].state, 'held');
+});
+
+test('a plan with invalid tasks, request, spec or decisions is rejected whole and can be sent again', t => {
+  const { run } = fixture(t);
+  run('start');
+  run('baseline');
+  const one = task('one');
+  const decision = { question: 'Which text?', answer: 'one', source: 'user' };
+  for (const [change, message] of [
+    [{ tasks: 'one' }, /expected tasks/i], [{ tasks: [] }, /expected tasks/i],
+    [{ tasks: [{ ...one, id: '../one' }] }, /invalid or duplicate/i], [{ tasks: [one, one] }, /invalid or duplicate/i],
+    [{ tasks: [{ ...one, brief: ' ' }] }, /invalid or duplicate/i],
+    [{ tasks: [{ ...one, files: 'one.txt' }] }, /file list/i], [{ tasks: [{ ...one, files: [] }] }, /file list/i],
+    [{ tasks: [{ ...one, after: 'zero' }] }, /invalid dependencies/i], [{ tasks: [{ ...one, after: [''] }] }, /invalid dependencies/i],
+    [{ request: '' }, /request and spec/i], [{ spec: ' ' }, /request and spec/i],
+    [{ decisions: decision }, /expected decisions/i], [{ decisions: [{ ...decision, answer: '' }] }, /needs a question/i],
+  ]) run('plan', { ...plan(one), ...change }, message);
+  assert.equal(run('status').revision, 0);
+  assert.equal(run('plan', plan(one)).tasks.length, 1);
+});
+
+test('each command is refused outside its moment and leaves the job as it was', t => {
+  const { run } = fixture(t);
+  const job = run('start');
+  run('dispatch', undefined, /no active plan/i);
+  run('review', undefined, /integrate all/i);
+  run('correct', { spec: 'Other' }, /finish current/i);
+  run('baseline');
+  const planned = run('plan', plan(task('one'), task('two', ['one'])));
+  run('plan', plan(task('other')), /plan exists/i);
+  run('baseline', { gate: [{ run: 'true' }] }, /already established/i);
+  run('answer one', { answer: 'Yes', brief: 'Write one' }, /held/i);
+  run('hold one', { question: ' ' }, /question/i);
+  assert.deepEqual(run('status'), planned);
+
+  const { revision } = run('hold one', { question: 'Why?' });
+  run('dispatch', undefined, /no ready task/i);
+  run('answer one', { answer: '', brief: 'Write one' }, /answer/i);
+  run('answer one', { answer: 'Because', brief: ' ' }, /brief/i);
+  assert.equal(run('answer one', { answer: 'Because', brief: 'Write one' }).revision, revision + 1);
+  write(job.path, 'stray', 'mine');
+  run('dispatch', undefined, /uncommitted/i);
+  rmSync(join(job.path, 'stray'));
+  run('dispatch');
+  run('review', undefined, /integrate all/i);
+  run('correct', { spec: 'Other' }, /finish current/i);
+  write(job.path, 'one.txt', 'one');
+  run('close one');
+  run('hold one', { question: 'Again?' }, /task/i);
+});
+
+test('a baseline check that commits or switches branch does not pass', t => {
+  for (const [gate, message] of [['git switch -qc other', /branch changed/i],
+    ['git commit -q --allow-empty -m extra', /HEAD changed/]]) {
+    const { run } = fixture(t, gate);
+    run('start');
+    run('baseline', undefined, message);
+  }
+});
+
+test('an interrupted baseline does not keep the pass of an earlier gate', t => {
+  const { run } = fixture(t, null);
+  run('start');
+  assert.equal(run('baseline', { gate: [{ run: 'true' }] }).baseline, 'pass');
+  run('baseline', { gate: [{ run: 'kill -9 $PPID' }] }, /gate/);
+  run('plan', plan(task('one')), /baseline/i);
+});
+
+test('starting never takes over an existing job or folder', t => {
+  const { run, root, original } = fixture(t);
+  mkdirSync(join(root, 'original-hands-off-shop'));
+  run('start', undefined, /path exists/i);
+  assert.equal(git(original, 'branch', '--list', 'hands-off/*'), '');
+  rmSync(join(root, 'original-hands-off-shop'), { recursive: true });
+  const job = run('start');
+  git(original, 'worktree', 'remove', job.path);
+  run('start', undefined, /job exists/i);
+  run('start', undefined, /lowercase job ID/, original, undefined, '../shop');
+  assert.ok(!existsSync(join(original, '.git/shop')));
+});
+
+test('a job refuses a replaced worktree and a saved state that is not its own', t => {
+  const { run, root, original } = fixture(t);
+  const job = run('start');
+  const moved = join(root, 'moved');
+  renameSync(job.path, moved);
+  symlinkSync(moved, job.path);
+  run('status', undefined, /identity/i);
+  rmSync(job.path);
+  git(original, 'clone', '-q', '-b', job.branch, original, job.path);
+  run('status', undefined, /identity/i);
+  rmSync(job.path, { recursive: true });
+  renameSync(moved, job.path);
+  run('status');
+
+  const saved = join(original, '.git/hands-off');
+  cpSync(join(saved, 'shop'), join(saved, 'copy'), { recursive: true });
+  run('status', undefined, /unknown job/i, original, undefined, 'copy');
+  for (const change of [{ version: 2 }, { repo: root }]) {
+    write(saved, 'shop/job.json', JSON.stringify({ ...job, ...change }));
+    run('status', undefined, /unknown job/i);
+  }
+});
+
+test('a commit the job did not make is reported while a task runs', t => {
+  const { run, job } = started(t);
+  git(job.path, 'add', '.');
+  git(job.path, 'commit', '-qm', 'by hand');
+  run('status', undefined, /unexpected job HEAD/i);
 });

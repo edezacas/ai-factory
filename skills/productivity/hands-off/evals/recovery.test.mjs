@@ -60,21 +60,50 @@ test('the next task can start directly after an interrupted close', async t => {
   assert.equal(two.base, head);
 });
 
-for (const staged of [false, true]) {
-  test('restart preserves the index after unexpected ' + (staged ? 'staged' : 'working') + ' edits', async t => {
+for (const [edits, prepare] of [
+  ['working', () => {}],
+  ['staged', path => { write(path, 'user', 'staged'); git(path, 'add', 'user'); }],
+  ['working after the index was refreshed', path => git(path, 'reset', '-q')],
+]) {
+  test('restart preserves the index after unexpected edits, ' + edits, async t => {
     const { run, job, head } = await interruptClose(t);
-    if (staged) {
-      write(job.path, 'user', 'staged');
-      git(job.path, 'add', 'user');
-    }
+    prepare(job.path);
     write(job.path, 'user', 'working');
     const index = git(job.path, 'write-tree');
-    run('status', undefined, /index|reconcile/i);
+    run('status', undefined, /reconcile/i);
     assert.equal(git(job.path, 'rev-parse', 'HEAD'), head);
     assert.equal(git(job.path, 'write-tree'), index);
     assert.equal(readFileSync(join(job.path, 'user'), 'utf8'), 'working');
   });
 }
+
+for (const [file, now] of [['user', 'base'], ['one.txt', 'one']]) {
+  test('restart keeps a staged version of ' + file + ' that the working files no longer show', async t => {
+    const { run, job } = await interruptClose(t);
+    write(job.path, file, 'staged');
+    git(job.path, 'add', file);
+    write(job.path, file, now);
+    run('status', undefined, /reconcile|overwritten/i);
+    assert.equal(git(job.path, 'show', ':' + file), 'staged');
+  });
+}
+
+test('restart does not adopt an amended commit', async t => {
+  const { run, job } = await interruptClose(t);
+  write(job.path, 'one.txt', 'amended');
+  git(job.path, 'add', '.');
+  git(job.path, 'commit', '-q', '--amend', '-m', 'by hand');
+  run('status', undefined, /unexpected job HEAD/i);
+});
+
+test('a lock without a process ID is reported instead of removed', t => {
+  const { run, original } = fixture(t);
+  run('start');
+  const owner = join(original, '.git/hands-off/shop/lock/someone');
+  mkdirSync(owner, { recursive: true });
+  run('status', undefined, /invalid job lock/i);
+  assert.ok(existsSync(owner));
+});
 
 for (const during of [false, true]) {
   test('a staged version distinct from the checked file survives ' + (during ? 'a gate edit' : 'close'), t => {

@@ -6,7 +6,7 @@
 
 1. Read `AGENTS.md`, [the workflow](docs/hands-off.md), [implementation spec](docs/hands-off/SPEC.md), [the review](docs/hands-off/REVIEW.md) and [remaining work](PLAN.md). Read the [eval guide](evals/README.md) before touching or running evaluations.
 2. Keep `delegate` unchanged, including scripts, roles, dispatch, generated packages and checkpoint policy. Each workflow must work when installed alone. The [build](scripts/build.mjs) embeds the [shared engineering rules](docs/decisions/hands-off/shared-engineering-rules.md) in both clients' `hands-off` role files. The [standalone exporter](scripts/standalone.mjs) bundles companion instructions for `delegate` at export time. See the [installation examples](README.md#install-one-workflow-from-a-checkout).
-3. The next step is H17 in [PLAN.md](PLAN.md). H17 to H19 fix what is left of the independent review. H10 live validation waits for H17 to H19 and for the user's authorization. Do not spend live quota on resumption without new instructions. Before live runs, ensure the client uses the package from this branch. An older installation can share the same plugin version.
+3. The next step is H18 in [PLAN.md](PLAN.md). H18 and H19 fix what is left of the independent review. H10 live validation waits for H18 and H19 and for the user's authorization. Do not spend live quota on resumption without new instructions. Before live runs, ensure the client uses the package from this branch. An older installation can share the same plugin version.
 4. Keep this file current for a change of client. It tracks development of the skill. Jobs created by the installed skill have separate private records in the project's common Git directory.
 
 ## Implemented and exercised offline
@@ -35,7 +35,7 @@ node evals/run.mjs --suite hands-off/pricing --client claude --dry-run
 git diff --exit-code master -- skills/productivity/delegate packages/codex/skills/delegate packages/claude-code/skills/delegate roles packages/codex/agents packages/claude-code/agents
 ```
 
-On 2026-12-22, with one task at a time, the full suite passed 257 tests with zero skips. All five calibration tests, the build check, both dry runs and the supervised tree comparison passed. Rebuild with `node scripts/build.mjs` after editing package inputs.
+On 2026-12-22, with one task at a time, the full suite passed 277 tests with zero skips. All five calibration tests, the build check, both dry runs and the supervised tree comparison passed. Rebuild with `node scripts/build.mjs` after editing package inputs.
 
 ## Defaults and limits to revisit
 
