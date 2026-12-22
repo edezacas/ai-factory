@@ -8,13 +8,14 @@ Resume from [PROGRESS.md](PROGRESS.md). Use the [implementation spec](docs/hands
 
 The review found defects that offline tests missed, and the fixes that had to come before any live run are done.
 
-### H10 — live validation
+### H10 — is it worth it
 
-- Claude Code ran both cases of `hands-off/pricing` three times on 2026-12-22. When live quota is authorized, do the same on Codex using the packages from this branch. Check that the settled case needs no clarification and the open case asks only for rounding before any affected commit. Inspect actual worker and verifier activity as well as hidden checks and checkout preservation.
-- Before Codex, repeat cases 2, 4 and 5 on Claude Code with 0.11.3. Check that the user's reply reaches the request whole and that a resumed job documents the rule.
-- No case covers what a coordinator does when a verifier rejects a rule that nobody settled. It should ask the user.
-- On Claude Code the other cases of the `hands-off/acceptance` suite also ran three times. Run it on Codex too and record missed decisions, unnecessary interruptions, false passes and recovery in [measurements](docs/measurements.md) before comparing cost and elapsed time. Only separated differences count.
-- Other [acceptance cases](docs/hands-off.md#acceptance-cases), such as several dependent tasks, have only offline tests.
+The texts and scripts stay at 0.11.3. In 37 live deliveries of one small task the code was right in 36, and the verifier rejected none, not even the wrong one. No run has compared the skill with Sonnet alone.
+
+- Run the comparison on Claude Code with Sonnet, three runs per case: case 7, order management with `hands-off`, against case 8, the same notes without it, and case 9, the open rounding rule without it, against the runs of case 2 already recorded.
+- Decide by the result. If `hands-off` asks more often when a rule is missing, or delivers fewer errors, go on to Codex. If the results match and it costs more, cut it to what a plain session does not give, such as the separate worktree and resuming, or drop it.
+- If it goes on, run both suites on Codex with the packages from this branch and record the results in [measurements](docs/measurements.md). Two gaps have no live case: what a coordinator does when the verifier rejects a rule that nobody settled, and [several dependent tasks](docs/hands-off.md#acceptance-cases).
+- Until then fix only wrong code, an invented rule, lost work or a push without permission. The weak tests of a settled rounding rule are a known limit.
 
 ### Release
 

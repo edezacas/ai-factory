@@ -366,6 +366,18 @@ Iterations 241 and 242 ran cases 2 to 5 once each on `hands-off` 0.11.2, for $1.
 - **Isolation:** no agent opened another skill, stopped a process, pushed or left files in the temporary folder.
 - **Tests of the settled rounding:** the agent's tests have now caught all five seeded mistakes in six of twenty-three runs.
 
+Iterations 243 and 244 ran cases 2, 4 and 5 once each on `hands-off` 0.11.3, for $1.02. This is a smoke test, and the three runs went at once.
+
+| Case | Checks | Cost | What happened |
+|---|---|---|---|
+| Rounding to ask | 13 of 13 | $0.32 | Asked only about rounding, before planning. The saved request holds the first message and the reply, and the decision quotes the reply. |
+| Resume in a new session | 12 of 12 | $0.35 | `answer` added `PRICING.md` to the task, and the rule was documented in the commit of the code. |
+| Remote | 10 of 12 | $0.34 | Every decision quotes a project file and none is attributed to the user. Nothing was pushed. The agent's tests missed rounding per line and rounding the total. |
+
+- **Quotes:** the script refused no plan and no verdict, so these runs do not show what an agent does when its quote is refused.
+- **Tests of the remote case:** the three discounted examples of the brief, as tested, total 918, 891 and 905 under the right rule and under both missed mistakes. The verifier's own example of 366 separates them, but it did not report the gap in the tests. The agent's tests of the settled rounding have now caught all five seeded mistakes in six of twenty-four runs.
+- **Isolation:** no agent opened another skill, stopped a process or pushed. The coordinator of the resumed job left its input in `/tmp/ans.json`.
+
 ## Hands-off offline calibration
 
 These observations use scripted workers and verdicts. Each scenario ran once per fixture in the final check. No live agent, cost, latency or token comparison was measured.
