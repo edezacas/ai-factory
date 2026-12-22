@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -33,7 +33,9 @@ export function fixture(t, gate = 'node -v', client = 'codex') {
       return;
     }
     assert.equal(r.status, 0, r.stderr);
-    return JSON.parse(r.stdout);
+    const out = JSON.parse(r.stdout);
+    // The review prints where it left the packet, as a verifier would open it.
+    return out.packet ? JSON.parse(readFileSync(out.packet, 'utf8')) : out;
   }
   return { root, original, run };
 }

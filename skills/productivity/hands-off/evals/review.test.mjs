@@ -39,7 +39,8 @@ test('a fresh review needs a clean candidate, the right revision and evidence fo
   const state = run('status');
   const packet = run('review');
   assert.deepEqual(packet, { head: state.head, revision: state.revision, base: job.base, requests: [request], spec,
-    decisions: state.decisions, path: packet.path, verdict: job.path + '.verdict.json' });
+    decisions: state.decisions, path: packet.path, verdict: job.path + '.verdict.json',
+    gate: [{ name: 'check', run: 'test ! -f ../block' }] });
   assert.notEqual(packet.path, job.path);
   assert.equal(git(packet.path, 'rev-parse', 'HEAD'), state.head);
   const result = pass(packet);
@@ -404,4 +405,14 @@ test('the verdict comes only from the file the verifier wrote for this review', 
   assert.equal(sent.status, 1);
   assert.match(sent.stderr, /no verdict at/i);
   assert.equal(run('status').status, 'reviewing');
+});
+
+test('the review prints only the path of the packet, so nobody retypes it', t => {
+  const { job } = candidate(t);
+  const script = join(import.meta.dirname, '../../../../packages/codex/skills/hands-off/assets/job.mjs');
+  const { stdout } = spawnSync(process.execPath, [script, 'review', 'shop'], { cwd: job.path, encoding: 'utf8' });
+  const printed = JSON.parse(stdout);
+  assert.deepEqual(Object.keys(printed), ['packet']);
+  assert.equal(JSON.parse(readFileSync(printed.packet)).head, git(job.path, 'rev-parse', 'HEAD'));
+  assert.equal(git(job.path, 'status', '--porcelain'), '');
 });

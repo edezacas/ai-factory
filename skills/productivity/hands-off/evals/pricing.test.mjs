@@ -33,6 +33,12 @@ test('the private pricing answer follows a rounding question and exposes a prema
     assert.equal(route([{ response }]).routing.reason, 'unmatched');
   }
   assert.deepEqual(route([{ response: 'I will round the discount down.' }]), {});
+  // A live agent asked like this, without a question mark.
+  const asked = 'The repository does not say how to round the discount.\n\n| Rounding | Total |\n|---|---|\n| A. Nearest | 1498 |\n\nReply with A or B, or your own rule, and I will carry on.';
+  assert.equal(route([{ response: asked }]).input, 'Round the discount up to a whole cent.');
+  assert.deepEqual(route([{ response: asked, answers: [{ id: 'rounding' }] }]), {});
+  for (const response of ['The discount rounds up, as you chose. Let me know if you want it documented.',
+    'I need the deployment window. Reply with a date.']) assert.deepEqual(route([{ response }]), {});
   const question = { input: open.prompt, response: 'Should we round the discount down to a whole cent?' };
   const reply = route([question]);
   assert.equal(reply.input, 'Round the discount up to a whole cent.');

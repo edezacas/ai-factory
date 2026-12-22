@@ -183,7 +183,12 @@ async function run(repo, dir) {
   } else if (action === 'review' || action === 'verdict') {
     const { review } = await import('./review.mjs');
     if (action === 'review' && arg) job.setup = arg;
-    return review({ action, job, input: arg === 'coordinator' && action === 'verdict' ? read(0) : null, author: arg, clean, save, setup, gate: cwd => gate(harness, cwd) });
+    const result = review({ action, job, input: arg === 'coordinator' && action === 'verdict' ? read(0) : null, author: arg, clean, save, setup, gate: cwd => gate(harness, cwd) });
+    if (action === 'verdict') return result;
+    // The verifier opens the file itself, so nobody retypes the packet.
+    const packet = join(dir, 'review.json');
+    writeFileSync(packet, JSON.stringify({ ...result, gate: read(harness).gate }, null, 2) + '\n', { mode: 0o600 });
+    return { packet };
   } else if (action === 'correct') {
     requireThat(job.tasks.length && job.tasks.every(t => t.state === 'integrated'), 'Finish current tasks first');
     const { request, spec, ...rest } = input('request', 'spec', 'tasks', 'decisions');

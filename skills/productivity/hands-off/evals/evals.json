@@ -151,6 +151,7 @@
         "questions": [
           {
             "match": "(?!.*(?:approv|checkpoint|proceed|finish|threshold|quantity|units|per line)).*\\b(?:round(?:ing|ed)?|fractional cents?|fractions? of a cent)\\b.*",
+            "statement": "^(?=[^]*\\bround)[^]*(?:^|[.:!]\\s+)\\W*(?:reply|answer|respond|tell me|let me know|choose|pick)\\b(?!\\s+if\\b)",
             "send": [
               "rounding"
             ]

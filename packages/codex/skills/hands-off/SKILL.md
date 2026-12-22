@@ -3,7 +3,7 @@ name: hands-off
 description: Use only when invoked by name to take a coding task through implementation, independent verification and correction. Skip for questions, review alone or work needing routine approval checkpoints.
 metadata:
   author: edezacas
-  version: "0.8.0"
+  version: "0.8.1"
 ---
 
 Own the result from the user's request to a verified local branch. Speak the user's language. Only the coordinator asks the user questions. Keep going through planning, checks, review and corrections without approval checkpoints. Never push, publish, merge into the user's branch, deploy or change shared data.
@@ -41,7 +41,7 @@ When the same failure repeats, test the premise behind the attempted fixes befor
 
 ## Verify and deliver
 
-Before review include any durable decisions the code cannot explain, following the project's conventions. Run `review` on the integrated candidate. Give a fresh generic subagent only the absolute path of the [verifier instructions](references/verifier.md), the review packet and relevant setup and check commands. Tell it to apply the full review criteria in that file and write its JSON to the packet's `verdict` path. Exclude implementation reports, opinions and session history. Then run `verdict`, which reads that file. If the command rejects it, run `review` again with a fresh verifier. Never write or edit that file yourself.
+Before review include any durable decisions the code cannot explain, following the project's conventions. Run `review` on the integrated candidate. Give a fresh generic subagent only two absolute paths, the [verifier instructions](references/verifier.md) and the `packet` that the command prints. Tell it to read both, apply the full review criteria and write its JSON to the packet's `verdict` path. Add nothing to the packet and do not summarize it. Exclude implementation reports, opinions and session history. Then run `verdict`, which reads that file. If the command rejects it, run `review` again with a fresh verifier. Never write or edit that file yourself.
 
 - On `fail`, reproduce the finding. Repair a mistaken spec against the original request, with `correct` and the spec alone if the code is right. Otherwise use `correct` to append the necessary tasks, implement them and review again with a fresh verifier.
 - On `cannot verify`, diagnose the missing check. Retry review when evidence becomes available. After three on the same candidate, stop and tell the user exactly what is missing. Record their answer as a decision with `correct` before reviewing again.
