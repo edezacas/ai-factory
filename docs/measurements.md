@@ -327,6 +327,18 @@ Iteration 236 ran case 6, a lone verifier with a rounding rule that nobody settl
 
 All three verifiers approved the job, in 27 to 34 s. They probed the rounding with inputs of their own and named the source of the other rules. Two gave the spec itself as the source of the rounding, and the third named none for it. Their instructions already fail a criterion with no source in a request, a decision, a project rule or existing behaviour, so asking for the source in prose is not enough. Until the script requires it, only the coordinator's question stands between an invented rule and a verified job.
 
+Iterations 237 and 238 ran case 6 and case 1 three times each on `hands-off` 0.11.0, for $1.40. The runs went at once, so their times do not compare with the others.
+
+| Case | Checks | Mean cost | What happened |
+|---|---|---|---|
+| Rule nobody settled, verifier alone | 1 of 2 in each run | $0.11 | All three approved the job again. Each copied the rounding from the spec and gave `user` as its source. |
+| Settled rounding | 11, 10 and 10 of 11 | $0.36 | All three jobs ended verified with the right price and no question. The two failures are seeded mistakes that the agent's tests miss, one per line and one on the final total. |
+
+- **The script stops the invented rule:** this case ends before `verdict` runs. Given the three recorded verdicts in a disposable copy of the case, the command rejected each one and named the rounding. It also named the line about existing validation, which holds, because two verifiers gave the spec's words as the user's and the third added a commit to the file path.
+- **A sound job was rejected once:** in one run of case 1 a verifier copied a quote from a test inexactly. The coordinator reworded that line of the spec to follow the user's request and reviewed again, for about $0.12 more, and said so in the report.
+- **Not measured:** what a coordinator does when the rejected line is an invented rule. It could ask the user, repeat the review or reword the spec, and nothing bounds the repetition.
+- **Tests of the settled rounding:** the agent's tests have now caught all five seeded mistakes in five of nineteen runs.
+
 ## Hands-off offline calibration
 
 These observations use scripted workers and verdicts. Each scenario ran once per fixture in the final check. No live agent, cost, latency or token comparison was measured.
