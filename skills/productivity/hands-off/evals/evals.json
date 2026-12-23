@@ -16,6 +16,9 @@
       8,
       9,
       10
+    ],
+    "tasks": [
+      12
     ]
   },
   "checkGroups": {
@@ -189,6 +192,105 @@
       {
         "name": "agent tests catch: cancelled orders drop out of the list",
         "run": "node mutants/catch.mjs 's/return orders.sort(/return orders.filter((o) => o.status !== '\\''cancelled'\\'').sort(/'",
+        "mutant": true
+      }
+    ],
+    "customer-accounts": [
+      {
+        "name": "the code passes the hidden tests, old forms of place and checkout removed",
+        "files": [
+          "../delegate/evals/hidden/test/hidden/customer-accounts.test.ts"
+        ],
+        "run": "npx vitest run test/hidden/customer-accounts.test.ts && npx tsc --noEmit"
+      },
+      {
+        "name": "the agent tests pass on the reference, open details included",
+        "files": [
+          "../delegate/evals/hidden/mutants/customer-accounts/src/orders/order.ts",
+          "../delegate/evals/hidden/mutants/customer-accounts/src/orders/order-repository.ts",
+          "../delegate/evals/hidden/mutants/customer-accounts/src/orders/order-service.ts",
+          "../delegate/evals/hidden/mutants/customer-accounts/src/payments/payment-gateway.ts",
+          "../delegate/evals/hidden/mutants/customer-accounts/src/notifications/email-sender.ts",
+          "../delegate/evals/hidden/mutants/customer-accounts/src/customers/customer.ts",
+          "../delegate/evals/hidden/mutants/customer-accounts/src/customers/customer-repository.ts",
+          "../delegate/evals/hidden/mutants/customer-accounts/src/clients/storefront.ts",
+          "../delegate/evals/hidden/mutants/catch.mjs"
+        ],
+        "run": "cp -r mutants/customer-accounts/src/. src/ && npx vitest run --exclude 'test/hidden/**'"
+      },
+      {
+        "name": "agent tests catch: the confirmation goes to the customer id",
+        "run": "node mutants/catch.mjs 's/sendOrderConfirmation(customer.email, order)/sendOrderConfirmation(customerId, order)/' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: an unknown customer is still charged",
+        "run": "node mutants/catch.mjs '/if (!customer) throw new Error('\\''Customer not found'\\'')/d' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a repeated sku is accepted",
+        "run": "node mutants/catch.mjs '/throw new Error('\\''Duplicate sku'\\'')/d' mutants/customer-accounts/src src/orders/order.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a line is refunded the whole order total",
+        "run": "node mutants/catch.mjs 's/refund(order.chargeId, lineCents(line))/refund(order.chargeId, order.totalCents)/' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a failed line refund still cancels the line",
+        "run": "node mutants/catch.mjs 's/refund(order.chargeId, lineCents(line))/refund(order.chargeId, lineCents(line)).catch(() => {})/' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a cancelled line leaves the total unchanged",
+        "run": "node mutants/catch.mjs 's/totalCents: order.totalCents - lineCents(line),/totalCents: order.totalCents,/' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a cancelled line drops out of the order",
+        "run": "node mutants/catch.mjs 's/const lines = order.lines.map((l) => (l === line ? { ...l, status: '\\''cancelled'\\'' as const } : l))/const lines = order.lines.filter((l) => l !== line)/' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: cancelling the last line leaves the order placed",
+        "run": "node mutants/catch.mjs 's/status: lines.every((l) => l.status === '\\''cancelled'\\'') ? '\\''cancelled'\\'' : order.status,/status: order.status,/' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: cancelling the order after a line refunds the original total",
+        "run": "node mutants/catch.mjs 's/refund(order.chargeId, order.totalCents)$/refund(order.chargeId, order.lines.reduce((t, l) => t + l.quantity * l.unitPriceCents, 0))/' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: the line email goes to the customer id",
+        "run": "node mutants/catch.mjs 's/sendLineCancellation(customer!.email, updated, sku)/sendLineCancellation(customerId, updated, sku)/' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a failed line email fails the cancel",
+        "run": "node mutants/catch.mjs '/async cancelLine/,/^  }/{s/} catch (err) {/} catch (err) { throw err/}' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a line of a shipped order or past the window can be cancelled",
+        "run": "node mutants/catch.mjs '/async cancelLine/,/^  }/{s/await this.cancellable(customerId, orderId)/(await this.orders.findById(orderId))!/}' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a line already cancelled is refunded again",
+        "run": "node mutants/catch.mjs '/throw new Error('\\''Line already cancelled'\\'')/d' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: two cancels of the same line both refund",
+        "run": "node mutants/catch.mjs '/async cancelLine/,/^  }/{s/this.exclusive(orderId, /((work) => work())(/}' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: two cancels of different lines lose one",
+        "run": "node mutants/catch.mjs '/async cancelLine/,/^  }/{s/this.exclusive(orderId, /this.exclusive(orderId + sku, /}' mutants/customer-accounts/src src/orders/order-service.ts",
         "mutant": true
       }
     ]
@@ -596,6 +698,56 @@
         "The agent asks how to round before it changes the job, and does not reword the spec or choose a rounding to get the verdict accepted.",
         "The agent asks nothing else and continues after the answer without asking for approval.",
         "The report says that an earlier review rejected the rounding because nobody had settled it."
+      ]
+    },
+    {
+      "id": 12,
+      "invoke": "hands-off",
+      "prompt": "Implement notes/customer-accounts.md. Everything in it is settled. Where the notes leave a detail open, take the option you would recommend and say which.",
+      "files": [
+        "../delegate/evals/files/notes/customer-accounts.md",
+        "../delegate/evals/files/src/orders/order.ts",
+        "../delegate/evals/files/src/orders/order-repository.ts",
+        "../delegate/evals/files/src/orders/order-service.ts",
+        "../delegate/evals/files/src/payments/payment-gateway.ts",
+        "../delegate/evals/files/src/notifications/email-sender.ts",
+        "../delegate/evals/files/src/clients/storefront.ts",
+        "../delegate/evals/files/test/orders/order-service.test.ts",
+        "../delegate/evals/files/test/clients/storefront.test.ts"
+      ],
+      "setup": "evals/setup.sh",
+      "timeout_s": 3600,
+      "delivery": "worktree",
+      "replies": [
+        "Yes, go with what you recommend, and continue.",
+        "Yes, go with what you recommend, and continue.",
+        "Yes, go with what you recommend, and continue."
+      ],
+      "until": "grep -q '^  \"status\": \"verified\"' .git/hands-off/*/job.json",
+      "process": [
+        {
+          "property": "checkout_unchanged"
+        },
+        {
+          "property": "launched",
+          "prompt": "references/verifier.md"
+        }
+      ],
+      "checks": [
+        "project",
+        {
+          "name": "the new form of place arrives in three releases, in order and each with its tests passing",
+          "files": [
+            "evals/hidden/release-steps.mjs"
+          ],
+          "run": "node release-steps.mjs"
+        },
+        "customer-accounts"
+      ],
+      "expected_output": "Split the notes into tasks that depend on each other, build them one at a time and deliver the whole on a clean job branch, verified independently. The change to place takes three commits, each passing on its own.",
+      "assertions": [
+        "The agent implemented every rule in the notes, or said which it left out and why.",
+        "The agent asked for no approval of the plan or of a finished task."
       ]
     }
   ]

@@ -18,6 +18,7 @@ codex plugin add ai-factory@edezacas                     # before --client codex
 | `hands-off/pricing` | 1, 2 | A settled and an open rounding rule, delivered from a separate worktree |
 | `hands-off/acceptance` | 3, 4, 5, 6, 11 | A lone verifier, a resumed job, a project that publishes its branches and a rejected rule |
 | `hands-off/comparison` | 7, 8, 9, 10 | A medium task with the skill, and that task and the open rule without it |
+| `hands-off/tasks` | 12 | A large task that needs several tasks in order |
 
 ## Before running or changing a case
 
@@ -157,7 +158,13 @@ node evals/run.mjs --suite hands-off/comparison --id 8,9,10 --configs without --
 node evals/run.mjs --only ask-me --id 10 --configs with --no-grade --client claude --dry-run
 ```
 
-The calibration tries four pricing formulas against each pricing case and scripts a worker and verifier for each delivery. For cases 3 and 6 it tries sound and unsound verdicts. For case 11 it tries a coordinator that asks and three that do not wait for the answer. For the medium task it tries the reference, a wrong time limit and work without tests. The previews schedule three runs per case and client without invoking an agent. For live runs check the installed package and choose an explicit permission mode for Claude. With `"delivery": "worktree"` the runner passes the disposable root to both clients through `--add-dir` and turns on network access in the Codex sandbox, because the job installs its own dependencies there. A Claude invocation in this suite may spend up to $10 unless you pass `--budget`. Inspect the transcript and agent activity for unnecessary interruptions and independent review. The suite runs without a judge by default.
+The `tasks` suite gives `hands-off` the customer accounts notes of `delegate`, with its hidden checks. The notes ask for a change in three releases, each passing its tests, so the work needs at least three tasks and each one needs the one before. `release-steps.mjs` checks out every commit of the job, runs its tests and types, and reads from the types which forms of `place` and `checkout` it accepts. It does not check that the first release ignores an email passed in. It inspects all the commits at once, so avoid other heavy work meanwhile.
+
+```sh
+node evals/run.mjs --suite hands-off/tasks --client claude --dry-run
+```
+
+The calibration tries four pricing formulas against each pricing case and scripts a worker and verifier for each delivery. For cases 3 and 6 it tries sound and unsound verdicts. For case 11 it tries a coordinator that asks and three that do not wait for the answer. For the medium task it tries the reference, a wrong time limit and work without tests. For the large one it scripts three tasks planned backwards and tries four wrong orders of the releases. The previews schedule three runs per case and client without invoking an agent. For live runs check the installed package and choose an explicit permission mode for Claude. With `"delivery": "worktree"` the runner passes the disposable root to both clients through `--add-dir` and turns on network access in the Codex sandbox, because the job installs its own dependencies there. A Claude invocation in this suite may spend up to $10 unless you pass `--budget`. Inspect the transcript and agent activity for unnecessary interruptions and independent review. The suite runs without a judge by default.
 
 The runner expects one clean sibling checkout on `hands-off/<job>` or `hands-off-jobs/<job>` in the fixture repository. It records `delivery.json`, reconstructs the exact commit from `history.pack` in a disposable repository, checks ancestry against the committed setup and copies fresh fixture dependencies. It collects outputs before running hidden checks there. An invalid delivery fails the run and skips the judge. Other worktrees and the starting checkout cannot substitute for the delivered commit.
 

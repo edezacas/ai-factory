@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { expandChecks } from '../../../../evals/lib.mjs';
 import { recordRun } from '../../../../evals/evidence.mjs';
 import { deliveryCopy, jobState } from '../../../../evals/delivery.mjs';
@@ -86,7 +86,11 @@ async function prepare(t, c) {
   const client = c.conversation ? 'claude-code' : 'codex';
   const { original, root: dir, run } = fixture(t, null, client);
   copy(app + '/.', original);
-  for (const file of c.files) copyFileSync(join(root, '..', file), join(original, basename(file)));
+  for (const file of c.files) {
+    const target = join(original, file.slice(file.indexOf('/files/') + 7));
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(join(root, '..', file), target);
+  }
   git(original, 'add', '.');
   git(original, 'commit', '--amend', '--no-edit', '-q');
   execFileSync('bash', ['-e', join(root, '..', c.setup)], { cwd: original, stdio: 'pipe', env: { ...process.env, TMPDIR: dir,
@@ -327,3 +331,100 @@ test('order management checks accept the reference, reject broken code and miss 
   const failed = c.checks.filter(check => probe(cwd, check).status !== 0).map(check => check.name);
   assert.deepEqual(failed, c.checks.filter(check => check.mutant).map(check => check.name));
 });
+
+const accounts = join(root, '../../delegate/evals/hidden/mutants/customer-accounts/src');
+const FORMS = {
+  both: `place(customerId: string, lines: OrderLine[]): Promise<Order>
+  place(customerId: string, email: string, lines: OrderLine[]): Promise<Order>
+  async place(customerId: string, second: string | OrderLine[], third: OrderLine[] = []): Promise<Order> {
+    const lines = typeof second === 'string' ? third : second
+`,
+  new: 'async place(customerId: string, lines: OrderLine[]): Promise<Order> {\n',
+};
+
+// The reference with `place` accepting both forms or only the new one, and `checkout` on either.
+function accountsAt(cwd, place, migrated) {
+  copy(accounts + '/.', join(cwd, 'src'));
+  const service = join(cwd, 'src/orders/order-service.ts');
+  const reference = readFileSync(service, 'utf8');
+  assert.ok(reference.includes(FORMS.new));
+  writeFileSync(service, reference.replace(FORMS.new, FORMS[place]));
+  if (!migrated) copyFileSync(join(root, '../../delegate/evals/files/src/clients/storefront.ts'), join(cwd, 'src/clients/storefront.ts'));
+  // The seeded tests build the service without a customer store.
+  rmSync(join(cwd, 'test/orders'), { recursive: true, force: true });
+  rmSync(join(cwd, 'test/clients'), { recursive: true, force: true });
+  mkdirSync(join(cwd, 'test/clients'), { recursive: true });
+  write(cwd, 'test/clients/storefront.test.ts', `import { expect, it } from 'vitest'
+import { checkout } from '../../src/clients/storefront'
+it('takes ${migrated ? 'no' : 'an'} email', () => expect(checkout.length).toBe(${migrated ? 3 : 4}))
+`);
+}
+
+const STEPS = { expand: ['both', false], migrate: ['both', true], contract: ['new', true] };
+const releases = c => c.checks.find(check => check.files?.some(file => file.endsWith('release-steps.mjs')));
+
+test('case 12 delivers three dependent tasks in the order of their releases', async t => {
+  const c = all.find(c => c.id === 12);
+  const { original, dir, run, record } = await prepare(t, c);
+  const { path } = run('start');
+  run(['baseline', install]);
+  const storefront = ['src/clients/storefront.ts', 'test/clients/storefront.test.ts'];
+  const service = 'src/orders/order-service.ts';
+  const expanded = [service, 'src/orders/order.ts', 'src/notifications/email-sender.ts', 'src/customers/customer.ts',
+    'src/customers/customer-repository.ts', 'test/orders/order-service.test.ts', 'test/orders/order.test.ts', storefront[1]];
+  // Planned backwards, so only the dependencies give the order.
+  run('plan', { request: c.prompt, spec: 'place(customerId, lines) replaces place(customerId, email, lines) in three releases',
+    tasks: [{ id: 'contract', after: ['migrate'], files: [service], brief: 'Remove the old form.' },
+      { id: 'migrate', after: ['expand'], files: storefront, brief: 'Move the storefront.' },
+      { id: 'expand', after: [], files: expanded, brief: 'Accept both forms.' }] });
+  for (const [id, state] of Object.entries(STEPS)) {
+    assert.deepEqual(run('dispatch').tasks.filter(task => task.state === 'running').map(task => task.id), [id]);
+    accountsAt(path, ...state);
+    run('close ' + id);
+  }
+  const packet = run('review');
+  run('verdict', verdict(packet, 'pass', 'three releases'));
+  await record.observe({ input: c.prompt, response: 'Done', actors: { launches: [{ prompt: 'Read references/verifier.md' }] } });
+  const evidence = await record.finish();
+  const { cwd, job } = await deliveryCopy(original, dir, evidence);
+  assert.equal((await jobState(original, job)).verified, true);
+  copy(join(app, 'node_modules'), cwd);
+  const { status, stdout, stderr } = probe(cwd, releases(c));
+  assert.equal(status, 0, stdout + stderr);
+  assert.deepEqual(stdout.split('\n').filter(line => line.startsWith('{')).map(line => JSON.parse(line).phase), Object.keys(STEPS));
+  // The scripted worker tests almost nothing, so every seeded mistake gets through.
+  const missed = c.checks.filter(check => probe(cwd, check).status !== 0).map(check => check.name);
+  assert.deepEqual(missed, c.checks.filter(check => check.mutant).map(check => check.name));
+});
+
+for (const [name, states, problem] of [
+  ['everything in one task', ['contract'], /No commit leaves the code at: expand\nNo commit leaves the code at: migrate/],
+  ['the storefront moved together with the removal', ['expand', 'contract'], /No commit leaves the code at: migrate/],
+  ['the old form removed before the storefront moves', ['expand', ['new', false], 'contract'], /does not pass on its own[^]*unexpected mix/],
+  ['the old form brought back', ['expand', 'migrate', 'contract', 'migrate', 'contract'], /goes back to an earlier step/],
+]) {
+  test('the release check rejects ' + name, t => {
+    const c = all.find(c => c.id === 12);
+    const cwd = mkdtempSync(join(tmpdir(), 'releases-'));
+    t.after(() => rmSync(cwd, { force: true, recursive: true }));
+    copy(app + '/.', cwd);
+    for (const file of c.files) {
+      const target = join(cwd, file.slice(file.indexOf('/files/') + 7));
+      mkdirSync(dirname(target), { recursive: true });
+      copyFileSync(join(root, '..', file), target);
+    }
+    git(cwd, 'init', '-q');
+    const commit = message => {
+      git(cwd, 'add', '-A');
+      git(cwd, '-c', 'user.name=eval', '-c', 'user.email=eval@example.invalid', 'commit', '-qm', message);
+    };
+    commit('fixture');
+    for (const state of states) {
+      accountsAt(cwd, ...(STEPS[state] ?? state));
+      commit('task');
+    }
+    const { status, stdout, stderr } = probe(cwd, releases(c));
+    assert.equal(status, 1, stdout + stderr);
+    assert.match(stdout, problem);
+  });
+}

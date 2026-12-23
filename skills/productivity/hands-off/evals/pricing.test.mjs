@@ -68,8 +68,8 @@ test('named invocations never schedule the absent skill on an unfiltered Claude 
     cwd: join(import.meta.dirname, '../../../..'), env: { PATH: '' }, encoding: 'utf8',
   });
   assert.equal(status, 0, stderr);
-  // Eleven cases three times, and the three plain ones also without the skill.
-  assert.match(stdout, /42 agent runs/);
+  // Twelve cases three times, and the three plain ones also without the skill.
+  assert.match(stdout, /45 agent runs/);
   assert.match(stderr, /--permission-mode/);
 });
 
@@ -89,9 +89,14 @@ test('the comparison gives both sides the same work and grades it alike', () => 
   const question = '**Q1. Should I round the discount to the nearest cent?**\nWhy: it is usual.\nInstead: rounding down.';
   assert.equal(conversationFor(asked)([{ response: question }]).input, 'Round the discount up to a whole cent.');
   // The checks are those of the supervised workflow, so its results stay comparable.
-  const supervised = load('../../delegate/evals/evals.json').checkGroups['order-management'];
-  assert.deepEqual(checkGroups['order-management'], supervised.map(check =>
-    check.files ? { ...check, files: check.files.map(file => '../delegate/' + file) } : check));
+  const { checkGroups: supervised, evals: stages } = load('../../delegate/evals/evals.json');
+  const borrowed = checks => checks.map(check =>
+    check.files ? { ...check, files: check.files.map(file => '../delegate/' + file) } : check);
+  assert.deepEqual(checkGroups['order-management'], borrowed(supervised['order-management']));
+  // Its first check runs the tests, which `project` already does here.
+  assert.deepEqual(checkGroups['customer-accounts'], borrowed(supervised['customer-accounts'].slice(1)));
+  const [large, staged] = [evals.find(c => c.id === 12), stages.find(c => c.id === 11)];
+  assert.deepEqual([large.prompt, large.files], [staged.prompt, staged.files.map(file => '../delegate/' + file)]);
 });
 
 test('the rule to ask is committed for every client and leaves the pending edits of the other cases', t => {

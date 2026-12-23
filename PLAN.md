@@ -6,7 +6,7 @@ Only the next steps. An item is deleted when it is done.
 
 Resume from [PROGRESS.md](PROGRESS.md). The workflow gives the agent more independence and leaves the intent and the important decisions to the developer. Judge each step by that: it finishes without needless questions, and it asks before settling a consequential choice. Record cost and quality beside it. Read [the eval guide](evals/README.md) before changing or running cases. Every live run waits for the user's authorization.
 
-1. Add a live case with [several dependent tasks](docs/hands-off.md#acceptance-cases). Every live job so far used one or two.
+1. Run case 12, a job with [several dependent tasks](docs/hands-off.md#acceptance-cases), on Claude Code. Every live job so far used one or two. It is calibrated offline. Start with one run, because it costs several times more than the other cases, and complete three if the case holds.
 2. Run the suites on Codex with the packages from this branch and record the results in [measurements](docs/measurements.md).
 3. Decide on M18 of the [review](docs/hands-off/REVIEW.md), and bump the plugin to 0.26.0 when merging (M12).
 
