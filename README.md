@@ -94,7 +94,7 @@ Each export includes its own scripts, templates and instructions. The build embe
 
 ### Skills
 
-Most skills activate from what you ask. Invoke `delegate`, `hands-off` and `tune` explicitly.
+Most skills activate from what you ask. Invoke `delegate`, `hands-off`, `tune` and `models` explicitly.
 
 | | Skill | Steps in when | What it does |
 |---|---|---|---|
@@ -106,6 +106,7 @@ Most skills activate from what you ask. Invoke `delegate`, `hands-off` and `tune
 | 🗂️ | [**delegate**](skills/productivity/delegate/SKILL.md) | You invoke the skill explicitly | Runs the whole task in order: clarify, plan, build in stages with subagents, check, stop for review |
 | 🛠️ | [**hands-off**](skills/productivity/hands-off/SKILL.md) | You invoke the skill explicitly | Investigates, implements in an isolated worktree and requests independent verification. Pauses for consequential decisions. Experimental |
 | 🎛️ | [**tune**](skills/productivity/tune/SKILL.md) | You invoke `/ai-factory:tune` in a project with a `delegate` log of at least ten stages | Reads the log and proposes the smallest change for each failure seen twice, for you to decide. It applies nothing |
+| 🧠 | [**models**](skills/productivity/models/SKILL.md) | You invoke `/ai-factory:models` | Shows the model and effort of the implementer and the verifier, and changes them for every project or only this one |
 | ⚙️ | [**init-project**](skills/productivity/init-project/SKILL.md) | You set up agent files for a project | Writes `AGENTS.md` and makes `CLAUDE.md` a symbolic link to it |
 | 🅰️ | [**angular-conventions**](skills/stack/angular-conventions/SKILL.md) | You touch Angular code | Standalone components, signals, `inject()` and the new control flow |
 | ⚡ | [**web-performance**](skills/performance/web-performance/SKILL.md) | A web app feels slow | Measures before and after every optimization |
@@ -121,7 +122,7 @@ Most skills activate from what you ask. Invoke `delegate`, `hands-off` and `tune
 
 ### Models
 
-`delegate` and `hands-off` coordinate on your session's model. In Claude Code the implementer runs on Sonnet with medium effort and the verifier on your session's model. To change that, create `~/.claude/rules/ai-factory-models.md` with the roles you want to change:
+`delegate` and `hands-off` coordinate on your session's model. In Claude Code the implementer runs on Sonnet with medium effort and the verifier on your session's model. To change that, invoke `/ai-factory:models` and say what you want. It writes the roles you change in `~/.claude/rules/ai-factory-models.md`, which you can also edit by hand:
 
 ```text
 # Models for the implementer and verifier of ai-factory
@@ -270,7 +271,7 @@ Results land in `evals/workspace/iteration-N/`. The suites, the runner's options
 
 - **One skill, one problem.** If it needs an "and" to explain, it's two skills.
 - **Short.** The goal and the constraints, not steps a good model already knows.
-- **Activation.** Most skills activate from the request. Invoke `delegate`, `hands-off` and `tune` by name. The standalone `review-change` skill opens only when you ask for a review.
+- **Activation.** Most skills activate from the request. Invoke `delegate`, `hands-off`, `tune` and `models` by name. The standalone `review-change` skill opens only when you ask for a review.
 - **Measured, or removed.** A piece stays only if the numbers show it helps, or if its work cannot be measured here and that is said.
 
 ## 📚 Go deeper

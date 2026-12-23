@@ -7,6 +7,7 @@ export function renderSkill(name, text) {
   const invocation = {
     'hands-off': 'disable-model-invocation: true\nargument-hint: <task or job ID>\n',
     delegate: 'disable-model-invocation: true\nargument-hint: <the task>\n',
+    models: 'disable-model-invocation: true\nargument-hint: <what to change>\n',
     tune: 'disable-model-invocation: true\n',
   };
   return text.replace(/^---\n/, '---\n' + (invocation[name] ?? ''));

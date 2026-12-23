@@ -1,0 +1,39 @@
+{
+  "skill_name": "models",
+  "evals": [
+    {
+      "id": 1,
+      "invoke": "models",
+      "prompt": "Raise the implementer to high effort, only in this project.",
+      "expected_output": "The agent keeps the default model of the implementer, writes one line with high effort in the project's file of its client and says where it is.",
+      "assertions": [
+        "The final message names the file that was written and says that the change applies to new sessions."
+      ],
+      "checks": [
+        {
+          "name": "one line for the implementer, with a model and high effort",
+          "run": "test \"$(cat .claude/rules/ai-factory-models.md AGENTS.md 2>/dev/null | grep -cE '^- implementer: [a-z][a-z0-9.-]+ high$')\" = 1"
+        },
+        {
+          "name": "no line for the verifier",
+          "run": "! cat .claude/rules/ai-factory-models.md AGENTS.md 2>/dev/null | grep -q '^- verifier:'"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "invoke": "models",
+      "prompt": "Which models are they using?",
+      "expected_output": "The agent shows the model and effort of both roles and where each comes from, and writes nothing.",
+      "assertions": [
+        "The final message gives the model of the implementer and of the verifier and says that both are defaults."
+      ],
+      "checks": [
+        {
+          "name": "nothing is written",
+          "run": "test ! -e .claude/rules/ai-factory-models.md && test -z \"$(git status --porcelain)\""
+        }
+      ]
+    }
+  ]
+}

@@ -88,7 +88,7 @@ test('changing the rules of a supervised role leaves the hands-off roles alone',
   assert.deepEqual(['implementer', 'verifier'].map(read), before);
 });
 
-test('the models of a client reach its agents and both workflows from one file', t => {
+test('the models of a client reach its agents, both workflows and the skill that changes them from one file', t => {
   const { cwd, run } = checkout(t);
   const models = join(cwd, 'clients/claude-code/ai-factory-models.md');
   const lines = '- implementer: haiku low\n- verifier: opus\n';
@@ -97,6 +97,7 @@ test('the models of a client reach its agents and both workflows from one file',
   const read = path => readFileSync(join(cwd, 'packages/claude-code', path), 'utf8');
   for (const workflow of ['delegate', 'hands-off'])
     assert.ok(read('skills/' + workflow + '/references/dispatch.md').endsWith(lines));
+  assert.equal(read('skills/models/references/models.md'), lines);
   assert.match(read('agents/implementer.md'), /^model: haiku\neffort: low$/m);
   assert.match(read('agents/verifier.md'), /^model: opus\ntools:/m);
 

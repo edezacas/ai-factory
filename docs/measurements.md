@@ -29,6 +29,7 @@ Every row is three runs per side unless it says otherwise. Iterations 1 to 129 w
 | `init-project` 0.1 | 147 | Opus | Read in 9 of 9. On `/init` it wrote only `CLAUDE.md` in 6 of 6 runs, with and without |
 | `init-project` 0.2 | 150 | Opus | Read in 12 of 12, 0 of 3 in the guard case. `AGENTS.md` with `CLAUDE.md` linked to it in 9 of 9 with the skill and 0 of 9 without, over three cases. The `agent_docs/` case, 3 of 3 against 0 of 3, tests a convention the skill defines |
 | `web-performance` | 148 | Opus | Read in 3 of 3 on a page that feels slow, 0 of 12 on advice questions, 0 of 3 in the guard case. In the one case it opens, pass rate 1 [0.75-1] against 0.5 [0.5-0.75], not separated |
+| `models` 0.1.0, called by name with no run without it | 257 | Sonnet | Raised the effort of one role in the project's file, keeping its model and leaving the other role alone, in 3 of 3. Showed both roles and wrote nothing in 3 of 3. $0.07 a run. Not tried: the user's file, existing lines, a request that does not say which projects, and Codex |
 
 ## Hands-on, five real tasks
 

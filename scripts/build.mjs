@@ -91,6 +91,7 @@ async function build(client, check) {
     for (const [workflow, dispatch] of [['delegate', join(source, 'dispatch.md')],
       ['hands-off', join(overlay, 'hands-off/references/dispatch.md')]])
       write('skills/' + workflow + '/references/dispatch.md', readFileSync(dispatch, 'utf8') + '\n' + models);
+    write('skills/models/references/models.md', models);
     for (const [name, meta] of Object.entries(json(join(root, 'roles/catalog.json')))) {
       const body = readFileSync(join(root, 'roles', name + '.md'), 'utf8');
       const required = meta.skills.map(skillBody);
