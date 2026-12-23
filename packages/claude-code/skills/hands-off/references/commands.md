@@ -77,10 +77,12 @@ node "<skill-dir>/assets/job.mjs" <action> <job> [argument]
 - **Git hooks** are skipped. Run before closing any check that only a hook has, and mention it in the report.
 - **Listed files that Git ignores** are rejected. If the product needs one, track it through the ignore rules and list them in the task. If it is local only, `revise` the list and make the code work without it.
 
-**After a failure** inspect the message, `failures`, `remaining` and task state. Three attempts exhaust the job. Preserve its branch and diagnostics.
+**After a failure** inspect the message, `failures`, `remaining` and task state. Three attempts exhaust the job, and then only `status`, `continue` and `abandon` work.
 
 - **Costs an attempt.** A failed check, a change outside the task's files, a listed file missing from the commit or a failed review.
 - **Costs nothing.** A missing command, a failed setup, staged conflicts or files that change during the checks. Repair and repeat.
+
+**`continue <job>`** takes `{"request":"verbatim reply"}` when the job is exhausted and the user agrees to go on. It saves the reply with the requests and gives three more attempts. The tasks, their edits, the spec and the decisions stay as they were. If the reply changes a task or the spec, use `revise` or `correct` next.
 
 ## Verify
 

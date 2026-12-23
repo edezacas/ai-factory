@@ -27,6 +27,7 @@ Only the coordinator advances shared progress. The implementer receives one task
 | Hold or answer | Suspend affected tasks and their dependents before committing a choice. A task held before it started leaves other ready work available. A started task keeps its edits in the job worktree and blocks every dispatch until its answer. Record the answer on each affected hold. Revise dependent briefs before dispatch. |
 | Close a task | Check scope and tests against the same candidate, on top of every integrated task. Reject changes made between checking and committing. Record the expected parent and tree before updating the job branch. If interrupted, inspect Git and finish recording a commit exactly once or report the mismatch. |
 | Correct | Return a reproducible failure to the responsible task. Charge an attempt once, even across a restart. A failed gate or review cannot become a user answer. |
+| Continue | Only on an exhausted job and with the user's reply. Save it with the requests, restore the attempts and keep the tasks, edits, spec, decisions and recorded failures. |
 | Verify | Require all tasks integrated, a clean candidate, the full gate and a fresh independent review against intent and spec. Recheck candidate identity after review. Missing evidence or unavailable independent review leaves the result unverified. |
 | Deliver | Report the verified revision and retained job worktree. Preserve evidence and unresolved work. |
 | Abandon | Only at the user's request. Require a clean worktree, then remove it with the review copy and the private state. Keep the branch unless its commits are held elsewhere. |
@@ -58,6 +59,6 @@ Use the [eval conventions](../../evals/README.md) and real disposable Git reposi
 | Resume in the same local repository | Confirm both clients can access the common Git directory and sibling worktrees. Cross-clone transfer is outside the current contract. |
 | Stop before planning when the baseline fails | How often a broken check unrelated to the request stops a job, and whether the report lets the user repair it. |
 | One task at a time | Record elapsed time and how long independent tasks wait, including behind a question in a started task. |
-| Three failed closes or failed reviews across the job | Count failed task checks, changes outside the scope and failed final gates. A missing command, a failed setup and other failures outside the change cost nothing, so watch for loops on them. Holds, an unavailable check and client restarts never reset the budget. |
+| Three failed closes or failed reviews across the job | Count failed task checks, changes outside the scope and failed final gates. A missing command, a failed setup and other failures outside the change cost nothing, so watch for loops on them. Holds, an unavailable check and client restarts never reset the budget. Only the user's reply to an exhausted job does. |
 
 The [offline cases](../../skills/productivity/hands-off/evals/) test these mechanisms with real Git and simulated worker results. The [live runs](../measurements.md#hands-off-live-trials) cover decisions, independent review, time and cost on Claude Code.

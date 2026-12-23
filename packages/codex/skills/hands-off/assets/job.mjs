@@ -210,7 +210,16 @@ function run(repo, dir) {
   }
   if (job.status === 'verified') clean();
   if (action === 'status') return job;
-  requireThat(job.status !== 'exhausted', 'Correction budget exhausted');
+  if (action === 'continue') {
+    requireThat(job.status === 'exhausted', 'The job is not exhausted');
+    const { request } = input('request');
+    requireThat(text(request), 'Expected the words of the user');
+    job.requests.push(request);
+    Object.assign(job, { status: 'active', remaining: 3 });
+    save();
+    return summary(job);
+  }
+  requireThat(job.status !== 'exhausted', 'Correction attempts exhausted. Ask the user, then continue with their reply');
   if (action === 'baseline') {
     requireThat(!job.tasks.length, 'Baseline already established');
     const project = join(job.path, 'harness.json');

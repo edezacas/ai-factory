@@ -22,7 +22,7 @@ One problem still blocks trusting the workflow with autonomous work.
 | Engineering skills | Good | Composed at build time with `--check` in CI, so changes to the testing, design and review rules propagate. The verifier gets only the criteria. Atomic build | Generic workers see the installed skills |
 | Autonomy and decisions | Weak guarantees | Only the coordinator asks the user. `hold` and `answer` let independent work continue | Nothing prevents `close` without `hold`. Nothing proves that the stored request and decisions are the user's words |
 | Execution | Correct Git | Real isolation. Renames, binaries and deletions integrate | None known |
-| State and recovery | Mixed | Correct lock and exactly-once recovery after Git advances, both tested. No data loss found | Exhaustion is final |
+| State and recovery | Mixed | Correct lock and exactly-once recovery after Git advances, both tested. No data loss found | None known |
 | Verification | Sound mechanics, unguaranteed independence | Verdict bound to head and revision, full gate at review, recheck in `status` | Nothing proves who wrote a verdict |
 | Tests and evals | Strong offline, unproven live | Real Git, SIGKILL recovery, delivery rebuilt from a pack, a hidden test that separates four rounding rules | About 2 of 12 acceptance cases have a live case |
 | User experience | Unmeasured, predictable friction | Simple build and export, resume by job ID | Only the end of a run shows whether workers ignored their limits |

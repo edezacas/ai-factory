@@ -155,6 +155,48 @@ test('failed closes and final review failures spend the same persistent budget',
   run('review', undefined, /exhausted/);
 });
 
+test('an exhausted job goes on with the reply of the user and keeps its work', t => {
+  const { run, root, job } = candidate(t, spec, 'one');
+  run('continue', { request: 'Go on' }, /not exhausted/i);
+  const { head, revision } = run('review');
+  run('verdict', { head, revision, verdict: 'fail', evidence: 'Missing newline' });
+  run('correct', { tasks: [{ ...task('fix'), files: ['one.txt'] }] });
+  run('dispatch');
+  write(job.path, 'one.txt', 'one\n');
+  write(root, 'block', 'gate disabled');
+  for (let i = 0; i < 2; i++) run('close fix', undefined, /FAIL/);
+  const before = run('status');
+  run('close fix', undefined, /ask the user[^]*continue/i);
+  for (const words of [{}, { request: ' ' }]) run('continue', words, /words of the user/i);
+  assert.equal(run('status').status, 'exhausted');
+
+  const reply = 'Go on, the gate is back.';
+  run('continue', { request: reply });
+  assert.deepEqual(run('status'), { ...before, status: 'active', remaining: 3, requests: [request, reply] });
+  assert.equal(readFileSync(join(job.path, 'one.txt'), 'utf8'), 'one\n');
+  rmSync(join(root, 'block'));
+  run('close fix');
+  const packet = run('review');
+  assert.deepEqual(packet.requests, [request, reply]);
+  run('verdict', pass(packet));
+  assert.equal(run('status').status, 'verified');
+});
+
+test('continuing after a rejected review still needs a correction', t => {
+  const { run } = candidate(t);
+  for (let i = 0; i < 3; i++) {
+    const { head, revision } = run('review');
+    run('verdict', { head, revision, verdict: 'fail', evidence: 'Finding ' + i });
+    if (i < 2) run('correct', { spec: spec + '\none.txt has one line ' + i });
+  }
+  assert.equal(run('status').status, 'exhausted');
+  run('continue', { request: 'Go on' });
+  run('review', undefined, /correct the failed candidate/i);
+  run('correct', { spec });
+  run('verdict', pass(run('review')));
+  assert.equal(run('status').status, 'verified');
+});
+
 function ignoring(t, gate) {
   const { root, original, run } = fixture(t, gate);
   write(original, '.gitignore', '*.local\ndeps\n');

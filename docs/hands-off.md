@@ -80,7 +80,7 @@ Use the surface the claim is about. Exercise an HTTP contract over HTTP, a UI in
 
 For a failed check, identify the cause and retry with a specific change. When two attempts rely on the same failed premise, test that premise before another fix. Seek a fresh diagnosis if needed. A repeated technical failure alone is no reason to ask the user to choose a fix. Never weaken a criterion, remove a valid test or invent a user answer to continue.
 
-Bound correction attempts across stage checks and final verification. Only defects in the change spend them, never a missing tool or a broken environment. Persist the remaining budget across restarts. At exhaustion, stop with the failing evidence, attempted remedies and a safe resume point. Distinguish an exhausted run from a pending user decision. The retry limit and its accounting need calibration before release.
+Bound correction attempts across stage checks and final verification. Only defects in the change spend them, never a missing tool or a broken environment. Persist the remaining budget across restarts. At exhaustion, stop with the failing evidence and attempted remedies, and [go on only with the user's reply](decisions/hands-off/user-reply-renews-attempts.md). Distinguish an exhausted run from a pending user decision. The retry limit and its accounting need calibration before release.
 
 Keep the original intent, decisions and sources, pending questions and retry history. For each task record its base, dependencies, checks and resulting commit. After an interruption reconcile these with Git before restarting a worker or applying a commit again. A changed candidate or requirement invalidates the previous verdict.
 

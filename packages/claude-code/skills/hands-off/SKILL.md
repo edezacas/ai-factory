@@ -5,7 +5,7 @@ name: hands-off
 description: Use only when invoked by name to take a coding task through implementation, independent verification and correction. Skip for questions, review alone or work needing routine approval checkpoints.
 metadata:
   author: edezacas
-  version: "0.11.4"
+  version: "0.12.0"
 ---
 
 Own the result from the user's request to a verified local branch, without approval checkpoints.
@@ -75,7 +75,7 @@ Document a durable decision the code cannot explain in the task that applies it,
 
 - **Changed technical plan.** Stop the worker and `revise` the task before resuming.
 - **Repeated failure.** Test the premise behind the fixes before another attempt. Seek a fresh diagnosis if needed.
-- **Exhausted job.** Report the premise you tested, the evidence from `failures`, the attempted remedies and the resume point.
+- **Exhausted job.** Stop and report the premise you tested, the evidence from `failures` and the attempted remedies. Ask the user whether to go on and recommend what to change. `continue` with their reply, never on your own.
 - **No subagents.** Report it and never claim independent work.
 - **Never** skip a task because its worker failed, weaken a gate, edit the retry counter, discard user changes or fabricate an answer.
 
