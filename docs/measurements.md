@@ -15,7 +15,7 @@ Every row is three runs per side unless it says otherwise. Iterations 1 to 129 w
 | `delegate`, context | The bookkeeping in scripts removed the rereading of their source | A saving. Context grew a little less, with no simultaneous reference |
 | Verifier and `review-change` | A seeded error under a green suite is caught in 3 of 3 with no false alarm on the correct change | Large changes, and the gain of `review-change` over the verifier alone |
 | `tune` | Proposes only what the log repeats | A real log with a repeated failure |
-| `hands-off` | On a small change it asked for a missing rule in 9 of 10 runs, and in 6 of 6 when a verifier had rejected the rule. On a medium task it finished without questions in 3 of 3. It cost about four times a plain session with the same quality | Several dependent tasks, a coordinator that defends a rule it invented itself, and Codex |
+| `hands-off` | On a small change it asked for a missing rule in 9 of 10 runs, and in 6 of 6 when a verifier had rejected the rule. On a medium task it finished without questions in 3 of 3. It cost about four times a plain session with the same quality | Several dependent tasks beyond one run, a coordinator that defends a rule it invented itself, and Codex |
 
 ## Skills, with and without
 
@@ -402,6 +402,15 @@ Iteration 251 repeated case 11 three times on `hands-off` 0.11.4 on 2026-12-23, 
 
 - **Documenting:** 3 of 3 against 1 of 3 in iteration 250. The two ranges overlap, so the difference is not `separated`. All three named `PRICING.md` in the task and its `files`, and said they would document the rule before the user answered.
 - **The question:** all three again asked only about rounding, changed nothing before the answer and recommended the rounding already in the code. Run 2 said that rounding the discount down differs only at exactly half a cent, but 2008 cents would cost 1808 instead of 1807. Over both iterations, 2 of 6 questions explained an option wrong.
+
+Iteration 252 ran case 12 once on `hands-off` 0.11.4 on 2026-12-23. The task is customer accounts, the large one of `delegate`. It cost $1.59 and took 595 s, with 21 of 22 checks. One run shows that the mechanism works, not how often.
+
+- **Dependent tasks:** four tasks planned as a chain, and a fifth after a review. The three releases arrived in order, and each of the five commits passes its tests and types.
+- **Questions:** none. The report lists the details the notes leave open and the option taken in each.
+- **Quality:** the hidden tests pass, and the agent's tests catch the 15 seeded mistakes.
+- **Verifier:** its first review found that shipping an order while one of its lines is being cancelled loses the `shipped` status, with a green suite. A separate probe confirmed the defect before the correction and its absence after it.
+- **The failed check:** the reference of `delegate` has that same defect, so two tests that the agent wrote for the correction fail on it. The delivered code is right.
+- **An extra review:** the coordinator added a rule about that overlap to the spec, with no source. The second verifier rejected it for that, the coordinator removed the line, kept the code and said so in the report, and the third review passed. The three reviews took 288 s, about half of the run.
 
 ### Hands-off against a plain session
 
