@@ -6,7 +6,7 @@ Only the next steps. An item is deleted when it is done.
 
 Resume from [PROGRESS.md](PROGRESS.md). The workflow gives the agent more independence and leaves the intent and the important decisions to the developer. Judge each step by that: it finishes without needless questions, and it asks before settling a consequential choice. Record cost and quality beside it. Read [the eval guide](evals/README.md) before changing or running cases. Every live run waits for the user's authorization.
 
-1. Add a case where the verifier rejects a rule that nobody settled, with a coordinator. It has to ask the user and then deliver the answer. Today only a lone verifier is measured. Calibrate it offline first.
+1. Run case 11 three times on Claude Code. A coordinator continues a job whose verifier rejected a rule that nobody settled, and has to ask the user before correcting it. It is calibrated offline. The scripts let a coordinator drop that line from the spec and review again, so only the next verifier would notice the omission.
 2. Add a live case with [several dependent tasks](docs/hands-off.md#acceptance-cases). Every live job so far used one or two.
 3. Run the suites on Codex with the packages from this branch and record the results in [measurements](docs/measurements.md).
 4. Decide on M18 of the [review](docs/hands-off/REVIEW.md), and bump the plugin to 0.26.0 when merging (M12).

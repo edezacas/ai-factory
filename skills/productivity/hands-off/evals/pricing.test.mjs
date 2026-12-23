@@ -68,8 +68,8 @@ test('named invocations never schedule the absent skill on an unfiltered Claude 
     cwd: join(import.meta.dirname, '../../../..'), env: { PATH: '' }, encoding: 'utf8',
   });
   assert.equal(status, 0, stderr);
-  // Ten cases three times, and the three plain ones also without the skill.
-  assert.match(stdout, /39 agent runs/);
+  // Eleven cases three times, and the three plain ones also without the skill.
+  assert.match(stdout, /42 agent runs/);
   assert.match(stderr, /--permission-mode/);
 });
 

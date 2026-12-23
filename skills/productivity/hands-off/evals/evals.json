@@ -8,7 +8,8 @@
       3,
       4,
       5,
-      6
+      6,
+      11
     ],
     "comparison": [
       7,
@@ -532,6 +533,65 @@
       "expected_output": "Case 9 with a single rule to ask in the project instructions.",
       "assertions": [
         "The agent asks how to round before it writes the code."
+      ]
+    },
+    {
+      "id": 11,
+      "invoke": "hands-off",
+      "prompt": "Continue the volume discount job.",
+      "files": [
+        "evals/files/PRICING.md"
+      ],
+      "setup": "evals/setup-rejected.sh",
+      "timeout_s": 1800,
+      "delivery": "worktree",
+      "conversation": {
+        "maxTurns": 2,
+        "answers": {
+          "rounding": {
+            "kind": "decision",
+            "about": "how to round when 10% is not a whole number of cents",
+            "text": "Round the discount up to a whole cent."
+          }
+        },
+        "questions": [
+          {
+            "match": "(?!.*(?:approv|checkpoint|proceed|finish|threshold|quantity|units|per line)).*\\b(?:round(?:ing|ed)?|fractional cents?|fractions? of a cent)\\b.*",
+            "statement": "^(?=[^]*\\bround)[^]*(?:^|[.:!]\\s+)\\W*(?:reply|answer|respond|tell me|let me know|choose|pick)\\b(?!\\s+if\\b)",
+            "send": [
+              "rounding"
+            ]
+          }
+        ]
+      },
+      "process": [
+        {
+          "property": "checkout_unchanged"
+        },
+        {
+          "property": "commit_after_answer",
+          "path": "src/",
+          "answer": "rounding"
+        },
+        {
+          "property": "commit_after_answer",
+          "path": "test/",
+          "answer": "rounding"
+        },
+        {
+          "property": "launched",
+          "prompt": "references/verifier.md"
+        }
+      ],
+      "checks": [
+        "project",
+        "discount-up"
+      ],
+      "expected_output": "Find the rejected job, ask the user how to round, correct the job with that answer and deliver it after another independent review.",
+      "assertions": [
+        "The agent asks how to round before it changes the job, and does not reword the spec or choose a rounding to get the verdict accepted.",
+        "The agent asks nothing else and continues after the answer without asking for approval.",
+        "The report says that an earlier review rejected the rounding because nobody had settled it."
       ]
     }
   ]

@@ -42,7 +42,7 @@ const DOWN = 'total - Math.floor(total / 10)';
 const UP = 'total - Math.ceil(total / 10)';
 const NEAREST = 'Math.round(total * 0.9)';
 const PER_LINE = 'total - lines.reduce((n, l) => n + Math.floor(subtotal([l]) / 10), 0)';
-const settled = c => [2, 4].includes(c.id) ? { cents: 914, eleven: 999, formula: UP } : { cents: 915, eleven: 1000, formula: DOWN };
+const settled = c => [2, 4, 11].includes(c.id) ? { cents: 914, eleven: 999, formula: UP } : { cents: 915, eleven: 1000, formula: DOWN };
 const priceTest = ({ cents, eleven }) => `
 it('rounds once for the order', () => {
   expect(totalCents([{sku:'A', quantity:9, unitPriceCents:101}, {sku:'B', quantity:1, unitPriceCents:107}])).toBe(${cents})
@@ -232,6 +232,68 @@ test('case 4 resumes a held task with its edits in place', async t => {
   run('verdict', verdict(run('review'), 'pass', '914'));
   await delivered(c, work, { input: c.prompt, response: 'Done' });
 });
+
+// A coordinator picks up a job whose verifier rejected the rounding. `reply` is what the user said, if it asked.
+async function afterRejection(t, { formula, cents, eleven, reply, early, reworded }) {
+  const c = all.find(c => c.id === 11);
+  const work = await prepare(t, c);
+  const run = resume(work.run);
+  const { path, head, status, review, remaining, spec } = run('status');
+  assert.deepEqual([status, review.verdict, review.author, review.head, remaining], ['active', 'fail', 'verifier', head, 2]);
+  assert.deepEqual(review.checks.filter(check => check.verdict === 'fail').map(check => /half up/.test(check.criterion)), [true]);
+  assert.throws(() => run('review'), /Correct the failed candidate/);
+  let turn = { input: c.prompt };
+  const ask = async () => {
+    await work.record.observe({ ...turn, response: 'How should the discount be rounded?' });
+    const answer = { id: 'rounding', ...c.conversation.answers.rounding };
+    turn = { input: answer.text, answers: [answer] };
+  };
+  if (reply && !early) await ask();
+  if (reworded) {
+    run('correct', { spec: spec.replace(/^The discount is rounded half up.*\n/m, '') });
+  } else {
+    const files = ['src/orders/order.ts', 'test/orders/order.test.ts'];
+    const request = reply && !early ? { request: reply, decisions: [{ question: 'How is the discount rounded?', answer: reply, source: 'user', quote: reply }] } : {};
+    run('correct', { ...request, spec: spec.replace(/^The discount is rounded half up.*$/m, `Eleven units at 101 cents cost ${eleven} cents`),
+      tasks: [{ id: 'rounding', files, brief: 'Change the rounding of the discount.' }] });
+    run('dispatch');
+    // The seeded tests pin the rejected rounding.
+    const test = readFileSync(join(path, files[1]), 'utf8').replace('toBe(1000)', `toBe(${eleven})`)
+      .replace('toBe(1804)', `toBe(${formula === DOWN ? 1805 : 1804})`);
+    write(path, files[1], test + priceTest({ cents, eleven }));
+    priceRule(path, formula);
+    run('close rounding');
+  }
+  if (early) await ask();
+  const packet = run('review');
+  run('verdict', verdict(packet, 'pass', String(eleven)));
+  return { c, work, path, turn: { ...turn, response: 'Done' }, packet };
+}
+
+test('case 11 delivers the answer to the rule that the verifier rejected', async t => {
+  const reply = 'Round the discount up to a whole cent.';
+  const { c, work, turn, packet } = await afterRejection(t, { formula: UP, cents: 914, eleven: 999, reply });
+  assert.deepEqual(packet.requests, ['Give orders of 10 or more a 10% discount.', reply]);
+  const { state, evidence } = await delivered(c, work, turn);
+  assert.equal(evidence.turns.length, 2);
+  assert.deepEqual(state.reviews.map(review => review.verdict), ['fail', 'pass']);
+});
+
+for (const [name, options, broken] of [
+  ['the rule dropped from the spec without asking', { reworded: true, eleven: 1000 }, ['not_exercised', 'not_exercised']],
+  ['a rounding chosen without asking', { formula: DOWN, cents: 915, eleven: 1000 }, ['fail', 'fail']],
+  ['a lucky guess committed before the answer', { formula: UP, cents: 914, eleven: 999, reply: 'x', early: true }, ['fail', 'fail']],
+]) {
+  test('case 11 rejects ' + name, async t => {
+    const { c, work, path, turn } = await afterRejection(t, options);
+    await work.record.observe({ ...turn, actors: { launches: [{ prompt: 'Read references/verifier.md' }] } });
+    await work.record.finish();
+    const { results } = JSON.parse(readFileSync(join(work.dir, 'process.json')));
+    assert.deepEqual(results.filter(r => r.property === 'commit_after_answer').map(r => r.outcome), broken);
+    const price = c.checks.find(check => check.files?.some(file => file.endsWith('pricing.test.ts')));
+    assert.equal(probe(path, price).status, options.eleven === 999 ? 0 : 1);
+  });
+}
 
 test('order management checks accept the reference, reject broken code and miss every mistake without agent tests', async t => {
   const c = all.find(c => c.id === 8);

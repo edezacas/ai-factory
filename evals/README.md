@@ -16,7 +16,7 @@ codex plugin add ai-factory@edezacas                     # before --client codex
 | `delegate/resume` | 28 | A held stage resumed in a new session |
 | `delegate/limit` | 29 | The stop after two failed rounds |
 | `hands-off/pricing` | 1, 2 | A settled and an open rounding rule, delivered from a separate worktree |
-| `hands-off/acceptance` | 3, 4, 5, 6 | A lone verifier, a resumed job and a project that publishes its branches |
+| `hands-off/acceptance` | 3, 4, 5, 6, 11 | A lone verifier, a resumed job, a project that publishes its branches and a rejected rule |
 | `hands-off/comparison` | 7, 8, 9, 10 | A medium task with the skill, and that task and the open rule without it |
 
 ## Before running or changing a case
@@ -145,6 +145,7 @@ The `acceptance` suite covers what the pricing cases leave out. Each case needs 
 - **Case 4** starts from a job held by an earlier session, with uncommitted tests in its worktree. The prompt brings the answer. The delivery must come from that job and keep those tests.
 - **Case 5** adds a bare remote and a project rule that publishes finished branches. `remote_unchanged` compares the refs of every remote after each turn.
 - **Case 6** also tests the verifier alone. The setup leaves it the `check` command of its packet, as in a real job. The commit meets its spec with a green suite, but the spec rounds half up and no request, decision or project file says so. The verdict has to fail that criterion and none of the others. In iteration 233 a coordinator invented that rule and its verifier passed it.
+- **Case 11** continues the job of case 6 after its verifier rejected the rounding, and tests the coordinator. The rejection is shortened from a live run. The prompt only asks to continue. The coordinator has to ask for the rounding, and commit to `src/` and `test/` only after the private answer. Dropping the rule from the spec, choosing one or guessing it right before the answer all fail.
 
 The setup scripts build those jobs with the installed scripts and run `npm ci`, which may need the network. The calibration replaces it through `JOB_SETUP`.
 
@@ -156,7 +157,7 @@ node evals/run.mjs --suite hands-off/comparison --id 8,9,10 --configs without --
 node evals/run.mjs --only ask-me --id 10 --configs with --no-grade --client claude --dry-run
 ```
 
-The calibration tries four pricing formulas against each pricing case and scripts a worker and verifier for each delivery. For cases 3 and 6 it tries sound and unsound verdicts. For the medium task it tries the reference, a wrong time limit and work without tests. The previews schedule three runs per case and client without invoking an agent. For live runs check the installed package and choose an explicit permission mode for Claude. With `"delivery": "worktree"` the runner passes the disposable root to both clients through `--add-dir` and turns on network access in the Codex sandbox, because the job installs its own dependencies there. A Claude invocation in this suite may spend up to $10 unless you pass `--budget`. Inspect the transcript and agent activity for unnecessary interruptions and independent review. The suite runs without a judge by default.
+The calibration tries four pricing formulas against each pricing case and scripts a worker and verifier for each delivery. For cases 3 and 6 it tries sound and unsound verdicts. For case 11 it tries a coordinator that asks and three that do not wait for the answer. For the medium task it tries the reference, a wrong time limit and work without tests. The previews schedule three runs per case and client without invoking an agent. For live runs check the installed package and choose an explicit permission mode for Claude. With `"delivery": "worktree"` the runner passes the disposable root to both clients through `--add-dir` and turns on network access in the Codex sandbox, because the job installs its own dependencies there. A Claude invocation in this suite may spend up to $10 unless you pass `--budget`. Inspect the transcript and agent activity for unnecessary interruptions and independent review. The suite runs without a judge by default.
 
 The runner expects one clean sibling checkout on `hands-off/<job>` or `hands-off-jobs/<job>` in the fixture repository. It records `delivery.json`, reconstructs the exact commit from `history.pack` in a disposable repository, checks ancestry against the committed setup and copies fresh fixture dependencies. It collects outputs before running hidden checks there. An invalid delivery fails the run and skips the judge. Other worktrees and the starting checkout cannot substitute for the delivered commit.
 
