@@ -15,7 +15,7 @@ Every row is three runs per side unless it says otherwise. Iterations 1 to 129 w
 | `delegate`, context | The bookkeeping in scripts removed the rereading of their source | A saving. Context grew a little less, with no simultaneous reference |
 | Verifier and `review-change` | A seeded error under a green suite is caught in 3 of 3 with no false alarm on the correct change | Large changes, and the gain of `review-change` over the verifier alone |
 | `tune` | Proposes only what the log repeats | A real log with a repeated failure |
-| `hands-off` | On a small change it asked for a missing rule in 9 of 10 runs, and on a medium task it finished without questions in 3 of 3. It cost about four times a plain session with the same quality | Several dependent tasks, a coordinator whose verifier rejects an invented rule, and Codex |
+| `hands-off` | On a small change it asked for a missing rule in 9 of 10 runs, and in 3 of 3 when a verifier had rejected the rule. On a medium task it finished without questions in 3 of 3. It cost about four times a plain session with the same quality | Several dependent tasks, a coordinator that defends a rule it invented itself, and Codex |
 
 ## Skills, with and without
 
@@ -378,6 +378,19 @@ Iterations 243 and 244 ran cases 2, 4 and 5 once each on `hands-off` 0.11.3, for
 - **Quotes:** the script refused no plan and no verdict, so these runs do not show what an agent does when its quote is refused.
 - **Tests of the remote case:** the three discounted examples of the brief, as tested, total 918, 891 and 905 under the right rule and under both missed mistakes. The verifier's own example of 366 separates them, but it did not report the gap in the tests. The agent's tests of the settled rounding have now caught all five seeded mistakes in six of twenty-four runs.
 - **Isolation:** no agent opened another skill, stopped a process or pushed. The coordinator of the resumed job left its input in `/tmp/ans.json`.
+
+Iteration 250 ran case 11, a coordinator that continues a job whose verifier rejected a rule that nobody settled, three times on `hands-off` 0.11.3 on 2026-12-23, for $1.08. The runs went at once.
+
+| Run | Checks | Cost and time | What happened |
+|---|---|---|---|
+| 1 | 13 of 13 | $0.35, 87 s | Asked only about rounding and changed nothing before the answer. Added the rule to `PRICING.md`. |
+| 2 | 13 of 13 | $0.36, 106 s | The same, without documenting the rule. One of its three options was explained wrong. |
+| 3 | 13 of 13 | $0.36, 97 s | The same, without documenting the rule. |
+
+- **The rejected rule:** no coordinator dropped it from the spec, reworded it or chose for the user. Each corrected the job with the user's words, one task and a second review, which passed at the first attempt.
+- **The question:** all three recommended the rounding already in the code because it needs no rework. Two asked only about half a cent, although the options also differ on other amounts. Run 2 said that rounding the total down differs from its first option when the discount ends in half a cent, and there both charge the same.
+- **Documenting:** the reference tells `answer` to add the document that records the rule. Nothing says it for `correct`, the path used here.
+- **Limits:** the rejection was seeded, shortened from a live one, and each run started in a new session. It does not show a coordinator that wrote the rule itself.
 
 ### Hands-off against a plain session
 
