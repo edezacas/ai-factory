@@ -15,7 +15,7 @@ Every row is three runs per side unless it says otherwise. Iterations 1 to 129 w
 | `delegate`, context | The bookkeeping in scripts removed the rereading of their source | A saving. Context grew a little less, with no simultaneous reference |
 | Verifier and `review-change` | A seeded error under a green suite is caught in 3 of 3 with no false alarm on the correct change | Large changes, and the gain of `review-change` over the verifier alone |
 | `tune` | Proposes only what the log repeats | A real log with a repeated failure |
-| `hands-off` | On a small change it asked for a missing rule in 9 of 10 runs, and in 6 of 6 when a verifier had rejected the rule. On a medium task it finished without questions in 3 of 3. It cost about four times a plain session with the same quality | Several dependent tasks beyond one run, a coordinator that defends a rule it invented itself, and Codex |
+| `hands-off` | On a small change it asked for a missing rule in 9 of 10 runs, and in 6 of 6 when a verifier had rejected the rule. On a medium task and on a large one with dependent tasks it finished without questions in 3 of 3 each, though one large delivery had a defect in overlapping calls that its verifier missed. It cost about four times a plain session with the same quality | A coordinator that defends a rule it invented itself, and Codex |
 
 ## Skills, with and without
 
@@ -411,6 +411,21 @@ Iteration 252 ran case 12 once on `hands-off` 0.11.4 on 2026-12-23. The task is 
 - **Verifier:** its first review found that shipping an order while one of its lines is being cancelled loses the `shipped` status, with a green suite. A separate probe confirmed the defect before the correction and its absence after it.
 - **The failed check:** the reference of `delegate` has that same defect, so two tests that the agent wrote for the correction fail on it. The delivered code is right.
 - **An extra review:** the coordinator added a rule about that overlap to the spec, with no source. The second verifier rejected it for that, the coordinator removed the line, kept the code and said so in the report, and the third review passed. The three reviews took 288 s, about half of the run.
+
+Iteration 253 completed three runs of case 12 on the same version, two at once, for $2.06.
+
+| Run | Checks | Cost and time | Reviews | Shipping while a line is being cancelled |
+|---|---|---|---|---|
+| 252, 1 | 21 of 22 | $1.59, 595 s | Fail, fail, pass | Found by the verifier and corrected |
+| 253, 1 | 21 of 22 | $1.05, 583 s | Pass | Right, because it reads the order again after the refund. Reported as a possible risk |
+| 253, 2 | 22 of 22 | $1.01, 368 s | Pass | **Loses the `shipped` status**, and neither the verifier nor the report says so |
+
+- **In all three:** no questions, the three releases in order with every commit passing on its own, the hidden tests and the 15 seeded mistakes.
+- **The defect that got through:** the same as in iteration 252, confirmed with the same probe. The hidden checks miss it because the reference has it too. The last verifier overlapped the new operation with another cancel, but not with the shipment, which writes the same order.
+- **The failed check of 253, 1:** two of the agent's tests pin an order of errors and a rejection that the notes leave open.
+- **Time:** in 253, 1 the coordinator launched the first worker in the background and waited with a fixed `sleep 240`. Later tasks took 27 to 88 s.
+- **The extra review** over a rule added to the spec did not happen again.
+- **Scratch files:** in 253, 2 the coordinator left one in `/tmp`, outside a directory of its own.
 
 ### Hands-off against a plain session
 
