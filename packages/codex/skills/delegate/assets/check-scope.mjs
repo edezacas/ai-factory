@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Fails if a file outside the task file's "## Files" section changed since the base.
+// Fails if a file outside the task file's "## Files" section changed since the base,
+// or if Git ignores a listed file, because the commit would silently leave it out.
 // Usage: node check-scope.mjs <task file> [--base <ref>]   (from the project root; the script itself lives in the delegate skill's assets/)
 import { execFileSync } from 'node:child_process';
 import { posix, relative, sep } from 'node:path';
@@ -20,11 +21,11 @@ const VERSION = (() => {
 })();
 const [task, flag, base = 'HEAD'] = process.argv.slice(2);
 
-function finish(result, outOfScope, code) {
+function finish(result, outOfScope, code, ignored) {
   mkdirSync('.harness', { recursive: true });
   if (!existsSync('.harness/.gitignore')) writeFileSync('.harness/.gitignore', '*\n');
   appendFileSync(LOG, JSON.stringify({
-    ts: new Date().toISOString(), script: 'check-scope', version: VERSION, result, task, base, outOfScope,
+    ts: new Date().toISOString(), script: 'check-scope', version: VERSION, result, task, base, outOfScope, ignored,
     durationMs: Date.now() - start, close: process.env.DELEGATE_CLOSE ?? null,
   }) + '\n');
   process.exit(code);
@@ -64,6 +65,17 @@ const outOfScope = [...changed].filter(f => !allowed.has(f));
 if (outOfScope.length) {
   console.log(`check-scope: FAIL, outside ${task}:\n${outOfScope.map(f => `  ${f}`).join('\n')}`);
   finish('fail', outOfScope, 1);
+}
+// Only the path that starts a line is listed. Its description can mention others, such as `.env`.
+// Git rejects a path outside the repository.
+const listed = [...section.matchAll(/^- `([^`]+)`/gm)].map(m => m[1].trim()).filter(f => !/^(\/|\.\.\/)/.test(f));
+const ignored = listed.length
+  ? git('--literal-pathspecs', 'ls-files', '--others', '--ignored', '--exclude-standard', '--', ...listed).filter(f => listed.includes(f))
+  : [];
+if (ignored.length) {
+  console.log(`check-scope: FAIL, Git ignores these files of ${task}, so the commit would leave them out:\n${ignored.map(f => `  ${f}`).join('\n')}
+Change the ignore rules in this stage, or take local files off the list and make the code work without them.`);
+  finish('fail', [], 1, ignored);
 }
 console.log(`check-scope: pass (${changed.size} files changed since ${base})`);
 finish('pass', [], 0);

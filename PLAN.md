@@ -6,8 +6,7 @@ Only the next steps. An item is deleted when it is done.
 
 The workflow gives the agent more independence and leaves the intent and the important decisions to the developer. Judge each change by that: it finishes without needless questions, and it asks before settling a consequential choice. The live runs on Claude Code are done, as the user decided on 2026-12-23.
 
-1. Open a pull request from `hands-off` to `master`, when the user says so.
-2. If it is going to be used on Codex, run the suites there first and record the results in [measurements](docs/measurements.md). Every live run waits for the user's authorization.
+- If it is going to be used on Codex, run the suites there first and record the results in [measurements](docs/measurements.md). Every live run waits for the user's authorization.
 
 Fix only wrong code, an invented rule, lost work or a push without permission. The weak tests that agents write for a settled rounding rule are a known limit.
 

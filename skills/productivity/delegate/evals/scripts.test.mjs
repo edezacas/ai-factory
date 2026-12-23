@@ -249,6 +249,42 @@ test('stage commits the stage with its message when the gate and the scope pass'
   assert.deepEqual(log(p.dir).map(l => [l.script, l.result]), [['gate', 'pass'], ['check-scope', 'pass'], ['stage', 'pass']]);
 });
 
+test('stage commits nothing while Git ignores a listed file, and closes once it is no longer ignored', () => {
+  const p = project({
+    'harness.json': JSON.stringify({ gate: [{ name: 'tests', run: pass }] }),
+    ...planned('docs/plans/w/', '01.md'), '.gitignore': 'gen/\n', 'src/a.ts': 'a',
+    'docs/plans/w/01.md': '## Files\n\n- `.gitignore`: x\n- `src/a.ts`: x\n- `gen/año.ts`: new\n',
+  });
+  p.write('src/a.ts', 'a2');
+  p.write('gen/año.ts', '1');
+  const before = head(p);
+  // The plan or the ignore rules are wrong, not the work, so these do not count as failed rounds.
+  for (let i = 0; i < 2; i++) {
+    const r = run('stage.mjs', p.dir, 'docs/plans/w/01.md', 'stage 1');
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /gen\/año\.ts/);
+    assert.doesNotMatch(r.stdout, /two failed rounds/);
+    assert.equal(head(p), before);
+  }
+  assert.equal(log(p.dir).at(-1).result, 'fail');
+  assert.deepEqual(log(p.dir).at(-1).ignored, ['gen/año.ts']);
+  p.write('.gitignore', '');
+  const r = run('stage.mjs', p.dir, 'docs/plans/w/01.md', 'stage 1');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(p.git('show', 'HEAD:gen/año.ts').toString(), '1');
+});
+
+test('check-scope passes a tracked file that matches an ignore rule, and an ignored name that a line only mentions', () => {
+  const p = project({ 'task.md': '## Files\n\n- `gen/a.ts`: reads `.env`\n', 'gen/a.ts': '1' });
+  p.write('.gitignore', 'gen/\n.env\n');
+  p.git('add', '-A');
+  p.git('commit', '-qm', 'ignore');
+  p.write('gen/a.ts', '2');
+  p.write('.env', 'x');
+  const r = run('check-scope.mjs', p.dir, 'task.md');
+  assert.equal(r.status, 0, r.stdout);
+});
+
 test('stage commits nothing when the gate fails, and shows why', () => {
   const p = stageProject(fail);
   p.write('src/a.ts', 'a2');
