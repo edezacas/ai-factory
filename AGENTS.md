@@ -19,7 +19,7 @@ node --test skills/productivity/delegate/evals/calibrate.mjs  # calibration, nee
 ```
 skills/<category>/<skill>/   # SKILL.md, assets/, evals/ (cases, files/, hidden/ for checks)
 roles/                       # role bodies shared by every client
-clients/<client>/            # what the build needs per client
+clients/<client>/            # what the build needs per client; default models in ai-factory-models.md
 packages/<client>/           # generated; edit the inputs and rebuild
 evals/README.md              # how to run and write evals, with their traps
 evals/clients/<client>.mjs   # what the runner needs per client; contract in evals/lib.mjs

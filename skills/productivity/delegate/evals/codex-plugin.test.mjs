@@ -72,14 +72,10 @@ test('install the Codex plugin from a Git marketplace and close stages without r
   const dispatch = readFileSync(join(skill, 'references/dispatch.md'), 'utf8');
   assert.match(dispatch, /`default`/);
   assert.doesNotMatch(dispatch, /registered as an agent type/);
-  const agents = JSON.parse(readFileSync(join(root, 'clients/codex/agents.json'), 'utf8'));
+  assert.ok(dispatch.endsWith(readFileSync(join(root, 'clients/codex/ai-factory-models.md'), 'utf8')));
   for (const name of ['implementer', 'verifier']) {
     const file = 'ai-factory-' + name + '.toml';
-    const row = dispatch.split('\n').find(line => line.includes('../../agents/' + file));
-    const options = row.split('|').at(-2).trim();
-    const actual = options === 'Omit both fields' ? {} : JSON.parse(options.slice(1, -1));
-    assert.notEqual(actual.model, 'inherit');
-    assert.deepEqual({ model: 'inherit', ...actual }, agents[name]);
+    assert.ok(dispatch.includes('../../agents/' + file));
     const body = readFileSync(join(skill, '../../agents', file), 'utf8');
     assert.equal(existsSync(join(profile, 'agents', file)), false);
     assert.ok(body.includes('developer_instructions = '));

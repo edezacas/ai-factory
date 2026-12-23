@@ -119,6 +119,18 @@ Most skills activate from what you ask. Invoke `delegate`, `hands-off` and `tune
 
 `hands-off` starts fresh general-purpose agents with [their own role files](docs/hands-off.md#shared-engineering-rules). Each implementer receives `tdd` and `code-design`. The verifier applies the review criteria from `review-change` automatically and returns JSON so the coordinator can request corrections.
 
+### Models
+
+`delegate` and `hands-off` coordinate on your session's model. In Claude Code the implementer runs on Sonnet with medium effort and the verifier on your session's model. To change that, create `~/.claude/rules/ai-factory-models.md` with the roles you want to change:
+
+```text
+# Models for the implementer and verifier of ai-factory
+- implementer: opus medium
+- verifier: fable high
+```
+
+Each line has a role, a model (`sonnet`, `opus`, `haiku`, `fable` or `inherit`) and an optional reasoning effort. It applies to new sessions, and plugin updates leave it alone. The same file in a project's `.claude/rules/` wins there, and what you ask for in a request wins over both. On Codex use the model's full name, such as `gpt-6.2-sol`, and put the lines in `~/.codex/AGENTS.md` or in the project's `AGENTS.md`. The defaults are in [`clients/`](clients/claude-code/ai-factory-models.md), one file per client.
+
 ## 🧭 Three ways to work
 
 ### Hands-on
@@ -158,11 +170,7 @@ The work stays on its own branch with one commit per stage, and you merge it. `d
 
 Subagents inherit the session’s permissions. Keep Git approvals available so the main session can create the branch and commit passing stages.
 
-The implementer requests low reasoning effort. The verifier uses your Codex subagent defaults. Both inherit the session model unless you configure a subagent model. To override the effort for one project, add this line to its `AGENTS.md`:
-
-```text
-For ai-factory, use medium reasoning effort for the implementer.
-```
+The implementer runs on `gpt-6.2-sol` with medium reasoning effort and the verifier on the same model with high, unless you [choose others](#models).
 
 </details>
 
@@ -196,7 +204,7 @@ codex --add-dir .. -c sandbox_workspace_write.network_access=true
 | **Good for** | A limited quota, quick changes | Order and traceability, work that spans sessions | Work you can describe through observable outcomes |
 | **Cost** | Baseline | About 2.3 times for one session, about twice on a large task, measured in November 2026 on an earlier version | About 4 times on one medium task, measured with Sonnet |
 | **Quality** | Baseline | Equal results on hidden tests and seeded errors | Equal on that task. With a business rule missing it asked in 15 of 16 runs, and a plain session in none of 3 |
-| **Main session** | Measured on Sonnet and Opus | Your strongest model. Every figure here was measured with Opus | Coordinates workers and a fresh verifier |
+| **Main session** | Measured on Sonnet and Opus | Your strongest model. Every figure here was measured with Opus | Coordinates workers and a fresh verifier. Measured with Sonnet in every role, except one run coordinated by Opus |
 
 ## 📊 How we know it works
 

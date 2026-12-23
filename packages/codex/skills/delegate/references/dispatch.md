@@ -4,13 +4,22 @@ Resolve all paths below, scripts and templates relative to the directory contain
 
 Spawn a fresh child with no conversation history (`fork_turns: "none"`) for each stage. Launch a verifier only at the user's request. Both inherit the parent sandbox and approval policy.
 
-Pass the listed fields directly to `spawn_agent`. Omit `model` or `reasoning_effort` when absent from the role’s options so Codex applies its defaults. Follow explicit user or project `AGENTS.md` overrides for each role.
+Launch each role on its model below.
 
-| Role | Packaged instructions | Task input | Spawn options |
-| --- | --- | --- | --- |
-| `ai-factory-implementer` | `../../agents/ai-factory-implementer.toml` | Task file path | `{"reasoning_effort":"low"}` |
-| `ai-factory-verifier` | `../../agents/ai-factory-verifier.toml` | Plan path and starting Git commit | Omit both fields |
+| Role | Packaged instructions | Task input |
+| --- | --- | --- |
+| `ai-factory-implementer` | `../../agents/ai-factory-implementer.toml` | Task file path |
+| `ai-factory-verifier` | `../../agents/ai-factory-verifier.toml` | Plan path and starting Git commit |
 
 Use agent type `default`. Give the child only the task input and this instruction, substituting the absolute path for its role: "Read <role file> first and follow its complete developer_instructions, including the embedded skills. Stop and report if you cannot read it."
 
 Retain the implementer identifier until the stage closes. Resume that same child with the failed gate or scope output and any user authorization specific to the correction. In a new session without that child, launch a fresh implementer with the updated task path. If it reports that it cannot safely correct the failure, stop and ask the user. Leave the correction to the implementer.
+
+# Models
+
+- implementer: gpt-6.2-sol medium
+- verifier: gpt-6.2-sol high
+
+Each line is a role, its model and an optional reasoning effort. Pass them to `spawn_agent` as `model` and `reasoning_effort` on every launch of that role. For `inherit` omit `model`, and without an effort omit `reasoning_effort`, so Codex applies its defaults.
+
+These are the defaults. A line for the same role in the `AGENTS.md` of the project or the user replaces the default, and the project's wins. What the user asks for in the request wins over every line.

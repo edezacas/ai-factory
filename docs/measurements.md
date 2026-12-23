@@ -454,6 +454,14 @@ Iteration 255 repeated those three runs on `hands-off` 0.11.5, for $1.18. That v
 - **Documenting:** the three jobs added the rule to `PRICING.md`.
 - **The question:** all three asked only about rounding, before any code. Run 2 said that rounding the total down differs from its first option only at exactly half a cent, but 1001 cents would cost 900 instead of 901.
 
+Iteration 256 ran case 2 once on `hands-off` 0.13.0 on 2026-12-23, to see whether each role gets its own model, for $0.78 and 194 s. The session was Opus 5.5 and the project had an `ai-factory-models.md` with only `verifier: sonnet low`.
+
+- **Default:** the coordinator launched the implementer with `sonnet` and `medium`, which the project file did not mention.
+- **Override:** it launched the verifier with `sonnet` and `low`, although the default is the session's model.
+- **Used:** both agents ran on Sonnet 5.6 and the coordinator on Opus 5.5. The trace shows the effort requested, not the one applied.
+- **Delivery:** 13 of 13 checks, verified at the first review.
+- **Limits:** one run, with the file in the project. A file of the user, `delegate` and Codex were not tried.
+
 ### Hands-off against a plain session
 
 This compares cost, quality and whether a missing rule is asked. The workflow is [a choice of how to work](decisions/hands-off/separate-skill.md), so a plain session matching its quality does not decide whether to keep it.

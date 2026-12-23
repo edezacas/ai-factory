@@ -87,12 +87,16 @@ async function build(client, check) {
     }
     const overlay = join(source, 'skills');
     if (existsSync(overlay)) cpSync(overlay, join(output, 'skills'), { recursive: true });
-    const dispatch = readFileSync(join(source, 'dispatch.md'), 'utf8');
-    write('skills/delegate/references/dispatch.md', adapter.renderDispatch?.(dispatch) ?? dispatch);
+    const models = readFileSync(join(source, 'ai-factory-models.md'), 'utf8');
+    for (const [workflow, dispatch] of [['delegate', join(source, 'dispatch.md')],
+      ['hands-off', join(overlay, 'hands-off/references/dispatch.md')]])
+      write('skills/' + workflow + '/references/dispatch.md', readFileSync(dispatch, 'utf8') + '\n' + models);
     for (const [name, meta] of Object.entries(json(join(root, 'roles/catalog.json')))) {
       const body = readFileSync(join(root, 'roles', name + '.md'), 'utf8');
       const required = meta.skills.map(skillBody);
-      const agent = adapter.renderAgent({ name, description: meta.description, body, skills: required });
+      const [, model, effort] = models.match(new RegExp('^- ' + name + ': (\\S+)(?: (\\S+))?$', 'm')) ?? [];
+      if (!model) throw new Error('No model for ' + name + ' in the ai-factory-models.md of ' + client);
+      const agent = adapter.renderAgent({ name, description: meta.description, body, skills: required, model, effort });
       write(agent.path, agent.text);
     }
     for (const [name, rules] of Object.entries(handsOffRoles)) {

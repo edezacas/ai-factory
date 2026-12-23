@@ -3,7 +3,7 @@ name: delegate
 description: Use only when invoked by name with a coding task of any size. Plan the work, delegate one stage at a time, run scripted checks and stop at agreed checkpoints. Do not use it to answer a question.
 metadata:
   author: edezacas
-  version: "0.20.7"
+  version: "0.21.0"
 ---
 
 - Speak the user's language throughout, even after reading English files or reports.

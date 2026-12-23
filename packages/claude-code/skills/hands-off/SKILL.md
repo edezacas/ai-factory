@@ -5,7 +5,7 @@ name: hands-off
 description: Use only when invoked by name to take a coding task through implementation, independent verification and correction. Skip for questions, review alone or work needing routine approval checkpoints.
 metadata:
   author: edezacas
-  version: "0.12.0"
+  version: "0.13.0"
 ---
 
 Own the result from the user's request to a verified local branch, without approval checkpoints.
@@ -69,7 +69,7 @@ Document a durable decision the code cannot explain in the task that applies it,
 
 ## 3. Build one task at a time
 
-1. `dispatch` and [launch a fresh subagent](references/dispatch.md) with only the absolute paths of [implementer.md](references/implementer.md) and its task `file`. Tell it to read the role file in full first and apply its testing and design rules.
+1. `dispatch` and [launch a fresh subagent on the model of its role](references/dispatch.md) with only the absolute paths of [implementer.md](references/implementer.md) and its task `file`. Tell it to read the role file in full first and apply its testing and design rules.
 2. Inspect its changes, open issues, new behaviour against the request and a test that caught each wrong reading. Settle or hold new choices as above. Return defects to the same worker.
 3. `close` and check the returned state. On failure give the worker the diagnostic and retry.
 
@@ -82,7 +82,7 @@ Document a durable decision the code cannot explain in the task that applies it,
 ## 4. Verify
 
 1. `review` once every task is integrated.
-2. Launch a fresh subagent with only the absolute paths of [verifier.md](references/verifier.md) and the printed `packet`. Tell it to read both, apply the full review criteria and write its JSON to the packet's `verdict` path. Add no summary, report, opinion or history.
+2. Launch a fresh subagent on the model of its role with only the absolute paths of [verifier.md](references/verifier.md) and the printed `packet`. Tell it to read both, apply the full review criteria and write its JSON to the packet's `verdict` path. Add no summary, report, opinion or history.
 3. `verdict` reads that file. Never write or edit it yourself. If rejected, repeat from step 1.
 
 - **`fail`.** Reproduce the finding, then `correct` and review again. If the code is right, correct only the spec against the original request. If nobody settled a rule, ask the user and `correct` with their reply as `request` and decision.

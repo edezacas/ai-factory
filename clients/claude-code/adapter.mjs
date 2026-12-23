@@ -12,9 +12,9 @@ export function renderSkill(name, text) {
   return text.replace(/^---\n/, '---\n' + (invocation[name] ?? ''));
 }
 
-export function renderAgent({ name, description, body, skills }) {
-  const { model, tools } = fields[name];
+export function renderAgent({ name, description, body, skills, model, effort }) {
+  const { tools } = fields[name];
   const header = ['---', 'name: ' + name, 'description: ' + JSON.stringify(description),
-    'model: ' + model, 'tools: ' + tools, 'skills:', ...skills.map(s => '  - ' + s.name), '---'];
+    'model: ' + model, ...(effort ? ['effort: ' + effort] : []), 'tools: ' + tools, 'skills:', ...skills.map(s => '  - ' + s.name), '---'];
   return { path: 'agents/' + name + '.md', text: header.join('\n') + '\n\n' + body };
 }

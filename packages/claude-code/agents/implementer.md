@@ -2,6 +2,7 @@
 name: implementer
 description: "Implements one stage of a plan from its task file, in TDD, only within the files the task lists. Launched by the delegate skill with the path of the task file."
 model: sonnet
+effort: medium
 tools: Read, Edit, Write, Bash, Grep, Glob
 skills:
   - tdd
