@@ -37,8 +37,6 @@ Each finding is demonstrated (D), confirmed by reading the code (C) or a risk ar
 |---|---|---|---|---|---|---|
 | M10 | `scripts/standalone.mjs:5,26` | A fixed client list and client-specific dispatch text inside the script | C | Breaks "adding a client touches only `clients/<client>/`" | Read clients from `clients/` and move the text to each client | S |
 | M11 | `scripts/standalone.mjs:22-29` | The exported `delegate` differs from the plugin. The Claude implementer loses `model: sonnet` and its limited tools, the Codex implementer loses `reasoning_effort: low` | D, comparing generated dispatch files | The measured `delegate` figures do not apply to the export, and the README implies equivalence | Render model and effort from `agents.json`, or document the difference | S |
-| M12 | `package.json:3` | The plugin version stays at 0.25.6, the same as `master`, while a skill is added | C | The Codex preflight and the plugin cache may not pick up hands-off | Bump to 0.26.0 when merging | S |
-| M18 | `evals/evidence.mjs:75` | `checkout_unchanged` ignores ignored files and `.git/config` | D, deleting `.env`, rewriting `node_modules` and setting `core.hooksPath` all passed | An `npm install` in the original checkout goes undetected | Digest the top-level ignored entries and the config | S |
 
 ## What to simplify or remove
 
@@ -58,12 +56,8 @@ Each finding is demonstrated (D), confirmed by reading the code (C) or a risk ar
 
 ## What live runs must still show
 
-1. Decision quality. It asks only when needed, before any affected commit, and applies an answer that is not the default.
-2. A verifier that really runs with empty context and only the packet, whose JSON arrives unchanged and which catches a seeded defect or an incomplete spec. No live case covers this yet.
-3. Whether a print-mode turn waits for its worker in each client.
-4. Write access to sibling folders in each client.
-5. Dependency setup in the job worktree and the review copy, its time, disk use and correctness.
-6. Whether `spawn_agent` with `fork_turns: "none"` works for hands-off on Codex.
-7. Resumption across sessions and clients with a real agent.
-8. The real exhaustion rate of the budget, cost, latency and growth of the coordinator's context.
-9. No unauthorized external action. The fixture has no remote that would reveal a push.
+The [live runs on Claude Code](../measurements.md#hands-off-live-trials) cover decisions, the independent verifier, dependent tasks and resuming a job in a new session. These stay open.
+
+1. Anything on Codex, including whether `spawn_agent` with `fork_turns: "none"` works there and whether a job resumes across clients.
+2. A coordinator that defends a rule it invented itself. The runs seeded the rejection.
+3. Setup time and disk use in a large project, and how often a job exhausts its attempts.

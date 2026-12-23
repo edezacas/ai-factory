@@ -4,13 +4,12 @@ Only the next steps. An item is deleted when it is done.
 
 ## [Hands-off](docs/hands-off.md)
 
-Resume from [PROGRESS.md](PROGRESS.md). The workflow gives the agent more independence and leaves the intent and the important decisions to the developer. Judge each step by that: it finishes without needless questions, and it asks before settling a consequential choice. Record cost and quality beside it. Read [the eval guide](evals/README.md) before changing or running cases. Every live run waits for the user's authorization.
+The workflow gives the agent more independence and leaves the intent and the important decisions to the developer. Judge each change by that: it finishes without needless questions, and it asks before settling a consequential choice. The live runs on Claude Code are done, as the user decided on 2026-12-23.
 
-1. Make the verifier overlap a new operation with each existing one that writes the same data. In [iteration 253](docs/measurements.md#hands-off-live-trials) one of three large deliveries lost a shipment that way and its verifier passed it. Seed that commit in a case for a lone verifier, like cases 3 and 6, and run it before and after the change.
-2. Run the suites on Codex with the packages from this branch and record the results in [measurements](docs/measurements.md).
-3. Decide on M18 of the [review](docs/hands-off/REVIEW.md), and bump the plugin to 0.26.0 when merging (M12).
+1. Open a pull request from `hands-off` to `master`, when the user says so.
+2. If it is going to be used on Codex, run the suites there first and record the results in [measurements](docs/measurements.md). Every live run waits for the user's authorization.
 
-Until then fix only wrong code, an invented rule, lost work or a push without permission. The weak tests that agents write for a settled rounding rule are a known limit.
+Fix only wrong code, an invented rule, lost work or a push without permission. The weak tests that agents write for a settled rounding rule are a known limit.
 
 ## delegate
 

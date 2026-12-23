@@ -1,10 +1,10 @@
 # Hands-off implementation spec
 
-The [behaviour and acceptance cases](../hands-off.md) define success. This spec maps them to the code, the state that must survive a restart and the evidence to collect. See [the plan](../../PLAN.md) for what is left and [PROGRESS.md](../../PROGRESS.md) to resume development. The [review](REVIEW.md) lists where the implementation does not yet meet this spec.
+The [behaviour and acceptance cases](../hands-off.md) define success. This spec maps them to the code, the state that must survive a restart and the evidence to collect. See [the plan](../../PLAN.md) for what is left. The [review](REVIEW.md) lists where the implementation does not yet meet this spec.
 
 ## What survives a change of client
 
-The versioned `PROGRESS.md` at the repository root tracks development of the skill. The following contract applies to a job the installed skill runs in a user's project. The current implementation supports a different client on the same local clone. Discover jobs with `list` and reconcile a selected job with `status`. Jobs live under `hands-off/<id>/` in the common Git directory. The private state, paths and worktrees stay on that machine. Pushing a branch does not transfer a job.
+This contract applies to a job the installed skill runs in a user's project. The current implementation supports a different client on the same local clone. Discover jobs with `list` and reconcile a selected job with `status`. Jobs live under `hands-off/<id>/` in the common Git directory. The private state, paths and worktrees stay on that machine. Pushing a branch does not transfer a job.
 
 | Record | Minimum information to recover |
 |---|---|
@@ -60,4 +60,4 @@ Use the [eval conventions](../../evals/README.md) and real disposable Git reposi
 | One task at a time | Record elapsed time and how long independent tasks wait, including behind a question in a started task. |
 | Three failed closes or failed reviews across the job | Count failed task checks, changes outside the scope and failed final gates. A missing command, a failed setup and other failures outside the change cost nothing, so watch for loops on them. Holds, an unavailable check and client restarts never reset the budget. |
 
-The [offline cases](../../skills/productivity/hands-off/evals/) test these mechanisms with real Git and simulated worker results. Live runs are still needed to evaluate decision quality, independent review, latency and quota use.
+The [offline cases](../../skills/productivity/hands-off/evals/) test these mechanisms with real Git and simulated worker results. The [live runs](../measurements.md#hands-off-live-trials) cover decisions, independent review, time and cost on Claude Code.

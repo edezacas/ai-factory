@@ -26,7 +26,6 @@ evals/clients/<client>.mjs   # what the runner needs per client; contract in eva
 docs/decisions/<domain>/     # one record per decision of the kit, with its reason
 docs/measurements.md         # every measured result; add a row when a measurement decides something
 PLAN.md                      # only the next steps; delete an item when it is done
-PROGRESS.md                  # read before resuming hands-off development and update at handoff
 docs/ideas.md                # ideas waiting for a condition
 ```
 

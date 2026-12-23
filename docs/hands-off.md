@@ -4,7 +4,7 @@
 
 Invoke `hands-off` by name with a coding task. A clear request should take one prompt to a verified result. An ambiguous request should cost the user only the decisions that matter. Once answered, work continues without asking the user to confirm a summary, approve a plan, review each stage or request verification.
 
-The [choice of a separate skill](decisions/hands-off/separate-skill.md) keeps `delegate` available for supervised work. This document describes the target behaviour. See the [implementation spec](hands-off/SPEC.md), [review](hands-off/REVIEW.md), [remaining work](../PLAN.md) and [session handoff](../PROGRESS.md).
+The [choice of a separate skill](decisions/hands-off/separate-skill.md) keeps `delegate` available for supervised work. This document describes the target behaviour. See the [implementation spec](hands-off/SPEC.md), [review](hands-off/REVIEW.md) and [remaining work](../PLAN.md).
 
 ## What the user experiences
 

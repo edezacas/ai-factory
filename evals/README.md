@@ -61,7 +61,7 @@ The runner saves a case's optional `process` array with the evidence. For exampl
 Use a repository-relative path and the exact user reply. The first matching reply after the prompt sets the boundary. The question and review markers are literal substrings of the preceding response. Use distinctive text from a controlled example. A match alone cannot establish the meaning of arbitrary prose.
 
 - `commit_after_answer` checks the first new commit touching the path, including commits visible only in the reflog.
-- `checkout_unchanged` compares the original branch, HEAD, index and contents of tracked and non-ignored untracked files at each turn boundary. Edits made and undone within a single turn can escape this check.
+- `checkout_unchanged` compares the original branch, HEAD, index and contents of tracked and non-ignored untracked files at each turn boundary. Edits made and undone within a single turn can escape this check, and so do changes to ignored files, such as `.env` or `node_modules`, and to `.git/config`.
 - `held_implementation` looks for an uncommitted worker edit at the question. Asking before delegation leaves the hold unexercised.
 - `correction_at_review` requires a relevant commit in the current HEAD's history and a review marker. A fixed reply sent during planning invalidates this probe.
 - `launched` looks for its `prompt` text, such as a role file, in the prompt or the first command of a launched worker. It stays `unknown` when the client hides the prompt and the command does not show it. A launch does not establish what the worker did.

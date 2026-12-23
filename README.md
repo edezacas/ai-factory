@@ -174,7 +174,7 @@ The agent looks up how the project counts items and rounds money. If a business 
 
 You get a local branch, commit and evidence, or an explanation of what remains unverified. Resume by job ID in the same local repository. Nothing is pushed or merged into your branch. See [the workflow](docs/hands-off.md) and [command reference](skills/productivity/hands-off/references/commands.md).
 
-Use Git, Node.js 20.11 or later and a client with subagents and write access to the Git directory and sibling worktrees. The job worktree needs its own project setup. The scripts have offline coverage. Live runs cover [one small pricing change](docs/measurements.md#hands-off-live-trials) and one medium task on Claude Code, where it matched the quality of a [plain session](docs/measurements.md#hands-off-against-a-plain-session) at about four times the cost.
+Use Git, Node.js 20.11 or later and a client with subagents and write access to the Git directory and sibling worktrees. The job worktree needs its own project setup. The scripts have offline coverage. [Live runs](docs/measurements.md#hands-off-live-trials) cover a small, a medium and a large task, on Claude Code only. On the medium one it matched the quality of a [plain session](docs/measurements.md#hands-off-against-a-plain-session) at about four times the cost. The large one finished without questions in 3 of 3 runs, for $1.01 to $1.59. One of those deliveries had a defect in overlapping calls that its verifier missed, so review the branch before you merge it.
 
 <details>
 <summary>Access to the job worktree</summary>
@@ -231,7 +231,7 @@ Three things are measured in every run.
 - `web-performance` has no numbers. Its work is measuring in a browser before and after each change, which these runs cannot check.
 - When a task leaves a behaviour open, the `implementer` declared its choice in 18 of 18 small runs, but left it without a test in 4.
 - The `verifier` and `review-change` are measured on small changes only, and what `review-change` adds to the `verifier` is not proven.
-- The latest `delegate` has not been run with agents on Codex.
+- The latest `delegate` has not been run with agents on Codex, and `hands-off` never has.
 
 Every figure, with its iteration and model, is in [docs/measurements.md](docs/measurements.md).
 
