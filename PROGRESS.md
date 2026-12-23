@@ -1,6 +1,6 @@
 # Hands-off development handoff
 
-**In development at version 0.11.3.** The user paused it on 2026-12-22 and resumed it on 2026-12-23, because it is a [way of working they choose](docs/decisions/hands-off/separate-skill.md) and was never meant to beat a plain session.
+**In development at version 0.11.4.** The user paused it on 2026-12-22 and resumed it on 2026-12-23, because it is a [way of working they choose](docs/decisions/hands-off/separate-skill.md) and was never meant to beat a plain session.
 
 **Offline implementation reviewed on 2026-12-21. Parallel work removed on 2026-12-22. The fixes that had to precede live validation are done.** Work on branch `hands-off` from `master` at `f4b8615`. H1 began in `3279838`. Use `git status -sb` and `git log -3 --oneline` for the latest checkpoint. No merge, push or release is part of this work.
 

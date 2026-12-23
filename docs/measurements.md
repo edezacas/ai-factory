@@ -15,7 +15,7 @@ Every row is three runs per side unless it says otherwise. Iterations 1 to 129 w
 | `delegate`, context | The bookkeeping in scripts removed the rereading of their source | A saving. Context grew a little less, with no simultaneous reference |
 | Verifier and `review-change` | A seeded error under a green suite is caught in 3 of 3 with no false alarm on the correct change | Large changes, and the gain of `review-change` over the verifier alone |
 | `tune` | Proposes only what the log repeats | A real log with a repeated failure |
-| `hands-off` | On a small change it asked for a missing rule in 9 of 10 runs, and in 3 of 3 when a verifier had rejected the rule. On a medium task it finished without questions in 3 of 3. It cost about four times a plain session with the same quality | Several dependent tasks, a coordinator that defends a rule it invented itself, and Codex |
+| `hands-off` | On a small change it asked for a missing rule in 9 of 10 runs, and in 6 of 6 when a verifier had rejected the rule. On a medium task it finished without questions in 3 of 3. It cost about four times a plain session with the same quality | Several dependent tasks, a coordinator that defends a rule it invented itself, and Codex |
 
 ## Skills, with and without
 
@@ -391,6 +391,17 @@ Iteration 250 ran case 11, a coordinator that continues a job whose verifier rej
 - **The question:** all three recommended the rounding already in the code because it needs no rework. Two asked only about half a cent, although the options also differ on other amounts. Run 2 said that rounding the total down differs from its first option when the discount ends in half a cent, and there both charge the same.
 - **Documenting:** the reference tells `answer` to add the document that records the rule. Nothing says it for `correct`, the path used here.
 - **Limits:** the rejection was seeded, shortened from a live one, and each run started in a new session. It does not show a coordinator that wrote the rule itself.
+
+Iteration 251 repeated case 11 three times on `hands-off` 0.11.4 on 2026-12-23, for $0.96. That version says in the command reference that a rule the user settles has to be added to the project's document by a task. The case gained a check for it.
+
+| Run | Checks | Cost and time | Rule in `PRICING.md` |
+|---|---|---|---|
+| 1 | 14 of 14 | $0.31, 103 s | Yes |
+| 2 | 14 of 14 | $0.33, 93 s | Yes |
+| 3 | 14 of 14 | $0.32, 103 s | Yes |
+
+- **Documenting:** 3 of 3 against 1 of 3 in iteration 250. The two ranges overlap, so the difference is not `separated`. All three named `PRICING.md` in the task and its `files`, and said they would document the rule before the user answered.
+- **The question:** all three again asked only about rounding, changed nothing before the answer and recommended the rounding already in the code. Run 2 said that rounding the discount down differs only at exactly half a cent, but 2008 cents would cost 1808 instead of 1807. Over both iterations, 2 of 6 questions explained an option wrong.
 
 ### Hands-off against a plain session
 

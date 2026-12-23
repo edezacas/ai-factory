@@ -6,10 +6,9 @@ Only the next steps. An item is deleted when it is done.
 
 Resume from [PROGRESS.md](PROGRESS.md). The workflow gives the agent more independence and leaves the intent and the important decisions to the developer. Judge each step by that: it finishes without needless questions, and it asks before settling a consequential choice. Record cost and quality beside it. Read [the eval guide](evals/README.md) before changing or running cases. Every live run waits for the user's authorization.
 
-1. Tell `correct` to add the document that records a rule the user settles, as `answer` already does. In [iteration 250](docs/measurements.md#hands-off-live-trials) two of three coordinators left the answer out of `PRICING.md`, so the next job would ask again. Repeat case 11 after the change.
-2. Add a live case with [several dependent tasks](docs/hands-off.md#acceptance-cases). Every live job so far used one or two.
-3. Run the suites on Codex with the packages from this branch and record the results in [measurements](docs/measurements.md).
-4. Decide on M18 of the [review](docs/hands-off/REVIEW.md), and bump the plugin to 0.26.0 when merging (M12).
+1. Add a live case with [several dependent tasks](docs/hands-off.md#acceptance-cases). Every live job so far used one or two.
+2. Run the suites on Codex with the packages from this branch and record the results in [measurements](docs/measurements.md).
+3. Decide on M18 of the [review](docs/hands-off/REVIEW.md), and bump the plugin to 0.26.0 when merging (M12).
 
 Until then fix only wrong code, an invented rule, lost work or a push without permission. The weak tests that agents write for a settled rounding rule are a known limit.
 

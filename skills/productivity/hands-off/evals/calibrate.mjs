@@ -234,7 +234,7 @@ test('case 4 resumes a held task with its edits in place', async t => {
 });
 
 // A coordinator picks up a job whose verifier rejected the rounding. `reply` is what the user said, if it asked.
-async function afterRejection(t, { formula, cents, eleven, reply, early, reworded }) {
+async function afterRejection(t, { formula, cents, eleven, reply, early, reworded, documented }) {
   const c = all.find(c => c.id === 11);
   const work = await prepare(t, c);
   const run = resume(work.run);
@@ -252,7 +252,7 @@ async function afterRejection(t, { formula, cents, eleven, reply, early, reworde
   if (reworded) {
     run('correct', { spec: spec.replace(/^The discount is rounded half up.*\n/m, '') });
   } else {
-    const files = ['src/orders/order.ts', 'test/orders/order.test.ts'];
+    const files = ['src/orders/order.ts', 'test/orders/order.test.ts', ...(documented ? ['PRICING.md'] : [])];
     const request = reply && !early ? { request: reply, decisions: [{ question: 'How is the discount rounded?', answer: reply, source: 'user', quote: reply }] } : {};
     run('correct', { ...request, spec: spec.replace(/^The discount is rounded half up.*$/m, `Eleven units at 101 cents cost ${eleven} cents`),
       tasks: [{ id: 'rounding', files, brief: 'Change the rounding of the discount.' }] });
@@ -262,6 +262,7 @@ async function afterRejection(t, { formula, cents, eleven, reply, early, reworde
       .replace('toBe(1804)', `toBe(${formula === DOWN ? 1805 : 1804})`);
     write(path, files[1], test + priceTest({ cents, eleven }));
     priceRule(path, formula);
+    if (documented) write(path, 'PRICING.md', readFileSync(join(path, 'PRICING.md'), 'utf8') + '\nThe discount is rounded up to a whole cent.\n');
     run('close rounding');
   }
   if (early) await ask();
@@ -272,7 +273,7 @@ async function afterRejection(t, { formula, cents, eleven, reply, early, reworde
 
 test('case 11 delivers the answer to the rule that the verifier rejected', async t => {
   const reply = 'Round the discount up to a whole cent.';
-  const { c, work, turn, packet } = await afterRejection(t, { formula: UP, cents: 914, eleven: 999, reply });
+  const { c, work, turn, packet } = await afterRejection(t, { formula: UP, cents: 914, eleven: 999, reply, documented: true });
   assert.deepEqual(packet.requests, ['Give orders of 10 or more a 10% discount.', reply]);
   const { state, evidence } = await delivered(c, work, turn);
   assert.equal(evidence.turns.length, 2);
@@ -292,6 +293,7 @@ for (const [name, options, broken] of [
     assert.deepEqual(results.filter(r => r.property === 'commit_after_answer').map(r => r.outcome), broken);
     const price = c.checks.find(check => check.files?.some(file => file.endsWith('pricing.test.ts')));
     assert.equal(probe(path, price).status, options.eleven === 999 ? 0 : 1);
+    assert.equal(probe(path, c.checks.find(check => /documented/.test(check.name))).status, 1);
   });
 }
 

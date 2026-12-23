@@ -102,3 +102,5 @@ node "<skill-dir>/assets/job.mjs" <action> <job> [argument]
 - the entire corrected `spec`
 - new `decisions`, except those that `answer` saved
 - `request`, along with one of the above, with the user's words when they asked for something more or settled a new decision
+
+If the user settled a rule and the project documents such rules, a task has to add it there, even when the code is already right. Name the document in its brief and `files`.
