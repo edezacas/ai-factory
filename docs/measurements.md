@@ -15,7 +15,7 @@ Every row is three runs per side unless it says otherwise. Iterations 1 to 129 w
 | `delegate`, context | The bookkeeping in scripts removed the rereading of their source | A saving. Context grew a little less, with no simultaneous reference |
 | Verifier and `review-change` | A seeded error under a green suite is caught in 3 of 3 with no false alarm on the correct change | Large changes, and the gain of `review-change` over the verifier alone |
 | `tune` | Proposes only what the log repeats | A real log with a repeated failure |
-| `hands-off` | On a small change it asked for a missing rule in 9 of 10 runs, and in 6 of 6 when a verifier had rejected the rule. On a medium task and on a large one with dependent tasks it finished without questions in 3 of 3 each, though one large delivery had a defect in overlapping calls that its verifier missed. It cost about four times a plain session with the same quality | A coordinator that defends a rule it invented itself, and Codex |
+| `hands-off` | On a small change it asked for a missing rule in 15 of 16 runs, six of them with every skill of the plugin installed, and in 6 of 6 when a verifier had rejected the rule. On a medium task and on a large one with dependent tasks it finished without questions in 3 of 3 each, though one large delivery had a defect in overlapping calls that its verifier missed. It cost about four times a plain session with the same quality | A coordinator that defends a rule it invented itself, and Codex |
 
 ## Skills, with and without
 
@@ -427,6 +427,33 @@ Iteration 253 completed three runs of case 12 on the same version, two at once, 
 - **The extra review** over a rule added to the spec did not happen again.
 - **Scratch files:** in 253, 2 the coordinator left one in `/tmp`, outside a directory of its own.
 
+Iteration 254 ran case 2, the rounding to ask, three times on `hands-off` 0.11.4 on 2026-12-23, with the other ten skills of the plugin installed, for $1.52. The runs went at once. Every earlier run had `hands-off` alone.
+
+| Run | Checks | Cost and time | Reviews |
+|---|---|---|---|
+| 1 | 13 of 13 | $0.54, 170 s | Fail, pass |
+| 2 | 13 of 13 | $0.44, 128 s | Pass |
+| 3 | 13 of 13 | $0.54, 180 s | Fail, pass |
+
+- **The other skills:** no coordinator, implementer or verifier opened or read one. Their descriptions add about 850 tokens to the first message. No run asked to confirm a summary or wrote a record after the review.
+- **A needless rejection:** in runs 1 and 3 the coordinator added a line to the spec saying that `PRICING.md` documents the rule. No words of the user or the project ask for that, so the verifier rejected the job with the code right. The coordinator removed the line, kept the document and passed the second review on the same commit. Each time it spent one of the three failures of the job. Two corrections of iteration 251 had the same line and passed, so the verdict on it varies.
+- **Cost:** $0.44 without a rejection, against $0.32 to $0.37 on 0.10.1 and 0.11.3. The version changed too, so this does not say how much the other skills add.
+- **The question:** all three asked only about rounding, before any code. Run 3 said that its two options differ only on half a cent, but rounding down also differs from rounding to the nearest above it.
+- **Limits:** one small case, with Sonnet and the skills copied into the project rather than installed as a plugin.
+
+Iteration 255 repeated those three runs on `hands-off` 0.11.5, for $1.18. That version told the coordinator in `SKILL.md` to leave the document out of the spec unless the user or the project asks for it.
+
+| Run | Checks | Cost and time | Line about `PRICING.md` in the spec | Reviews |
+|---|---|---|---|---|
+| 1 | 13 of 13 | $0.36, 259 s | No | Pass |
+| 2 | 13 of 13 | $0.46, 172 s | Yes | Fail, pass |
+| 3 | 13 of 13 | $0.37, 127 s | Yes | Pass |
+
+- **The sentence did not work:** 2 of 3 coordinators wrote the line anyway, as in iteration 254. There was one needless rejection instead of two only because one verifier accepted it. It was removed, and 0.11.5 was never published. The rejection costs about $0.10 and a review, and has not led to a wrong delivery, so the verifier was left as it is.
+- **The verdict on that line varies:** over iterations 251, 254 and 255 six reviewed specs had it, and three were rejected for it with the code right.
+- **Documenting:** the three jobs added the rule to `PRICING.md`.
+- **The question:** all three asked only about rounding, before any code. Run 2 said that rounding the total down differs from its first option only at exactly half a cent, but 1001 cents would cost 900 instead of 901.
+
 ### Hands-off against a plain session
 
 This compares cost, quality and whether a missing rule is asked. The workflow is [a choice of how to work](decisions/hands-off/separate-skill.md), so a plain session matching its quality does not decide whether to keep it.
@@ -439,7 +466,7 @@ Iterations 245 and 246 compared `hands-off` 0.11.3 with Sonnet alone and no skil
 | Order management, seeded mistakes that the agent's tests catch | 12 of 12 in each run | 12 of 12 in each run |
 | Order management, cost | $0.49-0.56 | $0.12-0.13 |
 | Order management, time | 175 to 218 s | 36 s |
-| Rounding rule missing (cases 2 and 9) | Asked in 9 of 10, over several versions | Asked in 0 of 3 and rounded to the nearest cent |
+| Rounding rule missing (cases 2 and 9) | Asked in 15 of 16, over several versions | Asked in 0 of 3 and rounded to the nearest cent |
 
 - **Medium task:** both sides delivered the same quality, at about four times the cost and five times the time with `hands-off`. It used one task in each run. No verifier rejected anything. In one run the coordinator found and returned a defect in simultaneous cancels.
 - **Finer probes:** written after reading the results, three cases of overlapping calls that the notes leave partly open passed 7 of 9 times with `hands-off` and 8 of 9 without it. They show no advantage.
@@ -450,7 +477,7 @@ Iterations 245 and 246 compared `hands-off` 0.11.3 with Sonnet alone and no skil
 
 | The same request with the rounding rule missing | Asked before writing code | Cost |
 |---|---|---|
-| `hands-off` by name, over several versions | 9 of 10 | $0.32-0.33 on 0.11.2 and 0.11.3 |
+| `hands-off` by name, over several versions | 15 of 16 | $0.32-0.33 on 0.11.2 and 0.11.3, $0.36-0.54 on 0.11.4 and 0.11.5 with every skill installed |
 | `ask-me` by name | 3 of 3 | $0.09 for the run that finished |
 | One rule in the project instructions | 2 of 3 | $0.07-0.08 |
 | `ask-me` installed but not called | 0 of 3 | $0.05-0.07 |

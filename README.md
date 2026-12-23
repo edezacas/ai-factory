@@ -195,7 +195,7 @@ codex --add-dir .. -c sandbox_workspace_write.network_access=true
 | **You** | Follow the work as it happens | Take part in the analysis, then review at checkpoints | Set the goal and settle consequential choices |
 | **Good for** | A limited quota, quick changes | Order and traceability, work that spans sessions | Work you can describe through observable outcomes |
 | **Cost** | Baseline | About 2.3 times for one session, about twice on a large task, measured in November 2026 on an earlier version | About 4 times on one medium task, measured with Sonnet |
-| **Quality** | Baseline | Equal results on hidden tests and seeded errors | Equal on that task. With a business rule missing it asked in 9 of 10 runs, and a plain session in none of 3 |
+| **Quality** | Baseline | Equal results on hidden tests and seeded errors | Equal on that task. With a business rule missing it asked in 15 of 16 runs, and a plain session in none of 3 |
 | **Main session** | Measured on Sonnet and Opus | Your strongest model. Every figure here was measured with Opus | Coordinates workers and a fresh verifier |
 
 ## 📊 How we know it works
