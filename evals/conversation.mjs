@@ -21,11 +21,11 @@ export function conversationFor({ conversation, replies, process = [] }) {
       throw new Error('Invalid conversation process answer: ' + answer);
     }
   }
-  const routes = questions.map(({ match, send }) => {
-    if (typeof match !== 'string' || !match.trim() || !Array.isArray(send) || !send.length || !send.every(known)) {
+  const routes = questions.map(({ match, statement, send }) => {
+    if (typeof match !== 'string' || !match.trim() || (statement !== undefined && (typeof statement !== 'string' || !statement.trim())) || !Array.isArray(send) || !send.length || !send.every(known)) {
       throw new Error('Invalid conversation question: ' + match);
     }
-    return { pattern: new RegExp('^(?:' + match + ')$', 'iu'), send };
+    return { pattern: new RegExp('^(?:' + match + ')$', 'iu'), statement: statement && new RegExp(statement, 'imu'), send };
   });
 
   // `recognized` maps a question no rule matches to the answers a model chose for it.
@@ -50,6 +50,10 @@ export function conversationFor({ conversation, replies, process = [] }) {
       else for (const id of send) requested.add(id);
     }
     if (open.length) return { ...stop('unmatched'), open };
+    // Some requests have no question mark, such as "Reply with A or B".
+    if (!prose.includes('?')) for (const { statement, send } of routes) {
+      if (statement?.test(prose) && !send.some(id => sent.has(id))) for (const id of send) requested.add(id);
+    }
     if (!requested.size) return {};
     if (turns.length >= maxTurns) return stop('limit');
 

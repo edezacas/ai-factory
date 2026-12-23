@@ -57,8 +57,9 @@ export const mapValues = (obj, fn) => Object.fromEntries(Object.entries(obj).map
 //   supports(testCase, config) null, or why this client cannot run the case in that config
 //   preflight(options)   throws if the client or its package is not ready
 //   prepare(workdir, …)  installs the skill under test, the --also companions and the case's `agents`
-//   turn({ cwd, input, session, timeout, model, permissionMode, budget })
-//                        one turn, resuming `session`; returns { stdout, stderr, timedOut, session, failure }
+//   turn({ cwd, input, session, timeout, model, permissionMode, budget, siblings })
+//                        one turn, resuming `session`; returns { stdout, stderr, timedOut, session, failure }.
+//                        `siblings`, if set, is a folder outside cwd the session may write to, with network access
 //   finish(cwd)          removes what the session left outside the workdir
 //   summarize(events, skillName) → { text, metrics } with every key in METRICS, null when unknown
 //                        optional finalMessage excludes interim commentary for conditional replies

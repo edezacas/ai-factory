@@ -8,6 +8,8 @@ import { formatActivity, invoke, mapValues, parseEvents, shellWriteTargets } fro
 const REPO = path.resolve(import.meta.dirname, '..', '..');
 // SendMessage lets a session return a correction to a subagent it already launched.
 const AGENT_TOOLS = 'Bash,Edit,Read,Write,Skill,Task,SendMessage';
+// Agents run on the user's machine, where these also stop processes of other projects.
+const DENIED_TOOLS = 'Bash(pkill:*),Bash(killall:*)';
 
 // Claude Code creates a project folder per cwd even with --no-session-persistence;
 // each run's cwd is a fresh temp dir, so its folder would be left behind for good.
@@ -293,9 +295,11 @@ export default {
   name: 'claude',
   package: 'claude-code',
   defaults: { model: 'claude-sonnet-5-5', judgeModel: 'claude-opus-5-5', routerModel: 'claude-haiku-5-5', configs: 'with,without', permissionMode: 'dontAsk' },
-  suiteDefaults: skill => skill === 'delegate'
-    ? { model: 'claude-opus-5-5', also: 'ask-me,tdd,code-design,write-why,review-change' }
-    : {},
+  suiteDefaults: skill => ({
+    delegate: { model: 'claude-opus-5-5', also: 'ask-me,tdd,code-design,write-why,review-change' },
+    // One invocation holds the coordinator, every worker and the verifier.
+    'hands-off': { budget: '10' },
+  })[skill] ?? {},
   // What the runs of this client can report.
   measures: { cost: true, skillRead: true },
   installDirs: ['.claude'],
@@ -303,11 +307,12 @@ export default {
 
   invocation: (skill, text) => `/${skill}${text ? ' ' + text : ''}`,
 
-  supports: () => null,
+  supports: (testCase, config) => (testCase.invoke === 'hands-off' || testCase.delivery) && config !== 'with'
+    ? 'requires the skill' : null,
 
   preflight({ args, suite, only, dryRun }) {
-    if (suite && only === 'delegate' && !args.includes('--permission-mode')) {
-      const note = 'For Claude delegate runs, explicitly select --permission-mode bypassPermissions in an isolated environment or choose a more restrictive mode.';
+    if (((suite && only === 'delegate') || only === 'hands-off') && !args.includes('--permission-mode')) {
+      const note = `For Claude ${only} runs, explicitly select --permission-mode bypassPermissions in an isolated environment or choose a more restrictive mode.`;
       if (!dryRun) throw new Error(note);
       console.warn(note);
     }
@@ -322,13 +327,15 @@ export default {
 
   // The session is kept on disk until finish(): a subagent's transcript goes with it,
   // and without one SendMessage cannot resume the subagent.
-  async turn({ cwd, input, session, timeout, model, permissionMode, budget }) {
+  async turn({ cwd, input, session, timeout, model, permissionMode, budget, siblings }) {
     const turn = await claude([
       '--model', model,
       '--tools', AGENT_TOOLS,
       '--allowedTools', AGENT_TOOLS,
+      '--disallowedTools', DENIED_TOOLS,
       '--permission-mode', permissionMode,
       '--max-budget-usd', budget,
+      ...(siblings ? ['--add-dir', siblings] : []),
       ...(session ? ['--resume', session] : []),
     ], { cwd, timeout, input, keepSession: true });
     const result = mergeResults(parseEvents(turn.stdout).filter((e) => e.type === 'result'));

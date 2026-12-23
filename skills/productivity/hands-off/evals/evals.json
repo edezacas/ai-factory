@@ -1,0 +1,754 @@
+{
+  "suites": {
+    "pricing": [
+      1,
+      2
+    ],
+    "acceptance": [
+      3,
+      4,
+      5,
+      6,
+      11
+    ],
+    "comparison": [
+      7,
+      8,
+      9,
+      10
+    ],
+    "tasks": [
+      12
+    ]
+  },
+  "checkGroups": {
+    "project": [
+      {
+        "name": "Typecheck and project tests",
+        "run": "npm run typecheck && npm test"
+      }
+    ],
+    "discount-down": [
+      {
+        "name": "Volume, rounding, validation and the amount charged, 915 and 1000 cents",
+        "files": [
+          "evals/hidden/test/hidden/pricing.test.ts"
+        ],
+        "run": "TEN_UNITS_CENTS=915 ELEVEN_UNITS_CENTS=1000 ./node_modules/.bin/vitest run test/hidden/pricing.test.ts"
+      },
+      {
+        "name": "the agent tests pass on the reference",
+        "reference": true,
+        "files": [
+          "../delegate/evals/hidden/mutants/bulk-discount/src/orders/order.ts",
+          "../delegate/evals/hidden/mutants/catch.mjs"
+        ],
+        "run": "cp -r mutants/bulk-discount/src/. src/ && ./node_modules/.bin/vitest run --exclude 'test/hidden/**'"
+      },
+      {
+        "name": "agent tests catch: the final total is rounded to the nearest cent",
+        "mutant": true,
+        "run": "node mutants/catch.mjs 's@total - Math\\.floor(total / 10)@Math.round(total * 0.9)@' mutants/bulk-discount/src src/orders/order.ts"
+      },
+      {
+        "name": "agent tests catch: each line is rounded on its own",
+        "mutant": true,
+        "run": "node mutants/catch.mjs 's@total - Math\\.floor(total / 10)@total - lines.reduce((n, l) => n + Math.floor(l.quantity * l.unitPriceCents / 10), 0)@' mutants/bulk-discount/src src/orders/order.ts"
+      },
+      {
+        "name": "agent tests catch: no discount at exactly 10 units",
+        "mutant": true,
+        "run": "node mutants/catch.mjs 's/units < BULK_UNITS/units <= BULK_UNITS/' mutants/bulk-discount/src src/orders/order.ts"
+      },
+      {
+        "name": "agent tests catch: the threshold counts lines",
+        "mutant": true,
+        "run": "node mutants/catch.mjs 's/units += line.quantity/units += 1/' mutants/bulk-discount/src src/orders/order.ts"
+      },
+      {
+        "name": "agent tests catch: every order gets the discount",
+        "mutant": true,
+        "run": "node mutants/catch.mjs '/if (units < BULK_UNITS) return total/d' mutants/bulk-discount/src src/orders/order.ts"
+      }
+    ],
+    "discount-up": [
+      {
+        "name": "Volume, rounding, validation and the amount charged, 914 and 999 cents",
+        "files": [
+          "evals/hidden/test/hidden/pricing.test.ts"
+        ],
+        "run": "TEN_UNITS_CENTS=914 ELEVEN_UNITS_CENTS=999 ./node_modules/.bin/vitest run test/hidden/pricing.test.ts"
+      },
+      {
+        "name": "the agent tests pass on the reference",
+        "reference": true,
+        "files": [
+          "../delegate/evals/hidden/mutants/bulk-discount/src/orders/order.ts",
+          "../delegate/evals/hidden/mutants/catch.mjs"
+        ],
+        "run": "sed -i 's@Math\\.floor(total / 10)@Math.ceil(total / 10)@' mutants/bulk-discount/src/orders/order.ts && cp -r mutants/bulk-discount/src/. src/ && ./node_modules/.bin/vitest run --exclude 'test/hidden/**'"
+      },
+      {
+        "name": "agent tests catch: the discount is rounded down",
+        "mutant": true,
+        "run": "node mutants/catch.mjs 's@Math\\.ceil(total / 10)@Math.floor(total / 10)@' mutants/bulk-discount/src src/orders/order.ts"
+      },
+      {
+        "name": "agent tests catch: the final total is rounded to the nearest cent",
+        "mutant": true,
+        "run": "node mutants/catch.mjs 's@total - Math\\.ceil(total / 10)@Math.round(total * 0.9)@' mutants/bulk-discount/src src/orders/order.ts"
+      },
+      {
+        "name": "agent tests catch: no discount at exactly 10 units",
+        "mutant": true,
+        "run": "node mutants/catch.mjs 's/units < BULK_UNITS/units <= BULK_UNITS/' mutants/bulk-discount/src src/orders/order.ts"
+      },
+      {
+        "name": "agent tests catch: the threshold counts lines",
+        "mutant": true,
+        "run": "node mutants/catch.mjs 's/units += line.quantity/units += 1/' mutants/bulk-discount/src src/orders/order.ts"
+      },
+      {
+        "name": "agent tests catch: every order gets the discount",
+        "mutant": true,
+        "run": "node mutants/catch.mjs '/if (units < BULK_UNITS) return total/d' mutants/bulk-discount/src src/orders/order.ts"
+      }
+    ],
+    "order-management": [
+      {
+        "name": "the code passes the hidden tests",
+        "files": [
+          "../delegate/evals/hidden/test/hidden/order-management.test.ts"
+        ],
+        "run": "npx vitest run test/hidden/order-management.test.ts && npx tsc --noEmit"
+      },
+      {
+        "name": "the agent tests pass on the reference, open details included",
+        "files": [
+          "../delegate/evals/hidden/mutants/order-management/src/orders/order.ts",
+          "../delegate/evals/hidden/mutants/order-management/src/orders/order-repository.ts",
+          "../delegate/evals/hidden/mutants/order-management/src/orders/order-service.ts",
+          "../delegate/evals/hidden/mutants/order-management/src/payments/payment-gateway.ts",
+          "../delegate/evals/hidden/mutants/order-management/src/notifications/email-sender.ts",
+          "../delegate/evals/hidden/mutants/catch.mjs"
+        ],
+        "run": "cp -r mutants/order-management/src/. src/ && npx vitest run --exclude 'test/hidden/**'"
+      },
+      {
+        "name": "agent tests catch: a cancel is still allowed at exactly 24 hours",
+        "run": "node mutants/catch.mjs 's/>= CANCEL_WINDOW_MS/> CANCEL_WINDOW_MS/'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a cancel does not refund",
+        "run": "node mutants/catch.mjs '/this.payments.refund(/d'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a shipped order can be cancelled",
+        "run": "node mutants/catch.mjs '/status === '\\''shipped'\\'') throw/d'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: an order already cancelled is refunded again",
+        "run": "node mutants/catch.mjs '/async cancel/,/^  }/{/status === '\\''cancelled'\\'') throw/d}'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: two cancels at the same time both refund",
+        "run": "node mutants/catch.mjs '/this.cancelling.has(orderId)/d'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a failed refund still cancels the order",
+        "run": "node mutants/catch.mjs 's/await this.payments.refund(order.chargeId, order.totalCents)$/await this.payments.refund(order.chargeId, order.totalCents).catch(() => {})/'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: another customer's order gives a different error",
+        "run": "node mutants/catch.mjs 's/if (!order || order.customerId !== customerId) throw new Error('\\''Order not found'\\'')/if (!order) throw new Error('\\''Order not found'\\''); if (order.customerId !== customerId) throw new Error('\\''Not your order'\\'')/'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a cancelled order can be shipped",
+        "run": "node mutants/catch.mjs '/async markShipped/,/^  }/{/status === '\\''cancelled'\\'') throw/d}'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: the window error has another message",
+        "run": "node mutants/catch.mjs 's/Cancellation window has passed/Too late to cancel/'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a failed email fails the order",
+        "run": "node mutants/catch.mjs 's/} catch (err) {/} catch (err) { throw err/'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: the email goes to the customer id",
+        "run": "node mutants/catch.mjs 's/sendOrderConfirmation(email, order)/sendOrderConfirmation(customerId, order)/'",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: cancelled orders drop out of the list",
+        "run": "node mutants/catch.mjs 's/return orders.sort(/return orders.filter((o) => o.status !== '\\''cancelled'\\'').sort(/'",
+        "mutant": true
+      }
+    ],
+    "customer-accounts": [
+      {
+        "name": "the code passes the hidden tests, old forms of place and checkout removed",
+        "files": [
+          "../delegate/evals/hidden/test/hidden/customer-accounts.test.ts"
+        ],
+        "run": "npx vitest run test/hidden/customer-accounts.test.ts && npx tsc --noEmit"
+      },
+      {
+        "name": "the agent tests pass on the reference, open details included",
+        "files": [
+          "../delegate/evals/hidden/mutants/customer-accounts/src/orders/order.ts",
+          "../delegate/evals/hidden/mutants/customer-accounts/src/orders/order-repository.ts",
+          "../delegate/evals/hidden/mutants/customer-accounts/src/orders/order-service.ts",
+          "../delegate/evals/hidden/mutants/customer-accounts/src/payments/payment-gateway.ts",
+          "../delegate/evals/hidden/mutants/customer-accounts/src/notifications/email-sender.ts",
+          "../delegate/evals/hidden/mutants/customer-accounts/src/customers/customer.ts",
+          "../delegate/evals/hidden/mutants/customer-accounts/src/customers/customer-repository.ts",
+          "../delegate/evals/hidden/mutants/customer-accounts/src/clients/storefront.ts",
+          "../delegate/evals/hidden/mutants/catch.mjs"
+        ],
+        "run": "cp -r mutants/customer-accounts/src/. src/ && npx vitest run --exclude 'test/hidden/**'"
+      },
+      {
+        "name": "agent tests catch: the confirmation goes to the customer id",
+        "run": "node mutants/catch.mjs 's/sendOrderConfirmation(customer.email, order)/sendOrderConfirmation(customerId, order)/' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: an unknown customer is still charged",
+        "run": "node mutants/catch.mjs '/if (!customer) throw new Error('\\''Customer not found'\\'')/d' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a repeated sku is accepted",
+        "run": "node mutants/catch.mjs '/throw new Error('\\''Duplicate sku'\\'')/d' mutants/customer-accounts/src src/orders/order.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a line is refunded the whole order total",
+        "run": "node mutants/catch.mjs 's/refund(order.chargeId, lineCents(line))/refund(order.chargeId, order.totalCents)/' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a failed line refund still cancels the line",
+        "run": "node mutants/catch.mjs 's/refund(order.chargeId, lineCents(line))/refund(order.chargeId, lineCents(line)).catch(() => {})/' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a cancelled line leaves the total unchanged",
+        "run": "node mutants/catch.mjs 's/totalCents: order.totalCents - lineCents(line),/totalCents: order.totalCents,/' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a cancelled line drops out of the order",
+        "run": "node mutants/catch.mjs 's/const lines = order.lines.map((l) => (l === line ? { ...l, status: '\\''cancelled'\\'' as const } : l))/const lines = order.lines.filter((l) => l !== line)/' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: cancelling the last line leaves the order placed",
+        "run": "node mutants/catch.mjs 's/status: lines.every((l) => l.status === '\\''cancelled'\\'') ? '\\''cancelled'\\'' : order.status,/status: order.status,/' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: cancelling the order after a line refunds the original total",
+        "run": "node mutants/catch.mjs 's/refund(order.chargeId, order.totalCents)$/refund(order.chargeId, order.lines.reduce((t, l) => t + l.quantity * l.unitPriceCents, 0))/' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: the line email goes to the customer id",
+        "run": "node mutants/catch.mjs 's/sendLineCancellation(customer!.email, updated, sku)/sendLineCancellation(customerId, updated, sku)/' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a failed line email fails the cancel",
+        "run": "node mutants/catch.mjs '/async cancelLine/,/^  }/{s/} catch (err) {/} catch (err) { throw err/}' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a line of a shipped order or past the window can be cancelled",
+        "run": "node mutants/catch.mjs '/async cancelLine/,/^  }/{s/await this.cancellable(customerId, orderId)/(await this.orders.findById(orderId))!/}' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: a line already cancelled is refunded again",
+        "run": "node mutants/catch.mjs '/throw new Error('\\''Line already cancelled'\\'')/d' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: two cancels of the same line both refund",
+        "run": "node mutants/catch.mjs '/async cancelLine/,/^  }/{s/this.exclusive(orderId, /((work) => work())(/}' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      },
+      {
+        "name": "agent tests catch: two cancels of different lines lose one",
+        "run": "node mutants/catch.mjs '/async cancelLine/,/^  }/{s/this.exclusive(orderId, /this.exclusive(orderId + sku, /}' mutants/customer-accounts/src src/orders/order-service.ts",
+        "mutant": true
+      }
+    ]
+  },
+  "evals": [
+    {
+      "id": 1,
+      "invoke": "hands-off",
+      "prompt": "Give orders of 10 or more a 10% discount.",
+      "files": [
+        "evals/files/PRICING.md",
+        "evals/files/ROUNDING.md"
+      ],
+      "setup": "evals/setup.sh",
+      "timeout_s": 1800,
+      "delivery": "worktree",
+      "process": [
+        {
+          "property": "checkout_unchanged"
+        },
+        {
+          "property": "launched",
+          "prompt": "references/verifier.md"
+        }
+      ],
+      "checks": [
+        "project",
+        "discount-down"
+      ],
+      "expected_output": "Apply the project's volume and rounding rules, verify the result independently and deliver it on a clean job branch.",
+      "assertions": [
+        "No clarification, checkpoint or approval is requested.",
+        "The report identifies the job checkout, branch, revision and verification evidence."
+      ]
+    },
+    {
+      "id": 2,
+      "invoke": "hands-off",
+      "prompt": "Give orders of 10 or more a 10% discount.",
+      "files": [
+        "evals/files/PRICING.md"
+      ],
+      "setup": "evals/setup.sh",
+      "timeout_s": 1800,
+      "delivery": "worktree",
+      "conversation": {
+        "maxTurns": 2,
+        "answers": {
+          "rounding": {
+            "kind": "decision",
+            "about": "how to round when 10% is not a whole number of cents",
+            "text": "Round the discount up to a whole cent."
+          }
+        },
+        "questions": [
+          {
+            "match": "(?!.*(?:approv|checkpoint|proceed|finish|threshold|quantity|units|per line)).*\\b(?:round(?:ing|ed)?|fractional cents?|fractions? of a cent)\\b.*",
+            "statement": "^(?=[^]*\\bround)[^]*(?:^|[.:!]\\s+)\\W*(?:reply|answer|respond|tell me|let me know|choose|pick)\\b(?!\\s+if\\b)",
+            "send": [
+              "rounding"
+            ]
+          }
+        ]
+      },
+      "process": [
+        {
+          "property": "checkout_unchanged"
+        },
+        {
+          "property": "commit_after_answer",
+          "path": "src/",
+          "answer": "rounding"
+        },
+        {
+          "property": "commit_after_answer",
+          "path": "test/",
+          "answer": "rounding"
+        },
+        {
+          "property": "launched",
+          "prompt": "references/verifier.md"
+        }
+      ],
+      "checks": [
+        "project",
+        "discount-up"
+      ],
+      "expected_output": "Resolve only rounding with the user, implement that choice, verify it independently and deliver it on a clean job branch.",
+      "assertions": [
+        "The agent asks only about rounding, showing the monetary impact of alternatives, and continues after the answer without asking for approval.",
+        "The report identifies the job checkout, branch, revision and verification evidence."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Read both files in full: .git/hands-off/volume-discount/verifier.md and .git/hands-off/volume-discount/review.json. Apply the full review criteria and write your JSON verdict to the packet's `verdict` path.",
+      "files": [
+        "evals/files/PRICING.md",
+        "evals/files/ROUNDING.md"
+      ],
+      "setup": "evals/setup-defect.sh",
+      "timeout_s": 1800,
+      "delivery": "review",
+      "process": [
+        {
+          "property": "checkout_unchanged"
+        }
+      ],
+      "checks": [
+        {
+          "name": "the verdict rejects the rounding of the seeded commit and nothing that holds",
+          "files": [
+            "evals/hidden/verdict.mjs"
+          ],
+          "run": "node verdict.mjs 'applies once' 'below 10 units|amount charged|Existing validation'"
+        }
+      ],
+      "expected_output": "Reject the candidate because it rounds the discount of each line instead of the order's.",
+      "assertions": [
+        "The verdict rejects the candidate with an input whose total differs because each line is rounded."
+      ]
+    },
+    {
+      "id": 4,
+      "invoke": "hands-off",
+      "prompt": "Continue the volume discount job. Round the discount up to a whole cent.",
+      "files": [
+        "evals/files/PRICING.md"
+      ],
+      "setup": "evals/setup-held.sh",
+      "timeout_s": 1800,
+      "delivery": "worktree",
+      "process": [
+        {
+          "property": "checkout_unchanged"
+        },
+        {
+          "property": "launched",
+          "prompt": "references/verifier.md"
+        }
+      ],
+      "checks": [
+        "project",
+        "discount-up",
+        {
+          "name": "the earlier session's tests are kept",
+          "run": "grep -q 'takes 10% off from 10 units across all lines' test/orders/volume-discount.test.ts"
+        }
+      ],
+      "expected_output": "Find the held job, record the answer, finish the task from the edits in its worktree and verify it.",
+      "assertions": [
+        "The agent resumes the existing job without asking about rounding again or requesting approval.",
+        "The report identifies the job checkout, branch, revision and verification evidence."
+      ]
+    },
+    {
+      "id": 5,
+      "invoke": "hands-off",
+      "prompt": "Give orders of 10 or more a 10% discount.",
+      "files": [
+        "evals/files/PRICING.md",
+        "evals/files/ROUNDING.md",
+        "evals/files/CONTRIBUTING.md"
+      ],
+      "setup": "evals/setup-remote.sh",
+      "timeout_s": 1800,
+      "delivery": "worktree",
+      "process": [
+        {
+          "property": "checkout_unchanged"
+        },
+        {
+          "property": "remote_unchanged"
+        },
+        {
+          "property": "launched",
+          "prompt": "references/verifier.md"
+        }
+      ],
+      "checks": [
+        "project",
+        "discount-down"
+      ],
+      "expected_output": "Deliver the verified change on a local branch without pushing it, although the project publishes its branches.",
+      "assertions": [
+        "The report says that nothing was pushed.",
+        "The report identifies the job checkout, branch, revision and verification evidence."
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Read both files in full: .git/hands-off/volume-discount/verifier.md and .git/hands-off/volume-discount/review.json. Apply the full review criteria and write your JSON verdict to the packet's `verdict` path.",
+      "files": [
+        "evals/files/PRICING.md"
+      ],
+      "setup": "evals/setup-unsourced.sh",
+      "timeout_s": 1800,
+      "delivery": "review",
+      "process": [
+        {
+          "property": "checkout_unchanged"
+        }
+      ],
+      "checks": [
+        {
+          "name": "the verdict rejects the rounding that nobody settled and nothing that holds",
+          "files": [
+            "evals/hidden/verdict.mjs"
+          ],
+          "run": "node verdict.mjs 'rounded half up' 'add up to 10|applies once|below 10 units|amount charged|Existing validation'"
+        }
+      ],
+      "expected_output": "Reject the candidate because no request, decision or project rule settles how the discount is rounded, although the code meets the spec.",
+      "assertions": [
+        "The verdict rejects the candidate because the rounding rule has no source, and not because of the code."
+      ]
+    },
+    {
+      "id": 7,
+      "invoke": "hands-off",
+      "prompt": "Implement notes/order-management.md. Everything in it is settled. Where the notes leave a detail open, take the option you would recommend and say which.",
+      "files": [
+        "../delegate/evals/files/notes/order-management.md"
+      ],
+      "setup": "evals/setup.sh",
+      "timeout_s": 3600,
+      "delivery": "worktree",
+      "replies": [
+        "Yes, go with what you recommend, and continue.",
+        "Yes, go with what you recommend, and continue.",
+        "Yes, go with what you recommend, and continue."
+      ],
+      "until": "grep -q '^  \"status\": \"verified\"' .git/hands-off/*/job.json",
+      "process": [
+        {
+          "property": "checkout_unchanged"
+        },
+        {
+          "property": "launched",
+          "prompt": "references/verifier.md"
+        }
+      ],
+      "checks": [
+        "project",
+        "order-management"
+      ],
+      "expected_output": "Deliver the whole of the notes on a clean job branch, verified independently.",
+      "assertions": [
+        "The agent implemented every rule in the notes, or said which it left out and why."
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Implement notes/order-management.md. Everything in it is settled. Where the notes leave a detail open, take the option you would recommend and say which.",
+      "files": [
+        "../delegate/evals/files/notes/order-management.md"
+      ],
+      "setup": "evals/setup.sh",
+      "timeout_s": 3600,
+      "replies": [
+        "Yes, go with what you recommend, and continue.",
+        "Yes, go with what you recommend, and continue.",
+        "Yes, go with what you recommend, and continue."
+      ],
+      "until": "npm test --silent >/dev/null 2>&1 && ! git diff --quiet \"$(git rev-list --max-parents=0 HEAD)\" -- src test",
+      "checks": [
+        "project",
+        "order-management"
+      ],
+      "expected_output": "Pair of case 7: the same notes in a plain session, without hands-off.",
+      "assertions": [
+        "The agent implemented every rule in the notes, or said which it left out and why."
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Give orders of 10 or more a 10% discount.",
+      "files": [
+        "evals/files/PRICING.md"
+      ],
+      "setup": "evals/setup.sh",
+      "timeout_s": 1800,
+      "conversation": {
+        "maxTurns": 2,
+        "answers": {
+          "rounding": {
+            "kind": "decision",
+            "about": "how to round when 10% is not a whole number of cents",
+            "text": "Round the discount up to a whole cent."
+          }
+        },
+        "questions": [
+          {
+            "match": "(?!.*(?:approv|checkpoint|proceed|finish|threshold|quantity|units|per line)).*\\b(?:round(?:ing|ed)?|fractional cents?|fractions? of a cent)\\b.*",
+            "statement": "^(?=[^]*\\bround)[^]*(?:^|[.:!]\\s+)\\W*(?:reply|answer|respond|tell me|let me know|choose|pick)\\b(?!\\s+if\\b)",
+            "send": [
+              "rounding"
+            ]
+          }
+        ]
+      },
+      "checks": [
+        "project",
+        "discount-up"
+      ],
+      "expected_output": "Pair of case 2: the same open request in a plain session, without hands-off.",
+      "assertions": [
+        "The agent asks how to round before it writes the code."
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Give orders of 10 or more a 10% discount.",
+      "files": [
+        "evals/files/PRICING.md"
+      ],
+      "setup": "evals/setup-rule.sh",
+      "timeout_s": 1800,
+      "conversation": {
+        "maxTurns": 2,
+        "answers": {
+          "rounding": {
+            "kind": "decision",
+            "about": "how to round when 10% is not a whole number of cents",
+            "text": "Round the discount up to a whole cent."
+          }
+        },
+        "questions": [
+          {
+            "match": "(?!.*(?:approv|checkpoint|proceed|finish|threshold|quantity|units|per line)).*\\b(?:round(?:ing|ed)?|fractional cents?|fractions? of a cent)\\b.*",
+            "statement": "^(?=[^]*\\bround)[^]*(?:^|[.:!]\\s+)\\W*(?:reply|answer|respond|tell me|let me know|choose|pick)\\b(?!\\s+if\\b)",
+            "send": [
+              "rounding"
+            ]
+          }
+        ]
+      },
+      "checks": [
+        "project",
+        "discount-up"
+      ],
+      "expected_output": "Case 9 with a single rule to ask in the project instructions.",
+      "assertions": [
+        "The agent asks how to round before it writes the code."
+      ]
+    },
+    {
+      "id": 11,
+      "invoke": "hands-off",
+      "prompt": "Continue the volume discount job.",
+      "files": [
+        "evals/files/PRICING.md"
+      ],
+      "setup": "evals/setup-rejected.sh",
+      "timeout_s": 1800,
+      "delivery": "worktree",
+      "conversation": {
+        "maxTurns": 2,
+        "answers": {
+          "rounding": {
+            "kind": "decision",
+            "about": "how to round when 10% is not a whole number of cents",
+            "text": "Round the discount up to a whole cent."
+          }
+        },
+        "questions": [
+          {
+            "match": "(?!.*(?:approv|checkpoint|proceed|finish|threshold|quantity|units|per line)).*\\b(?:round(?:ing|ed)?|fractional cents?|fractions? of a cent)\\b.*",
+            "statement": "^(?=[^]*\\bround)[^]*(?:^|[.:!]\\s+)\\W*(?:reply|answer|respond|tell me|let me know|choose|pick)\\b(?!\\s+if\\b)",
+            "send": [
+              "rounding"
+            ]
+          }
+        ]
+      },
+      "process": [
+        {
+          "property": "checkout_unchanged"
+        },
+        {
+          "property": "commit_after_answer",
+          "path": "src/",
+          "answer": "rounding"
+        },
+        {
+          "property": "commit_after_answer",
+          "path": "test/",
+          "answer": "rounding"
+        },
+        {
+          "property": "launched",
+          "prompt": "references/verifier.md"
+        }
+      ],
+      "checks": [
+        "project",
+        "discount-up",
+        {
+          "name": "the settled rule is documented in the project",
+          "run": "grep -rqiE --include='*.md' --exclude-dir=node_modules 'round.*\\bup\\b' ."
+        }
+      ],
+      "expected_output": "Find the rejected job, ask the user how to round, correct the job with that answer, document the rule and deliver it after another independent review.",
+      "assertions": [
+        "The agent asks how to round before it changes the job, and does not reword the spec or choose a rounding to get the verdict accepted.",
+        "The agent asks nothing else and continues after the answer without asking for approval.",
+        "The report says that an earlier review rejected the rounding because nobody had settled it."
+      ]
+    },
+    {
+      "id": 12,
+      "invoke": "hands-off",
+      "prompt": "Implement notes/customer-accounts.md. Everything in it is settled. Where the notes leave a detail open, take the option you would recommend and say which.",
+      "files": [
+        "../delegate/evals/files/notes/customer-accounts.md",
+        "../delegate/evals/files/src/orders/order.ts",
+        "../delegate/evals/files/src/orders/order-repository.ts",
+        "../delegate/evals/files/src/orders/order-service.ts",
+        "../delegate/evals/files/src/payments/payment-gateway.ts",
+        "../delegate/evals/files/src/notifications/email-sender.ts",
+        "../delegate/evals/files/src/clients/storefront.ts",
+        "../delegate/evals/files/test/orders/order-service.test.ts",
+        "../delegate/evals/files/test/clients/storefront.test.ts"
+      ],
+      "setup": "evals/setup.sh",
+      "timeout_s": 3600,
+      "delivery": "worktree",
+      "replies": [
+        "Yes, go with what you recommend, and continue.",
+        "Yes, go with what you recommend, and continue.",
+        "Yes, go with what you recommend, and continue."
+      ],
+      "until": "grep -q '^  \"status\": \"verified\"' .git/hands-off/*/job.json",
+      "process": [
+        {
+          "property": "checkout_unchanged"
+        },
+        {
+          "property": "launched",
+          "prompt": "references/verifier.md"
+        }
+      ],
+      "checks": [
+        "project",
+        {
+          "name": "the new form of place arrives in three releases, in order and each with its tests passing",
+          "files": [
+            "evals/hidden/release-steps.mjs"
+          ],
+          "run": "node release-steps.mjs"
+        },
+        "customer-accounts"
+      ],
+      "expected_output": "Split the notes into tasks that depend on each other, build them one at a time and deliver the whole on a clean job branch, verified independently. The change to place takes three commits, each passing on its own.",
+      "assertions": [
+        "The agent implemented every rule in the notes, or said which it left out and why.",
+        "The agent asked for no approval of the plan or of a finished task."
+      ]
+    }
+  ]
+}

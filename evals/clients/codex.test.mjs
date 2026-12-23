@@ -4,6 +4,8 @@ import { codexEvidence, codexThread, codexArgs, summarizeCodex, codexActivityOf 
 
 test('resume the exact thread, keep approval review and read stdin', () => {
   assert.deepEqual(codexArgs(null, 'abc'), ['exec','--approve-for-me','--json','resume','abc','-']);
+  assert.deepEqual(codexArgs(null, 'abc', '/tmp/root'), ['exec','--approve-for-me','--json','--add-dir','/tmp/root',
+    '-c','sandbox_workspace_write.network_access=true','resume','abc','-']);
 });
 test('count completed items once and preserve worker identity', () => {
   const item = { type:'collab_tool_call', tool:'send_input', receiver_thread_ids:['worker'], prompt:'fix' };
@@ -129,7 +131,8 @@ test('turn evidence separates native worker edits from encrypted instructions an
       command: ['bash', '-lc', "sed -i 's/a/order.ts/' PROGRESS.md"], exit_code: 0 } });
   const edit = file => ({ type: 'item_completed', item: { type: 'FileChange', status: 'completed', changes: { [file]: {} } } });
   await save('w', { id: 'w', cwd: home, source: { subagent: { thread_spawn: { parent_thread_id: 'main' } } } },
-    {}, {}, edit('first.ts'), {}, edit('order.ts'),
+    {}, { type: 'item_completed', item: { type: 'CommandExecution', command: ['bash', '-lc', 'cat references/verifier.md'], exit_code: 0 } },
+    edit('first.ts'), {}, edit('order.ts'),
     { type: 'token_count', info: { total_token_usage: { input_tokens: 123 } } });
   const rows = await codexEvidence(home, home, 'main');
   const events = [{ type: 'turn.completed', usage: { input_tokens: 300, cached_input_tokens: 200 } }];
@@ -146,6 +149,7 @@ test('turn evidence separates native worker edits from encrypted instructions an
   assert.equal(first.actors.delegated, true);
   assert.deepEqual(first.actors.edits, [{ path: 'first.ts', worker: 'w' }]);
   assert.equal(first.actors.launches[0].worker, 'w');
+  assert.equal(first.actors.launches[0].firstCommand, 'cat references/verifier.md');
 });
 
 test('incomplete records never turn a known child into evidence of no delegation', async t => {

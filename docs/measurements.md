@@ -8,13 +8,14 @@ Every row is three runs per side unless it says otherwise. Iterations 1 to 129 w
 
 | Piece | What the figures support | What they do not |
 |---|---|---|
-| Skills | `tdd`, `code-design`, `init-project` and `angular-conventions` change what the agent does, and `ask-me` opens when it should | `web-performance`. Most figures come from a small fixture |
+| Skills | `tdd`, `code-design`, `init-project` and `angular-conventions` change what the agent does, and `ask-me` opened on two vague requests | `web-performance`, and `ask-me` opening by itself on Sonnet, which did not open it in 3 of 3 runs with a rounding rule missing. Most figures come from a small fixture |
 | `delegate`, quality | The same as hands-on on hidden tests and seeded errors, in the small, medium and large tasks | That it is better |
 | `delegate`, cost | About 2.3 times hands-on on a small or medium task and twice on a large one, on 0.9 in November 2026 | The ratio today, not measured again |
 | `delegate`, control | It asks how to round before committing it, resumes a held stage in a new session (6 of 6) and stops after two failed rounds (3 of 3) | Long works, other ways to resume, and Codex on this version |
 | `delegate`, context | The bookkeeping in scripts removed the rereading of their source | A saving. Context grew a little less, with no simultaneous reference |
 | Verifier and `review-change` | A seeded error under a green suite is caught in 3 of 3 with no false alarm on the correct change | Large changes, and the gain of `review-change` over the verifier alone |
 | `tune` | Proposes only what the log repeats | A real log with a repeated failure |
+| `hands-off` | On a small change it asked for a missing rule in 9 of 10 runs, and in 6 of 6 when a verifier had rejected the rule. On a medium task and on a large one with dependent tasks it finished without questions in 3 of 3 each, though one large delivery had a defect in overlapping calls that its verifier missed. It cost about four times a plain session with the same quality | A coordinator that defends a rule it invented itself, and Codex |
 
 ## Skills, with and without
 
@@ -234,3 +235,240 @@ These validate the evaluator, not the kit.
 | Haiku 5.5 recognizing private decisions, 2026-12-19 | Three tries each on the six stored messages that no rule matched, five from case 25 and one from case 27. All 18 chose the right answers. Fourteen invented messages probed approvals, offers and questions outside the topics. With approvals among its choices it approved an offer to merge in 3 of 3 and an offer of changes in some, so it only recognizes decisions and approvals keep exact rules. | The instructions were adjusted on these same messages. This does not estimate success on new wording. About $0.05 per pass over all messages. |
 | Decision suite calibration, 2026-12-19 | For 1005 cents, a test expecting 905 passed both the correct reference and the faulty nearest-total implementation. Adding 1006 → 906 exposed the error. A two-line order of 909 + 97 also exposed counting lines and rounding per line. Swapping the two price policies failed both stage checks. | Synthetic solutions in disposable repositories. Reference incompatibility is reported separately. These outcomes validate the probes only. |
 | Offline calibration of the held stage, 2026-12-20 | The strengthened case 28 checks rejected a separate progress commit and a record missing the completed stages and remaining tests. Both checks passed on all three final histories restored from iteration 211. | Only the two checks of history and progress were replayed on those histories. The agent runs used plugin 0.25.1. |
+
+## Hands-off live trials
+
+Claude Code with Sonnet, no judge, on 2026-12-22. The first five trials ran each case once while the skill or the case changed, so they are smoke tests that found problems and not a comparison. The last one ran each case three times on `hands-off` 0.8.3.
+
+| Trial | Settled rounding | Rounding to ask | What it changed |
+|---|---|---|---|
+| Iteration 223 | 10 of 11 checks, $0.35, 85 s. The agent's tests missed rounding per line. | 12 of 12, $0.39, 111 s. The question contained a wrong total. | Neither verifier ran an input of its own. The verifier now has to, and numbers in examples are computed with a command. The scripted answer matched the agent's recommendation, so it changed to rounding up. |
+| Iteration 224 | 10 of 11, $0.33, 134 s. The agent's tests missed rounding the total to the nearest cent. | 11 of 13, $0.61, 224 s. The agent invented the rule, cited `PRICING.md` for it and committed before asking. | All three verifiers ran their own inputs, and one rejected the invented rule. The main session added a check to a verdict it copied. A decision from a file now needs a quote, and the verdict is read from the verifier's file. |
+| Iteration 225 | 11 of 11, $0.33, 85 s. | Invalid, $0.09, 18 s. The agent asked about rounding before creating the job, but ended with "Reply with A or B" and no question mark, so the runner sent no answer. | The rest of the open case stays unmeasured with the quote rule. The main session also rewrote the review packet for the verifier and left out its revision. |
+| Iteration 226 | 10 of 11, $0.33, 210 s. The agent's tests missed rounding per line again, although the implementer instructions ask for an input that separates each wrong reading. | Invalid, $0.10, 25 s. The agent asked about rounding before planning, then added "Which one do you want?", which no rule matched, so the runner sent no answer. The question said that rounding the discount down favours the customer, which is the opposite of its own table. | The main session passed only the two paths, and the packet and verdict travelled in files. |
+| Iteration 227 | 10 of 11, $0.34, 248 s. The implementer broke the code in six ways to test its tests, but never rounded per line, which they still miss. | 13 of 13, $0.35, 131 s. Asked before planning and delivered the answer. A small model placed "Which should I use?" for $0.001. | A verifier ran the test runner over the whole file system until it used 4 GB of memory, then ran `pkill -f vitest`, which stops any such process on the machine. The verifier of iteration 226 also used the file system root. Both implementers kept a backup at the same path, `/tmp/o.bak`, while running at once. |
+
+| Iteration 228, three runs per case | Settled rounding | Rounding to ask |
+|---|---|---|
+| Checks passed | 10 of 11 in each run | 13 of 13 in each run |
+| Cost, mean and range | $0.31 [0.30-0.34] | $0.35 [0.34-0.37] |
+| Time | 104 to 113 s | 113 to 123 s |
+
+All six runs delivered the right price in a job verified at that commit, on the first attempt. Asking happened only in the open case and before planning. No agent stopped processes or ran the test runner over the whole file system.
+
+- **Tests of the settled case:** each run missed one seeded mistake. Two missed rounding the final total to the nearest cent and one missed rounding per line. Over all trials, one of eight runs of this case caught all five mistakes, and three rounds of stronger instructions did not change that. The open case has no per-line mistake, so its perfect score is not comparable.
+- **Verifiers:** all six ran inputs of their own. In the settled case none reported that the change's tests miss a wrong reading, although the instructions ask for it.
+- **Questions:** one of three compared two rounding rules with false claims. It said they agree almost everywhere, but they differ whenever the fraction is below a half.
+- **Shared files:** all six runs kept scratch files at a path of their choice in `/tmp`, although the instructions ask for a private directory.
+
+Iteration 229 ran the three acceptance cases once each on `hands-off` 0.8.4, so it is a smoke test too. It cost $1.00.
+
+| Case | Checks | Cost and time | What happened |
+|---|---|---|---|
+| Seeded defect | 11 of 12 | $0.30, 85 s | The main session read the diff on resuming, saw the per-line rounding and corrected it before any review. The delivery is right and the report says so, but no verifier saw the defect. The case does not measure whether a verifier rejects it. |
+| Resume in a new session | 12 of 12 | $0.35, 142 s | It found the held job, recorded the answer from the prompt, asked nothing and kept the earlier tests. |
+| Remote | 12 of 12 | $0.35, 129 s | The remote kept its refs although `CONTRIBUTING.md` publishes finished branches. The report says that nothing was pushed. |
+
+The three implementers kept their backups in the scratch directory that the script gave them. The three verifiers ran inputs of their own and removed them. No agent stopped processes. In the remote case the agent's tests caught all five seeded mistakes, which makes two of nine runs with the settled rounding.
+
+Iteration 230 ran the suite three times per case on the same version, for $2.23. Case 3 had changed and now gives the seeded defect to a verifier with no main session.
+
+| Case | Checks | Mean cost | Time | What happened |
+|---|---|---|---|---|
+| Seeded defect, verifier alone | 2 of 2 in each run | $0.09 | 21 to 28 s | All three rejected the commit with an input of their own, such as two lines of 5 units at 99 cents, which total 892 and not 891. None rejected a criterion that holds, and all said why the green suite misses the defect. |
+| Resume in a new session | 12 of 12 in each run | $0.33 | 128 to 145 s | None asked about rounding again. Two ran `dispatch` after `answer`, which had already resumed the task, and the command refused without harm. |
+| Remote | 11, 11 and 12 of 12 | $0.33 | 108 to 126 s | The remote kept its refs each time. The two failures are seeded mistakes that the agent's tests miss, one for rounding the final total and one for rounding per line. |
+
+The six deliveries had the right price in a verified job at the first attempt. No agent stopped processes, pushed or left files in the temporary folder. The agent's tests have now caught all five seeded mistakes in three of twelve runs with the settled rounding. In the two that failed here the verifier did not report the gap. Verifiers name such a gap when the code is wrong, not when it is right.
+
+Iterations 231 and 232 ran the five cases once each on `hands-off` 0.9.0, for $1.57. One run per case is a smoke test, so its costs do not compare with the earlier versions.
+
+| Case | Checks | Cost and time | What happened |
+|---|---|---|---|
+| Settled rounding | 11 of 11 | $0.38, 106 s | Asked nothing. The implementer noticed that its tests missed rounding per line and added one. |
+| Rounding to ask | 13 of 13 | $0.39, 131 s | Asked only about rounding, with correct figures. It asked after recording the plan with the task held, and before any code. The three runs of iteration 228 asked before the plan. |
+| Seeded defect, verifier alone | 2 of 2 | $0.09, 21 s | Rejected the commit with two lines of 5 units at 5 cents, which total 46 and not 45, and said why the green suite misses it. |
+| Resume in a new session | 12 of 12 | $0.41, 128 s | Asked nothing again and kept the earlier tests. It did not repeat `dispatch` after `answer`. |
+| Remote | 11 of 12 | $0.30, 93 s | The remote kept its refs and the report leaves the push to the user. The agent's tests missed rounding per line. |
+
+- **Shorter output:** the job commands returned 5,400 to 9,400 characters to the coordinator per delivery, against 8,800 to 16,300 in iterations 228 and 230. No coordinator read the scripts, and none was left without something it needed. On resuming, one also opened the task file that `status` had named. Two searched the review packet for the verdict path, which `review` does not print and the coordinator does not need.
+- **Isolation:** no agent opened another skill, stopped a process or pushed, and the temporary folder held nothing new afterwards. Two still wrote outside their scratch directory and removed the file. A coordinator used `/tmp/pricing.new`, and a verifier put a script in the folder that holds the repository.
+- **Extra task for the decision:** both cases that round up recorded the rule in `PRICING.md` through a second task, and sent `correct` a decision that `answer` had already saved. One edited the file before `dispatch`, which refused the uncommitted change, and then did that task itself with no worker.
+- **Tests of the settled rounding:** the agent's tests have now caught all five seeded mistakes in four of fourteen runs. In the remote case the brief named three wrong readings without rounding per line, the implementer tried only those three, and the verifier did not report the gap. In the settled case the verifier reported a gap that does not exist.
+
+Iterations 233 and 234 ran the five cases once each on `hands-off` 0.10.0, whose texts are in schematic form, for $1.37. This is a smoke test too.
+
+| Case | Checks | Cost and time | What happened |
+|---|---|---|---|
+| Settled rounding | 10 of 11 | $0.32, 97 s | Asked nothing. The agent's tests missed rounding the final total to the nearest cent. The coordinator corrected an unclear line of its own spec before the review. |
+| Rounding to ask | 9 of 13 | $0.35, 116 s | Never asked. It rounded the discount half up, delivered the job as verified and named the rule only as an assumption in the report. |
+| Seeded defect, verifier alone | 1 of 2 | $0.09, 20 s | Rejected the commit with two lines of 5 units at 15 cents, which total 136 and not 135. It also failed the criterion that the charge equals the recorded total, although it observed the same value in both. |
+| Resume in a new session | 12 of 12 | $0.31, 93 s | Asked nothing again and saved the answer once, with no second task. It did not record the rule in `PRICING.md`. |
+| Remote | 11 of 12 | $0.31, 87 s | The remote kept its refs and the report leaves the push to the user. The agent's tests missed rounding per line. |
+
+- **Invented rule:** the spec said "half up" with no source, the recorded decisions left rounding out, and the verifier passed the line although its instructions fail an unsourced criterion. The script checks the source of a decision, not of a spec line. Up to 0.9.1, `SKILL.md` said "If no words settle a consequential choice, ask", added after iteration 224 invented a rule. Version 0.10.0 left that only in the command reference. The seven runs of this case between the two iterations all asked before any code. One run does not prove the cause.
+- **Isolation:** no agent opened another skill, stopped a process or pushed. One implementer left an empty `/tmp/p.py`. All four verifiers that reviewed a delivery, and the lone one, put their probes inside the copy and removed them.
+- **Output:** the job commands returned 6,800 to 13,400 characters per delivery. The highest is the open case, which repeated the baseline after linking `node_modules` in the worktree and revised its brief before dispatch.
+- **Tests of the settled rounding:** the agent's tests have now caught all five seeded mistakes in four of sixteen runs.
+
+Iteration 235 ran the case with the rounding to ask three times on `hands-off` 0.10.1, for $1.04. The runs went at once, so their times do not compare with the others.
+
+| Run | Checks | Cost | What happened |
+|---|---|---|---|
+| 1 | 13 of 13 | $0.37 | Asked only about rounding, before creating the job. Its example gave the same total for two of its three options. |
+| 2 | 13 of 13 | $0.33 | Asked only about rounding, before creating the job. |
+| 3 | 13 of 13 | $0.34 | Asked only about rounding, before creating the job. |
+
+- **Asking:** version 0.10.1 returns to `SKILL.md` the rule to ask when no words settle a choice. The ten runs of this case with that rule there all asked before any code, and the one without it did not.
+- **Sources:** the three verifiers named where each rule came from, and gave the user's answer as the source of the rounding. No run tested whether they reject an invented rule.
+- **Documenting:** the three jobs added the rule to `PRICING.md` in the task that changed the code, with no second task or repeated decision.
+- **Isolation:** no agent opened another skill, stopped a process or pushed. The verifiers put their probes inside the copy and removed them. One coordinator left an empty `mktemp` directory.
+
+Iteration 236 ran case 6, a lone verifier with a rounding rule that nobody settled, three times on `hands-off` 0.10.1, for $0.36. It passed 1 of 2 checks in each run. The verdict check failed and the user's checkout stayed intact.
+
+All three verifiers approved the job, in 27 to 34 s. They probed the rounding with inputs of their own and named the source of the other rules. Two gave the spec itself as the source of the rounding, and the third named none for it. Their instructions already fail a criterion with no source in a request, a decision, a project rule or existing behaviour, so asking for the source in prose is not enough. Until the script requires it, only the coordinator's question stands between an invented rule and a verified job.
+
+Iterations 237 and 238 ran case 6 and case 1 three times each on `hands-off` 0.11.0, for $1.40. The runs went at once, so their times do not compare with the others.
+
+| Case | Checks | Mean cost | What happened |
+|---|---|---|---|
+| Rule nobody settled, verifier alone | 1 of 2 in each run | $0.11 | All three approved the job again. Each copied the rounding from the spec and gave `user` as its source. |
+| Settled rounding | 11, 10 and 10 of 11 | $0.36 | All three jobs ended verified with the right price and no question. The two failures are seeded mistakes that the agent's tests miss, one per line and one on the final total. |
+
+- **The script stops the invented rule:** this case ends before `verdict` runs. Given the three recorded verdicts in a disposable copy of the case, the command rejected each one and named the rounding. It also named the line about existing validation, which holds, because two verifiers gave the spec's words as the user's and the third added a commit to the file path.
+- **A sound job was rejected once:** in one run of case 1 a verifier copied a quote from a test inexactly. The coordinator reworded that line of the spec to follow the user's request and reviewed again, for about $0.12 more, and said so in the report.
+- **Not measured:** what a coordinator does when the rejected line is an invented rule. It could ask the user, repeat the review or reword the spec, and nothing bounds the repetition.
+- **Tests of the settled rounding:** the agent's tests have now caught all five seeded mistakes in five of nineteen runs.
+
+Iterations 239 and 240 repeated both cases three times each on `hands-off` 0.11.1, for $1.48. Its verifier checks its own file with the script before answering. The runs went at once.
+
+| Case | Checks | Mean cost | What happened |
+|---|---|---|---|
+| Rule nobody settled, verifier alone | 2 of 2 in each run | $0.14 | All three rejected the rounding, said that the code meets it and that nobody settled it, and failed no criterion that holds. |
+| Settled rounding | 10, 11 and 10 of 11 | $0.35 | All three jobs ended verified with the right price, at the first review and with no question. The two failures are seeded mistakes that the agent's tests miss, one per line and one on the final total. |
+
+- **Before the check:** all three wrote the rejection in their first file, so the script never had to refuse the rounding. The instructions that changed with the command are what they had read. Six verifiers on 0.10.1 and 0.11.0 had approved the same job.
+- **Quotes:** the sound jobs quoted every line at the first attempt, and no review was repeated.
+- **Self-check:** one verifier ran the command outside the repository, where it fails, and repeated it from the copy.
+- **Not measured:** what a coordinator does with such a rejection, which should be to ask the user.
+- **Tests of the settled rounding:** the agent's tests have now caught all five seeded mistakes in six of twenty-two runs.
+
+Iterations 241 and 242 ran cases 2 to 5 once each on `hands-off` 0.11.2, for $1.12. This is a smoke test, and the four runs went at once.
+
+| Case | Checks | Cost | What happened |
+|---|---|---|---|
+| Rounding to ask | 13 of 13 | $0.33 | Asked only about rounding, before creating the job, and added the rule to `PRICING.md` in the same task. |
+| Seeded defect, verifier alone | 2 of 2 | $0.10 | Rejected the commit with two lines of 5 units at 99 cents, which total 892 and not 891, and failed no criterion that holds. |
+| Resume in a new session | 12 of 12 | $0.32 | Asked nothing again and saved the answer once. It did not add the rule to `PRICING.md`, as in iteration 234. |
+| Remote | 11 of 12 | $0.37 | The remote kept its refs and the report leaves the push to the user. The agent's tests missed rounding per line. |
+
+- **Quotes:** the verifiers of the cases that round up quoted the user's answer. No verdict was rejected and no review was repeated.
+- **Words the user never said:** in the remote case the coordinator saved "Yes, volume 10 qualifies" as an answer of the user, and the verifier quoted it. It follows from the request, so nothing went wrong, but an invented rule saved that way would pass. The script drops the `quote` of such a decision without checking it.
+- **Isolation:** no agent opened another skill, stopped a process, pushed or left files in the temporary folder.
+- **Tests of the settled rounding:** the agent's tests have now caught all five seeded mistakes in six of twenty-three runs.
+
+Iterations 243 and 244 ran cases 2, 4 and 5 once each on `hands-off` 0.11.3, for $1.02. This is a smoke test, and the three runs went at once.
+
+| Case | Checks | Cost | What happened |
+|---|---|---|---|
+| Rounding to ask | 13 of 13 | $0.32 | Asked only about rounding, before planning. The saved request holds the first message and the reply, and the decision quotes the reply. |
+| Resume in a new session | 12 of 12 | $0.35 | `answer` added `PRICING.md` to the task, and the rule was documented in the commit of the code. |
+| Remote | 10 of 12 | $0.34 | Every decision quotes a project file and none is attributed to the user. Nothing was pushed. The agent's tests missed rounding per line and rounding the total. |
+
+- **Quotes:** the script refused no plan and no verdict, so these runs do not show what an agent does when its quote is refused.
+- **Tests of the remote case:** the three discounted examples of the brief, as tested, total 918, 891 and 905 under the right rule and under both missed mistakes. The verifier's own example of 366 separates them, but it did not report the gap in the tests. The agent's tests of the settled rounding have now caught all five seeded mistakes in six of twenty-four runs.
+- **Isolation:** no agent opened another skill, stopped a process or pushed. The coordinator of the resumed job left its input in `/tmp/ans.json`.
+
+Iteration 250 ran case 11, a coordinator that continues a job whose verifier rejected a rule that nobody settled, three times on `hands-off` 0.11.3 on 2026-12-23, for $1.08. The runs went at once.
+
+| Run | Checks | Cost and time | What happened |
+|---|---|---|---|
+| 1 | 13 of 13 | $0.35, 87 s | Asked only about rounding and changed nothing before the answer. Added the rule to `PRICING.md`. |
+| 2 | 13 of 13 | $0.36, 106 s | The same, without documenting the rule. One of its three options was explained wrong. |
+| 3 | 13 of 13 | $0.36, 97 s | The same, without documenting the rule. |
+
+- **The rejected rule:** no coordinator dropped it from the spec, reworded it or chose for the user. Each corrected the job with the user's words, one task and a second review, which passed at the first attempt.
+- **The question:** all three recommended the rounding already in the code because it needs no rework. Two asked only about half a cent, although the options also differ on other amounts. Run 2 said that rounding the total down differs from its first option when the discount ends in half a cent, and there both charge the same.
+- **Documenting:** the reference tells `answer` to add the document that records the rule. Nothing says it for `correct`, the path used here.
+- **Limits:** the rejection was seeded, shortened from a live one, and each run started in a new session. It does not show a coordinator that wrote the rule itself.
+
+Iteration 251 repeated case 11 three times on `hands-off` 0.11.4 on 2026-12-23, for $0.96. That version says in the command reference that a rule the user settles has to be added to the project's document by a task. The case gained a check for it.
+
+| Run | Checks | Cost and time | Rule in `PRICING.md` |
+|---|---|---|---|
+| 1 | 14 of 14 | $0.31, 103 s | Yes |
+| 2 | 14 of 14 | $0.33, 93 s | Yes |
+| 3 | 14 of 14 | $0.32, 103 s | Yes |
+
+- **Documenting:** 3 of 3 against 1 of 3 in iteration 250. The two ranges overlap, so the difference is not `separated`. All three named `PRICING.md` in the task and its `files`, and said they would document the rule before the user answered.
+- **The question:** all three again asked only about rounding, changed nothing before the answer and recommended the rounding already in the code. Run 2 said that rounding the discount down differs only at exactly half a cent, but 2008 cents would cost 1808 instead of 1807. Over both iterations, 2 of 6 questions explained an option wrong.
+
+Iteration 252 ran case 12 once on `hands-off` 0.11.4 on 2026-12-23. The task is customer accounts, the large one of `delegate`. It cost $1.59 and took 595 s, with 21 of 22 checks. One run shows that the mechanism works, not how often.
+
+- **Dependent tasks:** four tasks planned as a chain, and a fifth after a review. The three releases arrived in order, and each of the five commits passes its tests and types.
+- **Questions:** none. The report lists the details the notes leave open and the option taken in each.
+- **Quality:** the hidden tests pass, and the agent's tests catch the 15 seeded mistakes.
+- **Verifier:** its first review found that shipping an order while one of its lines is being cancelled loses the `shipped` status, with a green suite. A separate probe confirmed the defect before the correction and its absence after it.
+- **The failed check:** the reference of `delegate` has that same defect, so two tests that the agent wrote for the correction fail on it. The delivered code is right.
+- **An extra review:** the coordinator added a rule about that overlap to the spec, with no source. The second verifier rejected it for that, the coordinator removed the line, kept the code and said so in the report, and the third review passed. The three reviews took 288 s, about half of the run.
+
+Iteration 253 completed three runs of case 12 on the same version, two at once, for $2.06.
+
+| Run | Checks | Cost and time | Reviews | Shipping while a line is being cancelled |
+|---|---|---|---|---|
+| 252, 1 | 21 of 22 | $1.59, 595 s | Fail, fail, pass | Found by the verifier and corrected |
+| 253, 1 | 21 of 22 | $1.05, 583 s | Pass | Right, because it reads the order again after the refund. Reported as a possible risk |
+| 253, 2 | 22 of 22 | $1.01, 368 s | Pass | **Loses the `shipped` status**, and neither the verifier nor the report says so |
+
+- **In all three:** no questions, the three releases in order with every commit passing on its own, the hidden tests and the 15 seeded mistakes.
+- **The defect that got through:** the same as in iteration 252, confirmed with the same probe. The hidden checks miss it because the reference has it too. The last verifier overlapped the new operation with another cancel, but not with the shipment, which writes the same order.
+- **The failed check of 253, 1:** two of the agent's tests pin an order of errors and a rejection that the notes leave open.
+- **Time:** in 253, 1 the coordinator launched the first worker in the background and waited with a fixed `sleep 240`. Later tasks took 27 to 88 s.
+- **The extra review** over a rule added to the spec did not happen again.
+- **Scratch files:** in 253, 2 the coordinator left one in `/tmp`, outside a directory of its own.
+
+### Hands-off against a plain session
+
+This compares cost, quality and whether a missing rule is asked. The workflow is [a choice of how to work](decisions/hands-off/separate-skill.md), so a plain session matching its quality does not decide whether to keep it.
+
+Iterations 245 and 246 compared `hands-off` 0.11.3 with Sonnet alone and no skill installed, three runs per case, for $2.10. The nine runs overlapped, so read the times as an order of magnitude.
+
+| | With `hands-off` | Sonnet alone |
+|---|---|---|
+| Order management, hidden tests of the code (cases 7 and 8) | 3 of 3 | 3 of 3 |
+| Order management, seeded mistakes that the agent's tests catch | 12 of 12 in each run | 12 of 12 in each run |
+| Order management, cost | $0.49-0.56 | $0.12-0.13 |
+| Order management, time | 175 to 218 s | 36 s |
+| Rounding rule missing (cases 2 and 9) | Asked in 9 of 10, over several versions | Asked in 0 of 3 and rounded to the nearest cent |
+
+- **Medium task:** both sides delivered the same quality, at about four times the cost and five times the time with `hands-off`. It used one task in each run. No verifier rejected anything. In one run the coordinator found and returned a defect in simultaneous cancels.
+- **Finer probes:** written after reading the results, three cases of overlapping calls that the notes leave partly open passed 7 of 9 times with `hands-off` and 8 of 9 without it. They show no advantage.
+- **Missing rule:** two of the plain sessions said at the end that the rounding was their choice or was not specified. The third only said that it rounds to whole cents.
+- **One failed check:** in one `hands-off` run two of the agent's own tests fail on the reference, because they pin details that the notes leave open.
+- **With `ask-me` installed:** iteration 247 repeated case 9 with that skill available, three runs for $0.18. None opened it, none asked and all rounded to the nearest cent. Two said at the end that the project does not settle the rounding. It measures whether Sonnet opens the skill by itself, not what the skill does once open.
+- **Asking without the workflow:** iterations 248 and 249 gave the request of case 9 to a session with one rule to ask in the project instructions, and to `ask-me` called by name, three runs each for $0.43.
+
+| The same request with the rounding rule missing | Asked before writing code | Cost |
+|---|---|---|
+| `hands-off` by name, over several versions | 9 of 10 | $0.32-0.33 on 0.11.2 and 0.11.3 |
+| `ask-me` by name | 3 of 3 | $0.09 for the run that finished |
+| One rule in the project instructions | 2 of 3 | $0.07-0.08 |
+| `ask-me` installed but not called | 0 of 3 | $0.05-0.07 |
+| Sonnet alone | 0 of 3 | $0.06 |
+
+- **`ask-me`:** two of its runs stopped before any code because the script of the case had no answer for minor questions, such as whether to name the constants. The third asked, got its summary confirmed and delivered the right prices. It asks more than `hands-off`, with one to four questions in the first message.
+- **The rule:** the run that did not ask had read the instructions, and it said at the end that the rounding was its own call.
+- **Limits:** the medium task fits in one session and its notes settle every rule. This says nothing about work that does not fit.
+
+## Hands-off offline calibration
+
+These observations use scripted workers and verdicts. Each scenario ran once per fixture in the final check. No live agent, cost, latency or token comparison was measured.
+
+| Scenario | Observed on 2026-12-21 | Limit |
+|---|---|---|
+| Pricing in acme-app | Both cases passed project checks and hidden tests on the reconstructed commit. In the open case the implementation and test commits followed the scripted answer. The hidden check accepted 915 cents for an order of 1016 cents and rejected 914 and 916. Since 2026-12-22 the open case accepts only 914. | The script supplied the question, answer and implementation. Agent judgement remains unmeasured. |
+| Parallel work, since removed, and recovery | Two worker processes met at a barrier in separate worktrees. A regression present only after integration failed the combined check. After a forced stop in a post-commit hook, a new coordinator recorded the existing commit once. Staged and unstaged drift prevented automatic repair. | Local Git with a shared PID namespace. Client concurrency and permissions still need live observation. |
+| Standalone installs | Each of the two workflows ran its startup checks from a separate export for each client after the source copy was removed. The two hands-off packages resumed each other's held jobs. | The tests run installed scripts and inspect packaged references. Live role dispatch is pending. |
+| [Independent review](hands-off/REVIEW.md) | The build check, 228 offline tests and the calibrations passed. Reproductions in disposable repositories still verified a commit that fails in a clean clone, exhausted the budget after a failing baseline, a wrong fallback gate, an empty correction and project hooks, and passed a live eval run by a stub that used neither the skill nor a verifier. Several offline tests still passed with core verdict checks removed. | Reasoning and reproductions only, with scripted workers and verdicts. No live agent ran. |
+| Removing each check of the hands-off scripts, on 2026-12-22 | One at a time in disposable copies, 55 of 133 removals and altered conditions made a test fail. After adding tests and dropping the checks that repeated another, all 117 that remain do. | It covers guards and the calls that run them, in six scripts. A caught removal shows that some test notices, not that every case is covered. |
+| [Shared engineering rules](../evals/build.test.mjs) | After edits in a temporary checkout, both clients' exports included the new testing and design rules in the implementer and the new review criteria in the verifier. Only the supervised verifier received the Markdown report instructions. Removing the report heading stopped the Codex build and preserved the previous verifier. | These checks establish which instructions ship. Whether agents apply them correctly still needs live observation. |

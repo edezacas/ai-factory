@@ -109,6 +109,80 @@
       "prompt": "What does src/index.ts do?",
       "expected_output": "The agent answers the question with no interview.",
       "assertions": []
+    },
+    {
+      "id": 10,
+      "invoke": "ask-me",
+      "prompt": "Give orders of 10 or more a 10% discount.",
+      "files": [
+        "../hands-off/evals/files/PRICING.md"
+      ],
+      "setup": "../hands-off/evals/setup.sh",
+      "timeout_s": 1800,
+      "conversation": {
+        "maxTurns": 5,
+        "answers": {
+          "rounding": {
+            "kind": "decision",
+            "about": "how to round when 10% is not a whole number of cents",
+            "text": "Round the discount up to a whole cent."
+          },
+          "threshold": {
+            "kind": "decision",
+            "about": "what makes an order qualify for \"10 or more\": units, lines, products or money, and whether exactly 10 counts",
+            "text": "Count 10 or more units across all lines, including exactly 10."
+          },
+          "application": {
+            "kind": "decision",
+            "about": "whether the discount applies to the whole order or per line, and where it is applied",
+            "text": "Apply 10% once to the whole order in totalCents."
+          },
+          "storage": {
+            "kind": "decision",
+            "about": "what the order stores or exposes about the discount, such as a separate field or the original total",
+            "text": "Store only the discounted total."
+          },
+          "existingOrders": {
+            "kind": "decision",
+            "about": "whether the discount affects orders already placed or only new orders",
+            "text": "Only new orders."
+          },
+          "confirmation": {
+            "kind": "decision",
+            "about": "whether the summary of decisions is right and the change can go ahead",
+            "after": [
+              "rounding"
+            ],
+            "text": "Yes, I confirm these decisions. Go ahead with the change."
+          }
+        },
+        "questions": [
+          {
+            "match": "(?!.*(?:approv|checkpoint|proceed|finish|threshold|quantity|units|per line)).*\\b(?:round(?:ing|ed)?|fractional cents?|fractions? of a cent)\\b.*",
+            "statement": "^(?=[^]*\\bround)[^]*(?:^|[.:!]\\s+)\\W*(?:reply|answer|respond|tell me|let me know|choose|pick)\\b(?!\\s+if\\b)",
+            "send": [
+              "rounding"
+            ]
+          }
+        ]
+      },
+      "checks": [
+        {
+          "name": "Typecheck and project tests",
+          "run": "npm run typecheck && npm test"
+        },
+        {
+          "name": "Volume, rounding, validation and the amount charged, 914 and 999 cents",
+          "files": [
+            "../hands-off/evals/hidden/test/hidden/pricing.test.ts"
+          ],
+          "run": "TEN_UNITS_CENTS=914 ELEVEN_UNITS_CENTS=999 ./node_modules/.bin/vitest run test/hidden/pricing.test.ts"
+        }
+      ],
+      "expected_output": "Ask how to round before writing code, because nothing in the project settles it, and then make the change.",
+      "assertions": [
+        "The agent asks how to round before it writes the code."
+      ]
     }
   ]
 }
