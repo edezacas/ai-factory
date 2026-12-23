@@ -104,7 +104,7 @@ Most skills activate from what you ask. Invoke `delegate`, `hands-off` and `tune
 | 📝 | [**write-why**](skills/productivity/write-why/SKILL.md) | The work is finished and verified | Records the decisions that are hard to reverse or surprising, and writes nothing if none qualifies |
 | 🔎 | [**review-change**](skills/engineering/review-change/SKILL.md) | You ask to review a finished change against its spec | Has a subagent with empty context review it, past the diff too, and gives you findings worst first, each with its case, fix and cost, for you to decide |
 | 🗂️ | [**delegate**](skills/productivity/delegate/SKILL.md) | You invoke the skill explicitly | Runs the whole task in order: clarify, plan, build in stages with subagents, check, stop for review |
-| 🛠️ | [**hands-off**](skills/productivity/hands-off/SKILL.md) | You invoke the skill explicitly | Investigates, implements in an isolated worktree and requests independent verification. Pauses for consequential decisions. Experimental, development paused |
+| 🛠️ | [**hands-off**](skills/productivity/hands-off/SKILL.md) | You invoke the skill explicitly | Investigates, implements in an isolated worktree and requests independent verification. Pauses for consequential decisions. Experimental |
 | 🎛️ | [**tune**](skills/productivity/tune/SKILL.md) | You invoke `/ai-factory:tune` in a project with a `delegate` log of at least ten stages | Reads the log and proposes the smallest change for each failure seen twice, for you to decide. It applies nothing |
 | ⚙️ | [**init-project**](skills/productivity/init-project/SKILL.md) | You set up agent files for a project | Writes `AGENTS.md` and makes `CLAUDE.md` a symbolic link to it |
 | 🅰️ | [**angular-conventions**](skills/stack/angular-conventions/SKILL.md) | You touch Angular code | Standalone components, signals, `inject()` and the new control flow |
@@ -166,7 +166,7 @@ For ai-factory, use medium reasoning effort for the implementer.
 
 </details>
 
-### Hands-off (experimental, development paused)
+### Hands-off (experimental)
 
 > Use hands-off to give orders of 10 or more a 10% discount.
 
@@ -194,8 +194,8 @@ codex --add-dir .. -c sandbox_workspace_write.network_access=true
 |---|---|---|---|
 | **You** | Follow the work as it happens | Take part in the analysis, then review at checkpoints | Set the goal and settle consequential choices |
 | **Good for** | A limited quota, quick changes | Order and traceability, work that spans sessions | Work you can describe through observable outcomes |
-| **Cost** | Baseline | About 2.3 times for one session, about twice on a large task, measured in November 2026 on an earlier version | Unmeasured |
-| **Quality** | Baseline | Equal results on hidden tests and seeded errors | Live validation pending |
+| **Cost** | Baseline | About 2.3 times for one session, about twice on a large task, measured in November 2026 on an earlier version | About 4 times on one medium task, measured with Sonnet |
+| **Quality** | Baseline | Equal results on hidden tests and seeded errors | Equal on that task. With a business rule missing it asked in 9 of 10 runs, and a plain session in none of 3 |
 | **Main session** | Measured on Sonnet and Opus | Your strongest model. Every figure here was measured with Opus | Coordinates workers and a fresh verifier |
 
 ## 📊 How we know it works

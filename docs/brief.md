@@ -15,13 +15,13 @@ What is being built. Each decision and its reason is a record in `docs/decisions
 
 - **Hands-on (phase 1)** is for a limited AI quota. The developer works with the agent in one session and there is no orchestrator. The agent discovers each skill by its description: `ask-me` when something is undecided, `code-design` and `tdd` when writing code, and `write-why` when the work is finished and verified, while the agent that did it still has the context.
 - **Orchestrated (phase 2)** is an ordered way to do any task with agents, large or small, for a quota that can pay for it. The developer invokes `delegate` by name. The session plans, delegates each stage to a subagent, reviews and stops at checkpoints, and the phase 1 skills work inside the subagents.
-- **[Hands-off](hands-off.md) (experimental, [paused](decisions/hands-off/paused.md))** takes a prompt through investigation, implementation and verification. The developer sets the goal and makes the important decisions. Each job runs in its own Git worktree. The agent implements one task at a time and has the result verified independently.
+- **[Hands-off](hands-off.md) (experimental)** gives the agent more independence. It takes a prompt through investigation, implementation and verification with no approval checkpoints, while the developer sets the goal and makes the important decisions. Each job runs in its own Git worktree. The agent implements one task at a time and has the result verified independently.
 
 ## Phases and stop criteria
 
 1. Hands-on: the skills, each discovered on its own, in a single session. Built.
 2. Orchestrated: `delegate`, the implementer, the scripts, the verifier and `tune`. Built.
-   The [hands-off](hands-off.md) packages pass offline tests. Live runs on Claude Code found no gain over a plain session that pays for their cost, so the work is [paused](decisions/hands-off/paused.md).
+   The [hands-off](hands-off.md) packages pass offline tests. Live runs on Claude Code cover one small change and one medium task. The next steps are in [PLAN.md](../PLAN.md).
 3. If work must start or continue outside a client session, or coordination exceeds the client's capabilities, explore a minimal TypeScript orchestrator, a state machine and files. The GitHub trigger is in [ideas.md](ideas.md). Later, if data justifies it, a structured ledger with context slices per role, a stable prefix for prompt caching and a model per phase.
 
 ## References (use as ideas, do not copy)

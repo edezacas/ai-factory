@@ -1,6 +1,6 @@
 # Hands-off implementation spec
 
-The [behaviour and acceptance cases](../hands-off.md) define success. This spec maps them to the code, the state that must survive a restart and the evidence to collect. See [the ideas](../ideas.md#hands-off) for what is left while the work is paused and [PROGRESS.md](../../PROGRESS.md) to resume development. The [review](REVIEW.md) lists where the implementation does not yet meet this spec.
+The [behaviour and acceptance cases](../hands-off.md) define success. This spec maps them to the code, the state that must survive a restart and the evidence to collect. See [the plan](../../PLAN.md) for what is left and [PROGRESS.md](../../PROGRESS.md) to resume development. The [review](REVIEW.md) lists where the implementation does not yet meet this spec.
 
 ## What survives a change of client
 

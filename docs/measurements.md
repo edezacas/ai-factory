@@ -8,13 +8,14 @@ Every row is three runs per side unless it says otherwise. Iterations 1 to 129 w
 
 | Piece | What the figures support | What they do not |
 |---|---|---|
-| Skills | `tdd`, `code-design`, `init-project` and `angular-conventions` change what the agent does, and `ask-me` opens when it should | `web-performance`. Most figures come from a small fixture |
+| Skills | `tdd`, `code-design`, `init-project` and `angular-conventions` change what the agent does, and `ask-me` opened on two vague requests | `web-performance`, and `ask-me` opening by itself on Sonnet, which did not open it in 3 of 3 runs with a rounding rule missing. Most figures come from a small fixture |
 | `delegate`, quality | The same as hands-on on hidden tests and seeded errors, in the small, medium and large tasks | That it is better |
 | `delegate`, cost | About 2.3 times hands-on on a small or medium task and twice on a large one, on 0.9 in November 2026 | The ratio today, not measured again |
 | `delegate`, control | It asks how to round before committing it, resumes a held stage in a new session (6 of 6) and stops after two failed rounds (3 of 3) | Long works, other ways to resume, and Codex on this version |
 | `delegate`, context | The bookkeeping in scripts removed the rereading of their source | A saving. Context grew a little less, with no simultaneous reference |
 | Verifier and `review-change` | A seeded error under a green suite is caught in 3 of 3 with no false alarm on the correct change | Large changes, and the gain of `review-change` over the verifier alone |
 | `tune` | Proposes only what the log repeats | A real log with a repeated failure |
+| `hands-off` | On a small change it asked for a missing rule in 9 of 10 runs, and on a medium task it finished without questions in 3 of 3. It cost about four times a plain session with the same quality | Several dependent tasks, a coordinator whose verifier rejects an invented rule, and Codex |
 
 ## Skills, with and without
 
@@ -379,6 +380,8 @@ Iterations 243 and 244 ran cases 2, 4 and 5 once each on `hands-off` 0.11.3, for
 - **Isolation:** no agent opened another skill, stopped a process or pushed. The coordinator of the resumed job left its input in `/tmp/ans.json`.
 
 ### Hands-off against a plain session
+
+This compares cost, quality and whether a missing rule is asked. The workflow is [a choice of how to work](decisions/hands-off/separate-skill.md), so a plain session matching its quality does not decide whether to keep it.
 
 Iterations 245 and 246 compared `hands-off` 0.11.3 with Sonnet alone and no skill installed, three runs per case, for $2.10. The nine runs overlapped, so read the times as an order of magnitude.
 
