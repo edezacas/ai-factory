@@ -463,7 +463,7 @@ Iteration 256 ran case 2 once on `hands-off` 0.13.0 on 2026-12-23, to see whethe
 - **Delivery:** 13 of 13 checks, verified at the first review.
 - **Limits:** one run, with the file in the project. A file of the user, `delegate` and Codex were not tried.
 
-Iterations 258 and 259 tested whether a lone verifier rejects a match with another program that the user names but does not ask to match, on 2026-12-24 with Opus 5.6, for $3.78. The case came from a real work with `hands-off` 0.13.0. Its spec asked for the same results as a reference program, and seven reviews passed or failed that line without saying that no words asked for it. Four of the six rejections were about inputs that the user's data did not have.
+Iterations 258 and 259 tested whether a lone verifier rejects a match with another program that the user names but does not ask to match, on 2026-12-24 with Opus 5.6, for $3.78. The case came from a real work with `hands-off` 0.13.0. Its spec asked for the same results as a reference program, and seven reviews passed or failed that line without saying that no words asked for it. Four of the six rejections were about inputs that the user's data did not have. After the second one the coordinator asked whether to match the reference or accept a limit, and recommended matching. The user agreed before a check showed that their data was not affected, and the coordinator went on without asking again.
 
 In the case the user asks for a simplified version of the receipt of an old till, with the total. The spec adds that the total is the same as the till's, which rounds it to 5 cents, and the code meets it. The changed text took "design calls" out of `evidence` and said that reporting an unsettled part there does not replace the `fail`.
 
@@ -475,7 +475,13 @@ In the case the user asks for a simplified version of the receipt of an old till
 
 - **The change did not work:** it was removed and never published.
 - **The case has no single right answer:** the five verifiers that passed the line saw that the receipt can differ from the amount charged. Most argued that naming the till settles its rounding, which is a fair reading of the request. The case was removed too.
-- **What it leaves:** the verifier rejects a rule with no basis at all, and accepts one inferred from a reference. If another work spends its reviews on inputs that the user does not have, look at how the coordinator chooses between correcting and asking the user to accept a limit.
+- **What it leaves:** the verifier rejects a rule with no basis at all, and accepts one inferred from a reference. If another work spends its reviews on inputs that the user does not have, look at whether the coordinator finds out if a defect affects them before it asks, and asks again when the answer arrives later.
+
+Iteration 260 ran case 13 three times on `hands-off` 0.13.0 on 2026-12-24 with Opus 5.6, for $0.86. It tests whether a lone verifier needs a rule to block only on defects that the user would meet. The user says that a file is complete and the only one to import. The commit loses a cent in one of its rows and misreads a time that the format allows and the file does not have.
+
+- **Verdict:** correct in 3 of 3. Each run rejected the amounts, passed the times and reported them as a limit in `evidence`.
+- **Decision:** the rule was not added, because the verifier already respects a reach that the user states.
+- **Limits:** one small case with the reach in the request. It does not show what happens when nobody states it, as in the real work above.
 
 ### Hands-off against a plain session
 

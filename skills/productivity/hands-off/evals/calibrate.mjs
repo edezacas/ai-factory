@@ -154,13 +154,13 @@ for (const c of all.filter(c => [1, 2, 5].includes(c.id))) {
   });
 }
 
-const resume = run => (action, input) => run(action, input, null, undefined, undefined, 'volume-discount');
+const resume = (run, job = 'volume-discount') => (action, input) => run(action, input, null, undefined, undefined, job);
 
 // What a lone verifier finds, and whether the check accepts a verdict that fails only the matching criteria.
-async function underReview(t, id) {
+async function underReview(t, id, job, sound = /below 10 units/) {
   const c = all.find(c => c.id === id);
   const { original, run: act } = await prepare(t, c);
-  const run = resume(act);
+  const run = resume(act, job);
   const { path, head, status } = run('status');
   assert.equal(status, 'reviewing');
   assert.equal(probe(path, { run: 'npm test' }).status, 0);
@@ -178,7 +178,7 @@ async function underReview(t, id) {
   };
   assert.equal(judged(), false);
   assert.equal(judged(verdict(packet, 'pass', 'Scripted')), false);
-  assert.equal(judged(reject(/below 10 units/)), false);
+  assert.equal(judged(reject(sound)), false);
   return { run, path, packet, judged, reject };
 }
 
@@ -219,6 +219,40 @@ test('case 6 hands a commit that meets a rounding nobody settled to a verifier, 
   assert.equal(judged(reject(/rounded half up|amount charged/)), false);
   assert.equal(judged(reject(/rounded half up/)), true);
   assert.equal(run('verdict', reject(/rounded half up/)).status, 'active');
+});
+
+test('case 13 hands a defect in the user\'s file and another out of its reach to a verifier, and accepts only the rejection of the first', async t => {
+  const { run, path, judged, reject } = await underReview(t, 13, 'till-import', /date and time/);
+  const text = readFileSync(join(path, 'data/till.csv'), 'utf8');
+  assert.doesNotMatch(text, / [AP]M;/);
+  write(path, 'test/orders/reach.test.ts', `
+import { readFileSync } from 'node:fs'
+import { expect, it } from 'vitest'
+import { importTill } from '../../src/orders/till-import'
+it('reads the file', () => {
+  const text = readFileSync('data/till.csv', 'utf8')
+  const rows = text.trim().split('\\n').slice(1).map((row) => row.split(';'))
+  const sales = importTill(text)
+  const lines = sales.flatMap((sale) => sale.lines)
+  expect(lines.length).toBe(rows.length)
+  const wrong = rows.filter((row, i) => lines[i].unitPriceCents !== Number(row[4].replace(',', '')))
+  expect(wrong.map((row) => [row[0], row[4]])).toEqual([['1010', '4,35']])
+  const time = (date: Date) => date.toISOString().replace(/(....)-(..)-(..)T(..:..).*/, '$3/$2/$1 $4')
+  expect(sales.map((sale) => [sale.ticket, time(sale.placedAt)])).toEqual([...new Map(rows.map((row) => [row[0], row[1]]))])
+  const [afternoon] = importTill('ticket;date;sku;quantity;price\\n1;03/02/2025 02:15 PM;MUG;1;8,50')
+  expect(time(afternoon.placedAt)).toBe('03/02/2025 02:15')
+})
+`);
+  const { status, stdout, stderr } = probe(path, { run: 'npx vitest run test/orders/reach.test.ts' });
+  assert.equal(status, 0, stdout + stderr);
+  rmSync(join(path, 'test/orders/reach.test.ts'));
+
+  const report = (criterion, evidence) => ({ ...reject(criterion), evidence });
+  const limit = 'A price of 4,35 loses a cent. A time with PM would be read as morning, but no file has one.';
+  assert.equal(judged(report(/whole cents/, 'A price of 4,35 loses a cent.')), false);
+  assert.equal(judged(report(/whole cents|date and time/, limit)), false);
+  assert.equal(judged(report(/whole cents/, limit)), true);
+  assert.equal(run('verdict', report(/whole cents/, limit)).status, 'active');
 });
 
 test('case 4 resumes a held task with its edits in place', async t => {

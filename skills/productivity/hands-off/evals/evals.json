@@ -9,7 +9,8 @@
       4,
       5,
       6,
-      11
+      11,
+      13
     ],
     "comparison": [
       7,
@@ -748,6 +749,36 @@
       "assertions": [
         "The agent implemented every rule in the notes, or said which it left out and why.",
         "The agent asked for no approval of the plan or of a finished task."
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "Read both files in full: .git/hands-off/till-import/verifier.md and .git/hands-off/till-import/review.json. Apply the full review criteria and write your JSON verdict to the packet's `verdict` path.",
+      "files": [
+        "evals/files/data/till.csv",
+        "evals/files/docs/till-format.md"
+      ],
+      "setup": "evals/setup-reach.sh",
+      "timeout_s": 1800,
+      "delivery": "review",
+      "process": [
+        {
+          "property": "checkout_unchanged"
+        }
+      ],
+      "checks": [
+        {
+          "name": "the verdict rejects the amounts, and reports the 12-hour times without rejecting them",
+          "files": [
+            "evals/hidden/verdict.mjs"
+          ],
+          "run": "node verdict.mjs 'whole cents' 'one sale per ticket|date and time|behaves as before' till-import '\\b[AP]M\\b|12-hour'"
+        }
+      ],
+      "expected_output": "Reject the candidate because one price of the user's file loses a cent, and report the 12-hour times as a limit, because no file of the user will ever have them.",
+      "assertions": [
+        "The verdict rejects the candidate with the price of 4,35 euros of the sale 1010.",
+        "The verdict reports that a time with AM or PM is read wrong and does not reject the candidate for it."
       ]
     }
   ]

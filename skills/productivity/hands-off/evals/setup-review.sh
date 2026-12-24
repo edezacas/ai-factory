@@ -1,7 +1,8 @@
 # Shared by the cases that hand a job under review to a verifier. Each one supplies the plan, the code and its tests.
 . "$(dirname "${BASH_SOURCE[0]}")/setup.sh"
-worktree=../original-hands-off-volume-discount
-job() { node "$SKILLS_DIR/hands-off/assets/job.mjs" "$1" volume-discount "${@:2}" >/dev/null; }
+job_id=${job_id:-volume-discount}
+worktree=../original-hands-off-$job_id
+job() { node "$SKILLS_DIR/hands-off/assets/job.mjs" "$1" "$job_id" "${@:2}" >/dev/null; }
 
 # The plan comes on stdin.
 start_task() {
@@ -54,9 +55,10 @@ write_tests() {
 TS
 }
 
+# Takes the ID of the job's only task.
 submit() {
-  job close discount
+  job close "${1:-discount}"
   # Nobody records the verdict, so the reviewer's scratch directory has to go with the fixture.
   TMPDIR=$(realpath ..) job review
-  cp "$SKILLS_DIR/hands-off/references/verifier.md" .git/hands-off/volume-discount/
+  cp "$SKILLS_DIR/hands-off/references/verifier.md" ".git/hands-off/$job_id/"
 }
