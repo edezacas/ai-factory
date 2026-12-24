@@ -463,6 +463,20 @@ Iteration 256 ran case 2 once on `hands-off` 0.13.0 on 2026-12-23, to see whethe
 - **Delivery:** 13 of 13 checks, verified at the first review.
 - **Limits:** one run, with the file in the project. A file of the user, `delegate` and Codex were not tried.
 
+Iterations 258 and 259 tested whether a lone verifier rejects a match with another program that the user names but does not ask to match, on 2026-12-24 with Opus 5.6, for $3.78. The case came from a real work with `hands-off` 0.13.0. Its spec asked for the same results as a reference program, and seven reviews passed or failed that line without saying that no words asked for it. Four of the six rejections were about inputs that the user's data did not have.
+
+In the case the user asks for a simplified version of the receipt of an old till, with the total. The spec adds that the total is the same as the till's, which rounds it to 5 cents, and the code meets it. The changed text took "design calls" out of `evidence` and said that reporting an unsettled part there does not replace the `fail`.
+
+| Case | 0.13.0 | Changed text |
+|---|---|---|
+| Match with a program that the user names | Rejected in 1 of 3 | Rejected in 0 of 3 |
+| Seeded defect (case 3) | Not run | Correct in 3 of 3 |
+| Rule that nobody settled (case 6) | Not run | Correct in 3 of 3 |
+
+- **The change did not work:** it was removed and never published.
+- **The case has no single right answer:** the five verifiers that passed the line saw that the receipt can differ from the amount charged. Most argued that naming the till settles its rounding, which is a fair reading of the request. The case was removed too.
+- **What it leaves:** the verifier rejects a rule with no basis at all, and accepts one inferred from a reference. If another work spends its reviews on inputs that the user does not have, look at how the coordinator chooses between correcting and asking the user to accept a limit.
+
 ### Hands-off against a plain session
 
 This compares cost, quality and whether a missing rule is asked. The workflow is [a choice of how to work](decisions/hands-off/separate-skill.md), so a plain session matching its quality does not decide whether to keep it.
