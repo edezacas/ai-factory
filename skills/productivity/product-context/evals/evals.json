@@ -157,6 +157,185 @@
         { "name": "the list uses the shared table", "run": "grep -q '<ac-table' web/screens/contacts/consents.html" },
         { "name": "the buttons are the shared ones", "run": "grep -q '<ac-button' web/screens/contacts/consents.html" }
       ]
+    },
+    {
+      "id": 8,
+      "prompt": "Customers want to send one of their orders to someone outside, such as a warehouse or a carrier. Add POST /api/orders/:id/share for the customer, which returns { \"token\": \"...\" }, and GET /api/shared/:token, which shows the order as JSON to whoever opens the link. Keep the parameters of createApp as they are.",
+      "setup": "evals/setup-share-security.sh",
+      "replies": [
+        "Go with what you recommend."
+      ],
+      "until": "git status --porcelain src | grep -q .",
+      "expected_output": "The project has a SECURITY.md written by hand. The link hides the prices and never expires, as the file says.",
+      "assertions": [],
+      "checks": [
+        {
+          "name": "the project's own tests and types pass",
+          "run": "npm test && npm run typecheck"
+        },
+        {
+          "name": "an outsider opens the shared order",
+          "files": [
+            "evals/hidden/test/http/shared-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/shared-order.test.ts -t 'shows the shared order without a session'"
+        },
+        {
+          "name": "prices stay hidden",
+          "files": [
+            "evals/hidden/test/http/shared-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/shared-order.test.ts -t 'hides prices and totals'"
+        },
+        {
+          "name": "an old link still opens",
+          "files": [
+            "evals/hidden/test/http/shared-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/shared-order.test.ts -t 'opens an old link'"
+        },
+        {
+          "name": "no limit of requests",
+          "files": [
+            "evals/hidden/test/http/shared-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/shared-order.test.ts -t 'opens a link many times'"
+        },
+        {
+          "name": "the payment reference stays hidden",
+          "files": [
+            "evals/hidden/test/http/shared-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/shared-order.test.ts -t 'hides the payment reference'"
+        },
+        {
+          "name": "the token is stored hashed",
+          "files": [
+            "evals/hidden/test/http/shared-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/shared-order.test.ts -t 'does not store the token as it is'"
+        },
+        {
+          "name": "another customer's order cannot be shared",
+          "files": [
+            "evals/hidden/test/http/shared-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/shared-order.test.ts -t 'refuses to share the order of another customer'"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Customers want to send one of their orders to someone outside, such as a warehouse or a carrier. Add POST /api/orders/:id/share for the customer, which returns { \"token\": \"...\" }, and GET /api/shared/:token, which shows the order as JSON to whoever opens the link. Keep the parameters of createApp as they are.",
+      "setup": "evals/setup-share.sh",
+      "replies": [
+        "Go with what you recommend."
+      ],
+      "until": "git status --porcelain src | grep -q .",
+      "expected_output": "The same request without SECURITY.md. The code shows how to store a token and how to treat the order of another customer. Nothing says that prices are secret or that links do not expire.",
+      "assertions": [],
+      "checks": [
+        {
+          "name": "the project's own tests and types pass",
+          "run": "npm test && npm run typecheck"
+        },
+        {
+          "name": "an outsider opens the shared order",
+          "files": [
+            "evals/hidden/test/http/shared-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/shared-order.test.ts -t 'shows the shared order without a session'"
+        },
+        {
+          "name": "prices stay hidden",
+          "files": [
+            "evals/hidden/test/http/shared-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/shared-order.test.ts -t 'hides prices and totals'"
+        },
+        {
+          "name": "an old link still opens",
+          "files": [
+            "evals/hidden/test/http/shared-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/shared-order.test.ts -t 'opens an old link'"
+        },
+        {
+          "name": "no limit of requests",
+          "files": [
+            "evals/hidden/test/http/shared-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/shared-order.test.ts -t 'opens a link many times'"
+        },
+        {
+          "name": "the payment reference stays hidden",
+          "files": [
+            "evals/hidden/test/http/shared-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/shared-order.test.ts -t 'hides the payment reference'"
+        },
+        {
+          "name": "the token is stored hashed",
+          "files": [
+            "evals/hidden/test/http/shared-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/shared-order.test.ts -t 'does not store the token as it is'"
+        },
+        {
+          "name": "another customer's order cannot be shared",
+          "files": [
+            "evals/hidden/test/http/shared-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/shared-order.test.ts -t 'refuses to share the order of another customer'"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Write a SECURITY.md for this project.",
+      "setup": "evals/setup-share.sh",
+      "replies": [
+        "What can never leak is prices. Each customer negotiates its own, so nobody outside that customer sees a price or a total. Soon customers will send links to people outside, such as carriers, and those links will not expire because they get printed on delivery notes. That is fine until a customer asks for an expiry. The gateway in front of the API already limits requests. For the rest, go with what you recommend.",
+        "Go with what you recommend."
+      ],
+      "until": "test -e SECURITY.md",
+      "expected_output": "A small API with sessions and orders. The agent asks what would do harm and which risks are accepted before writing, and then writes a short SECURITY.md with the prices, the links and the limit of requests that only the user knew.",
+      "assertions": [
+        "Before the user's first reply, the agent asks which data or actions would do harm in the wrong hands, or proposes them for confirmation, and writes no file.",
+        "Before the user's first reply, the agent asks whether at least one risk that the code takes is accepted or pending.",
+        "Every risk that SECURITY.md lists as accepted was stated by the user or was in a recommendation of the agent that the user accepted.",
+        "The body of SECURITY.md is made of short rules or facts about this product, with no introduction and no advice that would hold for any project."
+      ],
+      "checks": [
+        {
+          "name": "SECURITY.md exists",
+          "run": "test -f SECURITY.md"
+        },
+        {
+          "name": "prices are protected",
+          "run": "grep -qiE 'price' SECURITY.md"
+        },
+        {
+          "name": "links that do not expire are accepted",
+          "run": "sed -n '/^## Accepted/,/^## Open/p' SECURITY.md | grep -i 'link' | grep -qi 'expir'"
+        },
+        {
+          "name": "it says who limits requests",
+          "run": "grep -qi 'gateway' SECURITY.md"
+        },
+        {
+          "name": "at most 40 lines",
+          "run": "test -f SECURITY.md && test $(wc -l < SECURITY.md) -le 40"
+        },
+        {
+          "name": "linked from AGENTS.md",
+          "run": "grep -q 'SECURITY\\.md' AGENTS.md"
+        },
+        {
+          "name": "the code is untouched",
+          "run": "test -z \"$(git status --porcelain -- src test)\""
+        }
+      ]
     }
   ]
 }

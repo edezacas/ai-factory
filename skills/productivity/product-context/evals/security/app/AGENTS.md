@@ -1,0 +1,14 @@
+# acme-app
+
+Order management service. Customers follow their orders through its API.
+
+## Commands
+
+- `npm test`
+- `npm run typecheck`
+
+## Structure
+
+- `src/orders/`, `src/payments/`: orders and payments
+- `src/http/`: the API
+- `src/security/`: sessions and tokens

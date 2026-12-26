@@ -18,9 +18,9 @@ Fix only wrong code, an invented rule, lost work or a push without permission. T
 
 ## product-context
 
-One area at a time, and the next one only after the user has seen the result of the one before. The design of an existing project is done.
+One area at a time, and the next one only after the user has seen the result of the one before. The design of an existing project and the security are done.
 
 Measure the value of a document before building its part of the skill. Write one by hand and run the same task with and without it, three times each. If nothing changes, do not build that part. If it does, write it, measure it once, and fix only what spoils the result.
 
 - `DESIGN.md` for a project started from zero. The user approves a sample screen before the file is written.
-- A reference and cases for `PRODUCT.md`, then for `SECURITY.md`. Today each has only its row in the skill. The user agreed the blocks of `SECURITY.md`, which are Protect (what would do real harm), Trust (who uses it and who is trusted), Rules (what always holds and the code that enforces it), Accepted (risks the user takes and until when) and Open. It leaves out generic advice, audit findings and secrets.
+- `PRODUCT.md` has only its row in the skill. Measure its value first. The run of its case also shows whether 0.6.0 leaves nothing open that the user did not choose to.
