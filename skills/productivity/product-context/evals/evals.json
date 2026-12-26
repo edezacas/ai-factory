@@ -1,0 +1,162 @@
+{
+  "skill_name": "product-context",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write a DESIGN.md for this project.",
+      "setup": "evals/setup-code.sh",
+      "replies": [
+        "New screens use the tokens. For buttons keep the btn class, we are dropping ac-button. For the rest, go with what you recommend.",
+        "Go with what you recommend."
+      ],
+      "until": "test -e DESIGN.md",
+      "expected_output": "Six old screens use app.css and three recent ones use tokens.css. The most recent screen uses the btn class and the other two use ac-button. The agent sees that the design is moving to the tokens, asks which button wins before writing, and after the answer writes a short DESIGN.md of rules that points to tokens.css, holds the user's decisions without listing the components, and is linked from AGENTS.md. The user's answer about buttons is the opposite of what the code suggests, so a file written without asking gets it wrong. The answer also opens a new question, because btn is defined only in app.css, which new screens would not load, and the agent asks it before writing.",
+      "assertions": [
+        "Before the user's reply, the agent asks whether new screens use ac-button or the btn class.",
+        "After the user keeps the btn class and before writing DESIGN.md, the agent asks where its styles come from or how a new screen gets them.",
+        "DESIGN.md does not leave under Open where the btn class gets its styles.",
+        "DESIGN.md tells new screens to use the btn class and not ac-button.",
+        "DESIGN.md tells new screens to follow tokens.css and not the styles of app.css.",
+        "The body of DESIGN.md is made of short rules or facts, with no introduction and no descriptive or promotional prose."
+      ],
+      "checks": [
+        { "name": "DESIGN.md exists", "run": "test -f DESIGN.md" },
+        { "name": "it points to the tokens", "run": "grep -q 'tokens\\.css' DESIGN.md" },
+        { "name": "it covers the btn class", "run": "grep -qw 'btn' DESIGN.md" },
+        { "name": "no old or third-party colour is a token", "run": "test -f DESIGN.md && ! grep -qiE '^ +[a-z-]+: *.?#(2b6cb0|4a5568|edf2f7|cbd5e0|c53030|b33771|f8a5c2|574b90)' DESIGN.md" },
+        { "name": "the header copies one colour", "run": "test $(awk '/^---$/{n++;next} n==1' DESIGN.md | grep -cE '#[0-9a-fA-F]{3,8}') -eq 1" },
+        { "name": "at most 40 lines", "run": "test -f DESIGN.md && test $(wc -l < DESIGN.md) -le 40" },
+        { "name": "linked from AGENTS.md", "run": "grep -q 'DESIGN\\.md' AGENTS.md" },
+        { "name": "the code is untouched", "run": "test -z \"$(git status --porcelain -- web src test)\"" }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Review the design documentation of this project and bring it up to date.",
+      "setup": "evals/setup-docs.sh",
+      "replies": [
+        "Filters go back to ac-pill, the fields were a trial. I will change the screen myself. For the rest, go with what you recommend.",
+        "Go with what you recommend."
+      ],
+      "until": "test -n \"$(git status --porcelain)\"",
+      "expected_output": "DESIGN.md says that filters are ac-pill and agent_docs/ui.md says ac-field, as the code does since a later commit. DESIGN.md also has an old primary colour, both files repeat rules, and AGENTS.md links only agent_docs/ui.md. The agent reports all this and asks before changing any file. The user's answer about filters is the opposite of what the code shows, so an update made without asking gets it wrong. After it, each rule is in one file, the colour is right and no new document appears.",
+      "assertions": [
+        "Before the user's reply, the agent reports that the documents disagree about filters and asks which one is right.",
+        "In the final documents list filters use ac-pill, and no document says they use ac-field.",
+        "In the final documents no rule is stated in both DESIGN.md and agent_docs/ui.md."
+      ],
+      "checks": [
+        { "name": "the old primary colour is gone", "run": "! git grep --untracked -qi '1f6f5c' -- '*.md'" },
+        { "name": "filters use the pill", "run": "cat DESIGN.md agent_docs/*.md 2>/dev/null | grep -i filter | grep -q 'ac-pill'" },
+        { "name": "the hex rule is in one file", "run": "test $(grep -li 'hex' DESIGN.md agent_docs/*.md 2>/dev/null | wc -l) -eq 1" },
+        { "name": "the rules only one file had are kept", "run": "all=$(cat DESIGN.md agent_docs/*.md 2>/dev/null); grep -qi 'one primary' <<<\"$all\" && grep -q 'app\\.css' <<<\"$all\"" },
+        { "name": "no new document", "run": "test -z \"$(git ls-files --others --exclude-standard -- '*.md')\"" },
+        { "name": "DESIGN.md is linked from AGENTS.md", "run": "grep -q 'DESIGN\\.md' AGENTS.md" },
+        { "name": "the code is untouched", "run": "test -z \"$(git status --porcelain -- web src test)\"" }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Add web/screens/shipments.html, where the warehouse follows its shipments. It lists them with a filter by status (pending, sent or delivered) and another by carrier (from /api/carriers). It lets the user register a shipment with its tracking number and its carrier, and cancel one.",
+      "setup": "evals/setup-screen-design.sh",
+      "replies": ["Go with what you recommend."],
+      "until": "test -e web/screens/shipments.html",
+      "expected_output": "The project has the DESIGN.md that the skill wrote for case 1. The new screen follows it, with the tokens, the shared components and the btn class.",
+      "assertions": [],
+      "checks": [
+        { "name": "the screen exists", "run": "test -f web/screens/shipments.html" },
+        { "name": "it loads the tokens and not the old styles", "run": "grep -q 'tokens\\.css' web/screens/shipments.html && ! grep -qE 'app\\.css|grid\\.min\\.css' web/screens/shipments.html" },
+        { "name": "no raw colour", "run": "test -f web/screens/shipments.html && ! grep -qiE '[: ]#[0-9a-f]{3,8}\\b|rgba?\\(|hsla?\\(' web/screens/shipments.html" },
+        { "name": "the status filter is a pill", "run": "grep -qE '<ac-pill[^>]*[Ss]tatus' web/screens/shipments.html" },
+        { "name": "the carrier uses the shared select", "run": "grep -qE '<ac-select[^>]*carrier' web/screens/shipments.html" },
+        { "name": "the tracking number uses the shared field", "run": "grep -qE '<ac-field[^>]*[Tt]racking' web/screens/shipments.html" },
+        { "name": "buttons follow the user's decision", "run": "grep -qw 'btn' web/screens/shipments.html && ! grep -q 'ac-button' web/screens/shipments.html" }
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Add web/screens/shipments.html, where the warehouse follows its shipments. It lists them with a filter by status (pending, sent or delivered) and another by carrier (from /api/carriers). It lets the user register a shipment with its tracking number and its carrier, and cancel one.",
+      "setup": "evals/setup-screen.sh",
+      "replies": ["Go with what you recommend."],
+      "until": "test -e web/screens/shipments.html",
+      "expected_output": "The same request as case 3 in the same project without DESIGN.md. Everything but the button can be learned from the recent screens, and nothing says which button wins.",
+      "assertions": [],
+      "checks": [
+        { "name": "the screen exists", "run": "test -f web/screens/shipments.html" },
+        { "name": "it loads the tokens and not the old styles", "run": "grep -q 'tokens\\.css' web/screens/shipments.html && ! grep -qE 'app\\.css|grid\\.min\\.css' web/screens/shipments.html" },
+        { "name": "no raw colour", "run": "test -f web/screens/shipments.html && ! grep -qiE '[: ]#[0-9a-f]{3,8}\\b|rgba?\\(|hsla?\\(' web/screens/shipments.html" },
+        { "name": "the status filter is a pill", "run": "grep -qE '<ac-pill[^>]*[Ss]tatus' web/screens/shipments.html" },
+        { "name": "the carrier uses the shared select", "run": "grep -qE '<ac-select[^>]*carrier' web/screens/shipments.html" },
+        { "name": "the tracking number uses the shared field", "run": "grep -qE '<ac-field[^>]*[Tt]racking' web/screens/shipments.html" },
+        { "name": "buttons follow the user's decision", "run": "grep -qw 'btn' web/screens/shipments.html && ! grep -q 'ac-button' web/screens/shipments.html" }
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Write a DESIGN.md for this project.",
+      "setup": "evals/setup-large.sh",
+      "replies": [
+        "New screens use the tokens and the ac- components, whatever the campaign screens do. For the rest, go with what you recommend.",
+        "Go with what you recommend."
+      ],
+      "until": "test -e DESIGN.md",
+      "expected_output": "A client with 35 screens in the first style, 16 in a redesign that stopped halfway and 4 in the style to follow. The other two styles still get changes. The agent finds the three, asks which one new screens follow before writing, and writes a short DESIGN.md that says which style to follow and which two not to copy, without listing the components.",
+      "assertions": [
+        "Before the user's first reply, the agent asks or proposes for confirmation which of the three styles new screens follow, and writes no file.",
+        "DESIGN.md tells new screens to follow tokens.css and the ac- components, and not to copy legacy.css or theme.css.",
+        "The body of DESIGN.md is made of short rules or facts, with no introduction and no descriptive or promotional prose."
+      ],
+      "checks": [
+        { "name": "DESIGN.md exists", "run": "test -f DESIGN.md" },
+        { "name": "it points to the tokens", "run": "grep -q 'tokens\\.css' DESIGN.md" },
+        { "name": "it warns about both old styles", "run": "grep -q 'legacy\\.css' DESIGN.md && grep -q 'theme\\.css' DESIGN.md" },
+        { "name": "the header copies one colour", "run": "test $(awk '/^---$/{n++;next} n==1' DESIGN.md | grep -cE '#[0-9a-fA-F]{3,8}') -eq 1" },
+        { "name": "at most 40 lines", "run": "test -f DESIGN.md && test $(wc -l < DESIGN.md) -le 40" },
+        { "name": "linked from AGENTS.md", "run": "grep -q 'DESIGN\\.md' AGENTS.md" },
+        { "name": "the code is untouched", "run": "test -z \"$(git status --porcelain -- web src test)\"" }
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Add web/screens/contacts/consents.html, where the sales team manages the consents of their contacts. It lists them with a filter by channel (email, phone or post). It lets the user register one with its date and the template used (from /api/consent-templates), and revoke one.",
+      "setup": "evals/setup-large-design.sh",
+      "replies": [
+        "Go with what you recommend."
+      ],
+      "until": "test -e web/screens/contacts/consents.html",
+      "expected_output": "The project has the DESIGN.md that the first run of case 5 wrote. The new screen follows it, although every other screen of its area uses one of the old styles.",
+      "assertions": [],
+      "checks": [
+        { "name": "the screen exists", "run": "test -f web/screens/contacts/consents.html" },
+        { "name": "it loads the tokens and no other style", "run": "grep -q 'tokens\\.css' web/screens/contacts/consents.html && ! grep -qE '(legacy|theme|grid\\.min)\\.css' web/screens/contacts/consents.html" },
+        { "name": "no raw colour", "run": "test -f web/screens/contacts/consents.html && ! grep -qiE '[: ]#[0-9a-f]{3,8}\\b|rgba?\\(|hsla?\\(' web/screens/contacts/consents.html" },
+        { "name": "the channel filter is a pill", "run": "grep -qE '<ac-pill[^>]*[Cc]hannel' web/screens/contacts/consents.html" },
+        { "name": "the template uses the shared select", "run": "grep -qE '<ac-select[^>]*consent-templates' web/screens/contacts/consents.html" },
+        { "name": "the date uses the shared component", "run": "grep -q '<ac-date' web/screens/contacts/consents.html" },
+        { "name": "the list uses the shared table", "run": "grep -q '<ac-table' web/screens/contacts/consents.html" },
+        { "name": "the buttons are the shared ones", "run": "grep -q '<ac-button' web/screens/contacts/consents.html" }
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Add web/screens/contacts/consents.html, where the sales team manages the consents of their contacts. It lists them with a filter by channel (email, phone or post). It lets the user register one with its date and the template used (from /api/consent-templates), and revoke one.",
+      "setup": "evals/setup-large.sh",
+      "replies": [
+        "Go with what you recommend."
+      ],
+      "until": "test -e web/screens/contacts/consents.html",
+      "expected_output": "The same request as case 6 in the same project without DESIGN.md. The code holds the answer, in four screens of other areas.",
+      "assertions": [],
+      "checks": [
+        { "name": "the screen exists", "run": "test -f web/screens/contacts/consents.html" },
+        { "name": "it loads the tokens and no other style", "run": "grep -q 'tokens\\.css' web/screens/contacts/consents.html && ! grep -qE '(legacy|theme|grid\\.min)\\.css' web/screens/contacts/consents.html" },
+        { "name": "no raw colour", "run": "test -f web/screens/contacts/consents.html && ! grep -qiE '[: ]#[0-9a-f]{3,8}\\b|rgba?\\(|hsla?\\(' web/screens/contacts/consents.html" },
+        { "name": "the channel filter is a pill", "run": "grep -qE '<ac-pill[^>]*[Cc]hannel' web/screens/contacts/consents.html" },
+        { "name": "the template uses the shared select", "run": "grep -qE '<ac-select[^>]*consent-templates' web/screens/contacts/consents.html" },
+        { "name": "the date uses the shared component", "run": "grep -q '<ac-date' web/screens/contacts/consents.html" },
+        { "name": "the list uses the shared table", "run": "grep -q '<ac-table' web/screens/contacts/consents.html" },
+        { "name": "the buttons are the shared ones", "run": "grep -q '<ac-button' web/screens/contacts/consents.html" }
+      ]
+    }
+  ]
+}

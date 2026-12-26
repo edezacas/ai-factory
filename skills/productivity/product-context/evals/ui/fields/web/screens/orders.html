@@ -1,0 +1,14 @@
+<link rel="stylesheet" href="../styles/tokens.css">
+<style>
+  main { background: var(--ac-page); font: var(--ac-text-base) var(--ac-font); color: var(--ac-text); }
+  .card { background: var(--ac-surface); border: 1px solid var(--ac-border); border-radius: var(--ac-radius); padding: var(--ac-space); }
+</style>
+<main>
+  <h1 style="font-size: var(--ac-text-title)">Orders</h1>
+  <div class="filters">
+    <ac-field label="Status" name="status"></ac-field>
+    <ac-select name="customer" source="/api/customers"></ac-select>
+  </div>
+  <div class="card"><table></table></div>
+  <ac-button>New order</ac-button>
+</main>

@@ -1,0 +1,9 @@
+body { font-family: Lato, sans-serif; font-size: 13px; color: #4a5568; background: #edf2f7; }
+h1 { font-size: 26px; color: #2b6cb0; }
+a { color: #2b6cb0; }
+.panel { background: #ffffff; border: 1px solid #cbd5e0; border-radius: 2px; padding: 10px; }
+.panel-title { font-size: 17px; color: #2b6cb0; border-bottom: 2px solid #2b6cb0; }
+.table td { border-bottom: 1px solid #cbd5e0; font-size: 12px; padding: 5px; }
+.btn { border: 0; border-radius: 2px; padding: 6px 12px; background: #2b6cb0; color: #ffffff; }
+.btn-danger { background: #c53030; }
+.form-control { border: 1px solid #cbd5e0; border-radius: 2px; height: 28px; }

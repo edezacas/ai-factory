@@ -31,6 +31,7 @@ codex plugin add ai-factory@edezacas                     # before --client codex
 - Claude: agents run on your machine with your user. The runner denies `pkill` and `killall`, which a live verifier used and which also stop processes of other projects. It cannot stop every other way to do the same, and Codex has no such rule
 - Claude: `delegate` cases need `--configs with --model claude-opus-5-5 --permission-mode bypassPermissions --also ask-me,tdd,code-design,write-why`, plus `review-change` for cases 15 to 24. `dontAsk` refuses writes under `.claude/`, and the roles preload those skills
 - Claude: the `models` cases need `bypassPermissions`, because they write under `.claude/`. They also read your own `~/.claude/rules/ai-factory-models.md`, so its lines change what the agent reports
+- Cases 3 and 4 of `product-context`, and 6 and 7, compare a project with and without a `DESIGN.md`, not the skill. Run them with `--only product-context --id 3,4 --configs without`. In 3 and 4 read the button check apart, because only the file says which button wins. In 6 and 7 the code holds every answer. Before 6, run case 5 and copy the `DESIGN.md` of its first run, whatever its quality, to `skills/productivity/product-context/evals/large-design.md`
 - Codex: the plugin installs every skill in the profile, so there is no run without the skill and no `--also`. Its judge is Codex, so results compare only with Codex runs
 
 ## Replay process checks offline

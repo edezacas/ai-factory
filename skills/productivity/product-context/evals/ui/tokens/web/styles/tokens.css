@@ -1,0 +1,16 @@
+:root {
+  --ac-primary: #1f6f5c;
+  --ac-on-primary: #ffffff;
+  --ac-text: #1d2521;
+  --ac-text-muted: #5c6b64;
+  --ac-surface: #ffffff;
+  --ac-page: #f4f6f5;
+  --ac-border: #dce3e0;
+  --ac-danger: #b3261e;
+  --ac-font: Inter, sans-serif;
+  --ac-text-sm: 13px;
+  --ac-text-base: 14px;
+  --ac-text-title: 22px;
+  --ac-radius: 8px;
+  --ac-space: 16px;
+}

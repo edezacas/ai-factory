@@ -1,0 +1,15 @@
+<link rel="stylesheet" href="../styles/app.css">
+<link rel="stylesheet" href="../styles/tokens.css">
+<style>
+  main { background: var(--ac-page); font: var(--ac-text-base) var(--ac-font); color: var(--ac-text); }
+  .card { background: var(--ac-surface); border: 1px solid var(--ac-border); border-radius: var(--ac-radius); padding: var(--ac-space); }
+  .btn { background: var(--ac-primary); border-radius: var(--ac-radius); }
+</style>
+<main>
+  <h1 style="font-size: var(--ac-text-title)">Returns</h1>
+  <div class="card">
+    <ac-field label="Order reference" name="reference"></ac-field>
+    <ac-select name="reason" source="/api/return-reasons"></ac-select>
+  </div>
+  <button class="btn">Accept return</button>
+</main>

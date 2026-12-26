@@ -1,0 +1,13 @@
+<link rel="stylesheet" href="../vendor/grid.min.css">
+<link rel="stylesheet" href="../styles/app.css">
+<h1>Invoices</h1>
+<div class="panel">
+  <div class="panel-title" style="color: #2b6cb0">Invoices</div>
+  <form>
+    <ac-select name="invoices" source="/api/invoices"></ac-select>
+    <input class="form-control" name="text">
+    <button class="btn">Search</button>
+  </form>
+  <table class="table"></table>
+  <button class="btn">New invoice</button>
+</div>

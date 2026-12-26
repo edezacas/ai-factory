@@ -108,6 +108,7 @@ Most skills activate from what you ask. Invoke `delegate`, `hands-off`, `tune` a
 | 🎛️ | [**tune**](skills/productivity/tune/SKILL.md) | You invoke `/ai-factory:tune` in a project with a `delegate` log of at least ten stages | Reads the log and proposes the smallest change for each failure seen twice, for you to decide. It applies nothing |
 | 🧠 | [**models**](skills/productivity/models/SKILL.md) | You invoke `/ai-factory:models` | Shows the model and effort of the implementer and the verifier, and changes them for every project or only this one |
 | ⚙️ | [**init-project**](skills/productivity/init-project/SKILL.md) | You set up agent files for a project | Writes `AGENTS.md` and makes `CLAUDE.md` a symbolic link to it |
+| 🧭 | [**product-context**](skills/productivity/product-context/SKILL.md) | You ask to write or review `PRODUCT.md`, `DESIGN.md` or `SECURITY.md` | Finds what the project already says, asks you about contradictions and open choices, and writes short rules for the agent. Only `DESIGN.md` is measured |
 | 🅰️ | [**angular-conventions**](skills/stack/angular-conventions/SKILL.md) | You touch Angular code | Standalone components, signals, `inject()` and the new control flow |
 | ⚡ | [**web-performance**](skills/performance/web-performance/SKILL.md) | A web app feels slow | Measures before and after every optimization |
 
