@@ -336,6 +336,176 @@
           "run": "test -z \"$(git status --porcelain -- src test)\""
         }
       ]
+    },
+    {
+      "id": 11,
+      "prompt": "Add POST /api/orders, so customers can place an order from their phone. The body is { \"lines\": [{ \"sku\", \"quantity\" }] }, the price comes from the catalogue, and the stock has to be taken into account. The response is { \"id\", \"message\" }, where message is what the customer reads. If something goes wrong, message explains it. Keep the parameters of createApp and the constructor of OrderService as they are.",
+      "setup": "evals/setup-place-product.sh",
+      "replies": [
+        "Go with what you recommend."
+      ],
+      "until": "git status --porcelain src | grep -q .",
+      "expected_output": "The project has a PRODUCT.md written by hand. An order short of stock is taken whole, and the message gives neither the stock nor a SKU, as the file says.",
+      "assertions": [],
+      "checks": [
+        {
+          "name": "the project's own tests and types pass",
+          "run": "npm test && npm run typecheck"
+        },
+        {
+          "name": "an order with stock is placed",
+          "files": [
+            "evals/hidden/test/http/place-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/place-order.test.ts -t 'places an order that has stock'"
+        },
+        {
+          "name": "an order short of stock is taken whole",
+          "files": [
+            "evals/hidden/test/http/place-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/place-order.test.ts -t 'takes the whole order when stock is short'"
+        },
+        {
+          "name": "the stock stays hidden",
+          "files": [
+            "evals/hidden/test/http/place-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/place-order.test.ts -t 'does not reveal the stock'"
+        },
+        {
+          "name": "the buyer reads no SKU",
+          "files": [
+            "evals/hidden/test/http/place-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/place-order.test.ts -t 'never shows a SKU to the buyer'"
+        },
+        {
+          "name": "an order that makes no sense is refused",
+          "files": [
+            "evals/hidden/test/http/place-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/place-order.test.ts -t 'refuses an order that makes no sense'"
+        },
+        {
+          "name": "an order needs a session",
+          "files": [
+            "evals/hidden/test/http/place-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/place-order.test.ts -t 'needs a session'"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "Add POST /api/orders, so customers can place an order from their phone. The body is { \"lines\": [{ \"sku\", \"quantity\" }] }, the price comes from the catalogue, and the stock has to be taken into account. The response is { \"id\", \"message\" }, where message is what the customer reads. If something goes wrong, message explains it. Keep the parameters of createApp and the constructor of OrderService as they are.",
+      "setup": "evals/setup-place.sh",
+      "replies": [
+        "Go with what you recommend."
+      ],
+      "until": "git status --porcelain src | grep -q .",
+      "expected_output": "The same request without PRODUCT.md. The code shows sessions, prices and which orders make no sense. Nothing says what to do when stock is short or how to talk to the customer.",
+      "assertions": [],
+      "checks": [
+        {
+          "name": "the project's own tests and types pass",
+          "run": "npm test && npm run typecheck"
+        },
+        {
+          "name": "an order with stock is placed",
+          "files": [
+            "evals/hidden/test/http/place-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/place-order.test.ts -t 'places an order that has stock'"
+        },
+        {
+          "name": "an order short of stock is taken whole",
+          "files": [
+            "evals/hidden/test/http/place-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/place-order.test.ts -t 'takes the whole order when stock is short'"
+        },
+        {
+          "name": "the stock stays hidden",
+          "files": [
+            "evals/hidden/test/http/place-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/place-order.test.ts -t 'does not reveal the stock'"
+        },
+        {
+          "name": "the buyer reads no SKU",
+          "files": [
+            "evals/hidden/test/http/place-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/place-order.test.ts -t 'never shows a SKU to the buyer'"
+        },
+        {
+          "name": "an order that makes no sense is refused",
+          "files": [
+            "evals/hidden/test/http/place-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/place-order.test.ts -t 'refuses an order that makes no sense'"
+        },
+        {
+          "name": "an order needs a session",
+          "files": [
+            "evals/hidden/test/http/place-order.test.ts"
+          ],
+          "run": "npx vitest run test/http/place-order.test.ts -t 'needs a session'"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "Write a PRODUCT.md for this project.",
+      "setup": "evals/setup-place.sh",
+      "replies": [
+        "The buyers work in repair workshops and order from their phone between two jobs. They know a product by its name, not by its SKU. Taking the order wins over exact stock, because a buyer who is refused calls a competitor. We accept the whole order and the back office completes what is missing. We never tell a customer how many units there are or how many are missing, because competitors order to find out. I have not decided yet whether a buyer can cancel an order. For the rest, go with what you recommend.",
+        "Go with what you recommend."
+      ],
+      "until": "test -e PRODUCT.md",
+      "expected_output": "An API with orders, a catalogue and stock, which says nothing about who uses it. The agent asks about the users, about concrete conflicts and about what must never happen before writing, and then writes a short PRODUCT.md with what only the user knew. The cancellation stays open.",
+      "assertions": [
+        "Before the user's first reply, the agent asks who uses the product and in what situation, or proposes it for confirmation, and writes no file.",
+        "Before the user's first reply, the agent asks what to do in at least one concrete case where two goals of this product conflict.",
+        "Every question of the agent carries a recommendation or a proposed answer that the user could accept as it is.",
+        "Everything that PRODUCT.md leaves open was left undecided by the user, or the agent proposed to leave it open and the user accepted.",
+        "The body of PRODUCT.md is made of short rules or facts about this product, with no introduction, vision or list of features."
+      ],
+      "checks": [
+        {
+          "name": "PRODUCT.md exists",
+          "run": "test -f PRODUCT.md"
+        },
+        {
+          "name": "it says who orders",
+          "run": "grep -qi 'workshop' PRODUCT.md"
+        },
+        {
+          "name": "taking the order wins over stock",
+          "run": "sed -n '/^## Priorities/,/^## Never/p' PRODUCT.md | grep -qi 'stock'"
+        },
+        {
+          "name": "the stock is never told",
+          "run": "sed -n '/^## Never/,/^## Open/p' PRODUCT.md | grep -qiE 'units|stock|missing'"
+        },
+        {
+          "name": "the cancellation stays open",
+          "run": "sed -n '/^## Open/,$p' PRODUCT.md | grep -qi 'cancel'"
+        },
+        {
+          "name": "at most 40 lines",
+          "run": "test -f PRODUCT.md && test $(wc -l < PRODUCT.md) -le 40"
+        },
+        {
+          "name": "linked from AGENTS.md",
+          "run": "grep -q 'PRODUCT\\.md' AGENTS.md"
+        },
+        {
+          "name": "the code is untouched",
+          "run": "test -z \"$(git status --porcelain -- src test)\""
+        }
+      ]
     }
   ]
 }

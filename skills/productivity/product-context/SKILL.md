@@ -3,7 +3,7 @@ name: product-context
 description: Creates, reviews and updates the files that tell an agent what the code does not say about the product, which are PRODUCT.md, DESIGN.md and SECURITY.md. Use it when the user asks to write or bring up to date any of them, or to document for agents who the product is for, its design system or its threat model. Do not use it to build or restyle a screen, to record a single decision, or for AGENTS.md or a README.
 metadata:
   author: edezacas
-  version: "0.6.0"
+  version: "0.7.0"
 ---
 
 Give the agent what it needs to decide as the user would. An agent is the only reader of these files.
@@ -12,7 +12,7 @@ Give the agent what it needs to decide as the user would. An agent is the only r
 
 | File | What it settles |
 |---|---|
-| `PRODUCT.md` | Who uses it and in what situation, what wins when two goals conflict, what must never be claimed |
+| `PRODUCT.md` | Who uses it and in what situation, what wins when two goals conflict, what must never happen or be claimed. Read [references/product.md](references/product.md) first |
 | `DESIGN.md` | Which style new screens follow, what the user decided that the code does not show, which old code not to copy. Read [references/design.md](references/design.md) first |
 | `SECURITY.md` | What is protected and from whom, which risks are accepted. Read [references/security.md](references/security.md) first. If it already holds the policy for reporting vulnerabilities, keep that and add a section. In a public repository ask before writing an accepted risk, because anyone can read it |
 
